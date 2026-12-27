@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero.ever.co/schemas/044/plugin-runtime-flue.schema.json",
+  "title": "Ever Zero Flue-runtime selection + options (ever.yml fragment)",
+  "description": "Runtime-validated shape of the ever.yml surface feature 044-plugin-runtime-flue adds: selecting the Flue runtime (the Astro team's open-source, Apache-2.0 agent-harness framework `withastro/flue`, integrated as an OPT-IN plugin via its published packages only) under `providers.agent`, and its `runtime.flue` options block (run-mode, sandbox host, deploy target, commit policy). This is the dedicated Flue-integration plugin, so naming Flue is intended (the @ever-zero/deploy-vercel precedent); the native seams it consumes (feature 035 runtime, 037 generation) stay generically phrased. ALL keys are OPTIONAL: an ever.yml that does not set `providers.agent: flue` resolves the NATIVE Ever Zero runtime (the OSS default) and pulls no Flue dependency. Secrets are referenced BY NAME (Principle 9); generated Flue .ts is a build artifact, never a fact (Principle 1). The kernel never opens ever.yml itself — the host/CLI parses this fragment and passes a DeclarativeSelection into the kernel.",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "providers": {
+      "type": "object",
+      "description": "FR-008 (Principle 8/9): token-by-name provider selection; exactly one runtime wins per ref, resolved once at boot.",
+      "additionalProperties": true,
+      "properties": {
+        "agent": {
+          "type": "string",
+          "minLength": 1,
+          "description": "FR-008: the agent-runtime token. Set to `flue` (or `@ever-zero/plugin-runtime-flue` / `ever-plugin-runtime-flue`) to engage the Flue runtime — ONLY when the plugin is also installed. OMIT (or set the native token) for the OSS-default, code-free native runtime; never a silent fallback to a foreign/commercial dependency.",
+          "examples": ["flue", "@ever-zero/plugin-runtime-flue"]
+        }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "description": "Per-runtime options keyed by token. Only the `flue` block is defined by this schema; an unselected runtime's block is ignored. `codegen` (the generated-artifact output folder) is owned by feature 037 and shown there.",
+      "additionalProperties": true,
+      "properties": {
+        "flue": {
+          "$ref": "#/$defs/flueOptions"
+        }
+      }
+    },
+    "secrets": {
+      "type": "object",
+      "description": "FR-005 / Principle 9: a name -> envVarName map. NAMES only, never values. The model credential (`model`) backs the AI tool-body codegen path AND the in-process run (Flue routes model strings via pi-ai, not the AI SDK / AI Gateway). A `deploy` mode additionally needs its target token NAME. Every name the plugin's capability manifest requires MUST appear here or boot fails.",
+      "minProperties": 0,
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[A-Z][A-Z0-9_]*$",
+        "description": "The environment variable NAME the host resolves at runtime (e.g. ANTHROPIC_API_KEY, FLUE_DEPLOY_TOKEN). The secret VALUE is never stored in ever.yml."
+      },
+      "examples": [{ "model": "ANTHROPIC_API_KEY" }]
+    }
+  },
+  "$defs": {
+    "flueOptions": {
+      "type": "object",
+      "title": "runtime.flue",
+      "description": "FR-001..FR-007: options for the Flue runtime. All keys optional with OSS-safe defaults; the default (mode in-process, sandbox ever, commit_generated false) runs the materialized agent creds-free with no commercial dependency engaged.",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "description": "FR-001: how the materialized Flue agent runs. `in-process` (DEFAULT) imports it via `@flue/runtime` and runs it in this Node process (the cleanest 'transpile then run'; creds-free with offline decode). `deploy` builds + deploys the project with the `flue` CLI (`@flue/cli`) to a Flue target (needs target creds). `sdk` drives an already-deployed agent as a client via `@flue/sdk` (needs a base URL).",
+          "type": "string",
+          "enum": ["in-process", "deploy", "sdk"],
+          "default": "in-process"
+        },
+        "sandbox": {
+          "description": "FR-006: the execution sandbox host. `ever` (DEFAULT) = Ever Zero's own ServerSandbox (node:vm), fully OSS. `runtime` (OPT-IN) = Flue's own sandbox (`local()` from `@flue/runtime/node`, or Flue's remote/container backends), which is used only when explicitly selected.",
+          "type": "string",
+          "enum": ["ever", "runtime"],
+          "default": "ever"
+        },
+        "mcp": {
+          "description": "FR-020: the MCP backend. `ever` (DEFAULT) = Ever Zero's own `@ever-zero/proto-mcp` (and `0 connect`). `runtime` (OPT-IN) = Flue's own `@modelcontextprotocol/sdk`. Both speak the same MCP protocol, so the bridge is a thin selector, not a translation; selecting Flue never silently changes the MCP backend.",
+          "type": "string",
+          "enum": ["ever", "runtime"],
+          "default": "ever"
+        },
+        "deployTarget": {
+          "description": "FR-001: which Flue deploy target — used ONLY when `mode: deploy`. The set is Flue's own (`withastro/flue` README). Ignored in `in-process`/`sdk` mode.",
+          "type": "string",
+          "enum": [
+            "node",
+            "cloudflare",
+            "github-actions",
+            "gitlab-ci",
+            "daytona",
+            "render"
+          ]
+        },
+        "commit_generated": {
+          "description": "FR-007: commit policy for the generated Flue .ts. false (DEFAULT) = cache-only; artifacts live in the gitignored build cache (runtime.codegen.outDir), nothing enters git. true = write each artifact into the tree as a CLEARLY-MARKED generated artifact, reviewable like a lockfile (Principle 10), never the source of truth (Principle 1); committing additionally requires the golden eval (feature 037 materialize.eval.golden).",
+          "type": "boolean",
+          "default": false
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "mode": { "const": "deploy" } },
+            "required": ["mode"]
+          },
+          "then": {
+            "description": "FR-001: `deploy` mode should name a Flue deploy target.",
+            "required": ["deployTarget"]
+          }
+        },
+        {
+          "if": {
+            "anyOf": [
+              { "properties": { "mode": { "const": "in-process" } } },
+              { "properties": { "mode": { "const": "sdk" } } },
+              { "not": { "required": ["mode"] } }
+            ]
+          },
+          "then": {
+            "description": "FR-001: `deployTarget` is meaningful only in `deploy` mode; it must be absent otherwise.",
+            "not": { "required": ["deployTarget"] }
+          }
+        }
+      ]
+    }
+  },
+  "examples": [
+    {
+      "brand": { "voice": "concise, candid" }
+    },
+    {
+      "providers": { "agent": "flue" },
+      "runtime": {
+        "flue": { "mode": "in-process", "sandbox": "ever", "commit_generated": false }
+      },
+      "secrets": { "model": "ANTHROPIC_API_KEY" }
+    },
+    {
+      "providers": { "agent": "flue" },
+      "runtime": {
+        "flue": { "mode": "deploy", "deployTarget": "cloudflare", "sandbox": "runtime" }
+      },
+      "secrets": { "model": "ANTHROPIC_API_KEY", "flue_deploy": "FLUE_DEPLOY_TOKEN" }
+    },
+    {
+      "providers": { "agent": "flue" },
+      "runtime": { "flue": { "mode": "sdk" } },
+      "secrets": { "model": "ANTHROPIC_API_KEY" }
+    }
+  ],
+  "$comment": "Flue is an OPT-IN integration of an external OSS project (Apache-2.0, withastro/flue), consumed only through its published packages (@flue/runtime, @flue/cli, @flue/sdk) and never vendored or forked. Honors P1 (the data repo stays facts-only; generated Flue .ts is a gitignored build artifact, never a fact), P2 (the runtime is a swappable field, not the handler), P6 (generated artifacts are Untrusted until the eval gate [typecheck -> Flue's own `flue build` -> golden] and the policy gate clear them), P8 (the agent framework sits behind the token-selected AgentRuntimeRef seam; no new token is minted), P9 (selected by token in ever.yml, secrets by name, least-privilege manifest), P10 (commit_generated writes a marked, reviewable, reversible artifact), P11 (env-gated deploy/sdk legs report typed pending, never a fabricated URL), and OSS-only defaults (omit providers.agent: flue -> native runtime, node:vm sandbox, no pi-ai/Hono/Flue dependency engaged)."
+}

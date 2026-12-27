@@ -1,0 +1,139 @@
+{
+  "$comment": "VENDORED — @ever-zero/compliance-sec (047-compliance-sec; U1/T002). AUTHORITATIVE SOURCE: docs/specs/047-compliance-sec/contracts/compliance-sec.schema.json (the spec copy governs). Byte-faithful vendored copy of the ever.yml `compliance_sec` options block; the package validates against this shape at boot (parseSecConfig, U2). The 039 `compliance.frameworks` array selects the token and is validated by the 039 schema, opaque to the engine (039 FR-017).",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero.ever.co/schemas/047/compliance-sec.schema.json",
+  "title": "Ever Zero `@ever-zero/compliance-sec` options block — the SEC compliance-framework configuration",
+  "description": "Runtime-validated shape of the OPTIONAL SEC-specific options a project may add to ever.yml when it selects the SEC compliance framework (feature 047-compliance-sec). The framework is SELECTED by listing its token (\"@ever-zero/compliance-sec\") in the 039-risk-tiers `compliance.frameworks` array (that field is validated by the 039 schema, https://zero.ever.co/schemas/039/compliance-config.schema.json, and is OPAQUE to the engine — 039 FR-017); THIS schema validates the package's OWN options block, which is kept SEPARATE from the 039 `compliance:` block so that no SEC-specific type crosses @ever-zero/core's or the 039 engine's seams (NFR-006). The package registers SEC-specific, tier-conditional controls BEHIND the 039 `GovernanceProvider` seam; it mints no governance primitive (FR-001/FR-003). Declarative YAML only (Principle 1); ALL keys optional with safe defaults; secrets referenced BY NAME (Principle 9, FR-010). Selecting the token with no options block uses the package defaults (the proposed `high` supervisory minimum, the default Rule 17a-4 audit profile, and the canonical Reg BI/Reg S-P disclosure set). The SEC (a regulator) and the named rules — Regulation Best Interest (Reg BI), Regulation S-P (Reg S-P), and Rule 17a-4 — are named here under the integration-plugin exception; this is the ONLY place SEC rule data and shapes live. The framework provides MECHANICAL controls only — it does not certify SEC compliance and is not legal advice (FR-012).",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "compliance_sec": {
+      "$ref": "#/$defs/secComplianceConfig"
+    }
+  },
+  "$defs": {
+    "riskTier": {
+      "title": "risk tier",
+      "description": "One of the four ordered 039 risk tiers (low < standard < high < critical). Referenced (not redefined) from the 039 engine; the SEC framework requires a MINIMUM over it (FR-004) — it mints no tier.",
+      "type": "string",
+      "enum": ["low", "standard", "high", "critical"]
+    },
+    "disclosureKey": {
+      "title": "SEC disclosure key",
+      "description": "FR-007: a canonical declared-disclosure key the boot-time PRESENCE validation recognizes — the Reg BI relationship/Form-CRS-class + conflicts disclosures, and the Reg S-P privacy notice + safeguards posture. Presence only, NEVER the content/truth of a disclosure (FR-012). The exact vocabulary is PROPOSED.",
+      "type": "string",
+      "enum": ["relationship", "conflicts", "privacy-notice", "safeguards"],
+      "$comment": "[NEEDS CLARIFICATION] the canonical disclosure-key vocabulary (Reg BI + Reg S-P) and where the operator declares presence — proposed here on compliance_sec.disclosures.present."
+    },
+    "retentionDeclaration": {
+      "title": "Rule 17a-4 retention window",
+      "description": "FR-005: the retention window(s) the 17a-4 audit profile tags records with. Each window MUST be at least the Rule 17a-4 floor for its record class; a shorter window is a NON-CONFORMING declaration (fail closed — NFR-002, Edge case). The spec fixes the REQUIREMENT (retention-tagged, >= the rule's floor, reproducible); the exact periods are deferred.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["years"],
+          "properties": {
+            "years": {
+              "description": "A single retention window in years (>= the Rule 17a-4 floor for the record class). [NEEDS CLARIFICATION: the concrete floor.]",
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["byRecordClass"],
+          "properties": {
+            "byRecordClass": {
+              "description": "Per-record-class retention windows (the rule distinguishes periods by class). Each >= the rule's floor for that class.",
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["years"],
+                "properties": {
+                  "years": { "type": "integer", "minimum": 1 }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "secComplianceConfig": {
+      "type": "object",
+      "title": "compliance_sec",
+      "description": "FR-013: the OPTIONAL SEC options block (separate from the 039 `compliance:` block — NFR-006). All keys optional; omitting the block (while keeping the token in compliance.frameworks) uses the package defaults. Declarative only — never an ever.config.ts (Principle 1).",
+      "additionalProperties": false,
+      "properties": {
+        "minTier": {
+          "description": "FR-004 (Reg BI / Exchange Act supervisory duty): override the SEC supervisory floor UPWARD only. Default is the package's supervisory minimum (proposed `high`). A value LOWER than the package default is rejected — the framework may only RAISE the floor, never lower an axis (tighten-only, FR-008). When the active risk_tier is below the resolved SEC minimum, the engine surfaces a configuration error (the 039 FR-018 minimum-tier handshake).",
+          "$ref": "#/$defs/riskTier",
+          "$comment": "[NEEDS CLARIFICATION] whether compliance-sec may RAISE the effective tier to its minimum automatically vs REQUIRE-and-error — coordinated with 039 FR-018."
+        },
+        "audit": {
+          "description": "FR-005/FR-006/FR-010 (Rule 17a-4): the recordkeeping audit-profile configuration. The framework contributes a Rule 17a-4 PROFILE over the 039 swappable AuditSink (write-once / tamper-evident / retention-tagged / reproducible) — a profile over the EXISTING audit, never a new sink or record type (039 FR-010/NFR-004). A configured sink that cannot satisfy the profile, or that is absent on an audit-mandated tier, FAILS CLOSED (FR-006, NFR-002).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "sink": {
+              "description": "FR-006: the conforming AuditSink selector (a token resolved like any other provider selection). A non-conforming sink (not write-once / not tamper-evident / too-short retention) or an absent sink on an audit-mandated tier fails closed. The default creds-free path uses an in-memory 17a-4-conforming sink (NFR-008). The concrete WORM/archive transport is a swappable plugin/config, NOT part of this package (Out of Scope).",
+              "type": "string",
+              "minLength": 1
+            },
+            "retention": { "$ref": "#/$defs/retentionDeclaration" },
+            "transportSecret": {
+              "description": "FR-010 / Principle 9: the NAME of a secret for an external recordkeeping/archive (WORM) transport. A name only — the value is resolved through the secrets provider and is NEVER stored in ever.yml. A blank/whitespace value is treated as ABSENT (fail loud), never sent. Empty/absent for the creds-free in-memory path.",
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "disclosures": {
+          "description": "FR-007 (Reg BI disclosure obligation + Reg S-P privacy/safeguards): the operator's DECLARATION of which required SEC disclosures are present. The boot-time disclosure validation checks PRESENCE only and surfaces a typed present/missing finding per required disclosure — it NEVER inspects the content/truth of a disclosure and NEVER silently assumes compliance (FR-007/FR-012, Acceptance #8).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "present": {
+              "description": "FR-007: the disclosure keys the operator declares present (presence, NOT content). A required disclosure absent from this list yields a `missing` finding. Proposed required keys: relationship, conflicts (Reg BI), privacy-notice (Reg S-P).",
+              "type": "array",
+              "items": { "$ref": "#/$defs/disclosureKey" },
+              "uniqueItems": true
+            }
+          },
+          "$comment": "[NEEDS CLARIFICATION] whether a missing required disclosure is a hard boot failure or a recorded advisory finding — proposed hard for relationship + privacy-notice, advisory for softer items (Acceptance #8)."
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "compliance": {
+        "risk_tier": "high",
+        "frameworks": ["@ever-zero/compliance-sec"]
+      }
+    },
+    {
+      "compliance": { "risk_tier": "high", "frameworks": ["@ever-zero/compliance-sec"] },
+      "compliance_sec": {
+        "disclosures": { "present": ["relationship", "conflicts", "privacy-notice"] }
+      }
+    },
+    {
+      "compliance": { "risk_tier": "critical", "frameworks": ["@ever-zero/compliance-sec"] },
+      "compliance_sec": {
+        "minTier": "critical",
+        "audit": {
+          "sink": "@acme/audit-worm",
+          "retention": { "years": 6 },
+          "transportSecret": "SEC_WORM_TOKEN"
+        },
+        "disclosures": { "present": ["relationship", "conflicts", "privacy-notice", "safeguards"] }
+      }
+    }
+  ],
+  "$comment": "The SEC framework is opt-in and never a default: do not list its token in compliance.frameworks and nothing changes — the deployment runs on the bare 039 risk-tier posture with zero SEC controls and no SEC dependency (FR-002; OSS-only defaults; NFR-001). Every SEC control is a TIGHTENING behind the 039 kernel floor-guard — it may only RAISE the floor (a higher minimum tier, the stricter Rule 17a-4 audit profile, an added disclosure presence-check); a loosening contribution is rejected and self-improvement cannot lower the SEC floor (FR-008; Principle 10). Upholds Principle 1 (declarative YAML; the SEC posture is data, never an ever.config.ts; the 17a-4 audit record lives OUTSIDE the data repo and is not a fact), Principle 6 (the SEC controls ride the EXISTING policy gate; a non-conforming/absent 17a-4 sink fails closed), Principle 8 (a token-selected, swappable, opt-in package that registers behind the 039 seam — selecting/removing it touches neither @ever-zero/core nor the 039 engine), Principle 9 (opt-in, kernel-loaded, least privilege, secrets by name; the network/secret footprint is empty unless an external recordkeeping transport is enabled), Principle 10 (the posture is reviewable + reversible; removing the token returns cleanly to the bare tier posture and the append-only 17a-4 record is never rewritten). No SEC type crosses @ever-zero/core or the 039 engine seam (NFR-006); SEC rule data + shapes live only in packages/plugins/compliance-sec. The SEC and its three named rules (Reg BI / Reg S-P / Rule 17a-4) appear here only because this is the dedicated SEC compliance-framework integration surface; the framework provides mechanical controls and certifies nothing (FR-012). Canonical companion contract: ./compliance-sec.ts."
+}

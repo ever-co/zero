@@ -1,0 +1,15 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "docs": "Main build for @ever-zero/render-mobile. The renderer + plugin + Capacitor scaffold emitter are plain TypeScript with no native/JSX dependency — the mobile page content delegates to kit-html's inert web lowering and the shell is a pure descriptor + string templates, so the default build needs no extra type libs and pulls NO native toolchain. This config compiles all of src to dist.",
+  "include": [
+    "src"
+  ],
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src"
+  },
+  "exclude": [
+    "dist",
+    "node_modules"
+  ]
+}

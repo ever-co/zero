@@ -1,0 +1,7 @@
+# Coverage output (e.g. `vitest run --coverage`).
+coverage/
+
+# Transient on-disk fixtures written by test/schema.test.ts (loadConfigSchema loader).
+# Created under test/ so Vite's server.fs.allow permits the dynamic import(); cleaned
+# up in afterAll, but ignored here so an interrupted run never leaves a tracked file.
+test/tmp-schema-*/

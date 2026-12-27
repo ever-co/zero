@@ -1,0 +1,10 @@
+{
+  "name": "@ever-zero/proto-mcp-apps",
+  "version": "0.0.0-fixture",
+  "type": "module",
+  "main": "./index.js",
+  "ever": {
+    "contributes": ["ever.protocol"],
+    "configSchema": "./ever.schema.json"
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "name": "@ever-zero/git-github",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/git-github"
+  },
+  "version": "0.1.4",
+  "description": "GitProvider plugin for GitHub: isomorphic-git (universal data plane) + Octokit (capability-flagged control plane). Also ships a read-only GitHub DataSource over the data repo. Facts only (Constitution Principle 1).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "ever": {
+    "provides": [
+      "ever.git"
+    ],
+    "needs": {
+      "net": [
+        "github.com",
+        "api.github.com",
+        "raw.githubusercontent.com"
+      ],
+      "secrets": [
+        "GITHUB_TOKEN",
+        "GITHUB_WEBHOOK_SECRET"
+      ]
+    },
+    "category": "git",
+    "kind": "provider",
+    "selectionKey": "git",
+    "secretDescriptors": [
+      {
+        "name": "GITHUB_TOKEN",
+        "label": "GitHub token",
+        "required": true,
+        "help": "A fine-grained PAT (or App installation token) with repo read/write on the data repo."
+      },
+      {
+        "name": "GITHUB_WEBHOOK_SECRET",
+        "label": "Webhook secret",
+        "required": false,
+        "help": "Only needed when inbound GitHub webhooks are enabled."
+      }
+    ]
+  },
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/git-core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*",
+    "@octokit/rest": "^21.1.1",
+    "@octokit/webhooks": "^13.9.1",
+    "isomorphic-git": "^1.45.16"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

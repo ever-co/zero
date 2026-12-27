@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero-docs.ever.co/docs/specs/029-self-healing-codegen/escalation-policy.schema.json",
+  "title": "HealLoopPolicy",
+  "description": "Declarative configuration for the self-healing Tier-3 compile loop (feature 029). Holds the dual retry bound (N + the per-request budget binding) and the escalation policy (temperature ramp + optional stronger-model bump). Expressed as data, not code, so it is diff-friendly and Agent-editable (Constitution Principle 1). Design anchors: §9.3 (bounded retry N≈3; escalate temperature/model on later attempts; fall back to the DSL/Tier-2 template; healed at most once), §25 (the per-request latency/cost budget the loop runs inside), §65.1 (in-scope MVP). The loop READS this; the budget caps themselves are owned by §25 / feature 003.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["maxAttempts", "escalation", "fallback"],
+  "properties": {
+    "maxAttempts": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8,
+      "default": 3,
+      "description": "N — the attempt-count bound (§9.3 'bounded retry, N≈3'; §65.1). Includes the first pass. One of the two bounds; the per-request §25 budget is the other (see budgetBinding). FR-004."
+    },
+    "budgetBinding": {
+      "type": "string",
+      "enum": ["whichever-binds-first", "attempts-only", "budget-only"],
+      "default": "whichever-binds-first",
+      "description": "How the attempt count (maxAttempts) and the §25 per-request budget combine. Default: the loop stops when EITHER is reached first (FR-004 + FR-008). [NEEDS CLARIFICATION: which is authoritative on disagreement — fixed N vs budget-driven. Spec Clarification #2 / the design.]"
+    },
+    "escalation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["baseTemperature", "temperatureStep"],
+      "description": "Maps attempt index → generation parameters (FR-005). Deterministic in structure for a fixed (policy, attempts) so a healed generation stays reproducible-by-key (FR-015, Principle 3).",
+      "properties": {
+        "baseTemperature": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2,
+          "default": 0.2,
+          "description": "The first attempt's temperature."
+        },
+        "temperatureStep": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.1,
+          "description": "δ added to temperature on each attempt after the first — the LLMloop +0.1/iter pattern that escapes the repeated-identical-error rut (FR-005, acceptance #10)."
+        },
+        "modelBumpEnabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Whether the FINAL attempt may escalate to a stronger model (§9.3 'and/or model on later attempts'). DEFAULT OFF (RESOLVED, Governance, Spec Clarification #1/#5): off => temperature-only on the same model, preserving the (intent,data-version,model-version,seed) reproducibility/golden-snapshot key. When opted in, the escalated model-version is recorded in the cache key of the resulting healed artifact (FR-005a/FR-009a), so the snapshot stays pinned to the escalated model and a base-model request does not falsely hit it — reproducibility is never silently broken."
+        },
+        "finalAttemptModel": {
+          "type": "string",
+          "description": "The stronger model id used on the final attempt when modelBumpEnabled is true (FR-005). Resolved through the AgentProvider (007); referenced by name here, never a vendor binding."
+        }
+      }
+    },
+    "fallback": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["onExhaustion"],
+      "description": "What the loop degrades to when the bound is reached without a passing artifact (FR-007). Valid by construction — never the last failing Tier-3 artifact, never broken code (§9.3, §9 'the user never sees a broken render', NFR-001).",
+      "properties": {
+        "onExhaustion": {
+          "type": "string",
+          "enum": ["tier-2-template", "constrained-dsl"],
+          "default": "tier-2-template",
+          "description": "Prefer a distilled Tier-2 template (§8) if one fits the intent shape; otherwise the constrained DSL itself (still bounded and on-brand). The loop SELECTS this; Tier-2 (§8 / feature 003) builds it."
+        }
+      }
+    },
+    "healedAtMostOnce": {
+      "type": "boolean",
+      "const": true,
+      "default": true,
+      "description": "A healed artifact is cached and promoted (3→1→2→0, §8) exactly like a first-pass artifact; the loop runs ONLY on the cold, novel path (§9.3 'healed at most once'). Not user-tunable — it is an invariant, surfaced here for documentation (FR-009, NFR-002)."
+    }
+  }
+}

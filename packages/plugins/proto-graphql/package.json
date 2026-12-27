@@ -1,0 +1,55 @@
+{
+  "name": "@ever-zero/proto-graphql",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/proto-graphql"
+  },
+  "version": "0.1.3",
+  "description": "GraphQL projection for Ever Zero: lowers the one Standard-Schema data definition to Pothos objectTypes + resolvers and serves them at /graphql via graphql-yoga. Contributes to ProtocolPoint; scaffolded now, ships later (design doc 74.1).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*",
+    "@pothos/core": "^4.18.2",
+    "@standard-schema/spec": "^1.0.0",
+    "graphql": "^16.15.0",
+    "graphql-yoga": "^5.24.6"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

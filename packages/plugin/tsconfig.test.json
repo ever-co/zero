@@ -1,0 +1,9 @@
+{
+  "docs": "Type-checks the test/ tree (incl. the negative-type token fixtures) alongside src. The negative `// @ts-expect-error` fixtures in test/tokens.test-d.ts are the compile-time proof that a string/missing token fails tsc (FR-002, T010/T048). Run with `tsc --noEmit -p tsconfig.test.json`. Emits nothing.",
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["vitest/globals", "node"]
+  },
+  "include": ["src", "test"]
+}

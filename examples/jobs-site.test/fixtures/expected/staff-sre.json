@@ -1,0 +1,24 @@
+{
+  "id": "staff-sre",
+  "source": "extracted",
+  "fields": {
+    "title": "Staff Site Reliability Engineer",
+    "location": "Berlin, DE",
+    "team": "Infrastructure",
+    "seniority": "staff",
+    "salary": { "min": 110000, "max": 150000, "currency": "EUR", "period": "year" },
+    "description": "Keep the self-updating jobs site fast and reliable. You will own the SLOs behind the no-rebuild update loop.",
+    "applyUrl": "https://acme.example.com/apply/staff-sre"
+  },
+  "confidence": {
+    "title": 0.98,
+    "location": 0.96,
+    "team": 0.95,
+    "seniority": 0.93,
+    "salary": 0.95,
+    "description": 0.9,
+    "applyUrl": 0.97
+  },
+  "needsReview": [],
+  "provenance": { "sourceDocument": "staff-sre.pdf", "pages": [1] }
+}

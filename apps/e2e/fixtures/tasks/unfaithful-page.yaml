@@ -1,0 +1,16 @@
+# Trajectory task fixture — 017 FR-013 gate-wiring proof (NOT part of the shipped `tasks/` corpus).
+#
+# The offline agent writes nothing, so every budget ceiling is met (a budget-PASSING case). But the
+# `acme-careers-unfaithful` fixture ships a render-eval case citing a fabricated URI; the REAL
+# render-faithfulness harness the shipped gate now defaults to (`makeRenderEvalEntry`) strips it, so
+# render-eval FAILS at the artifact boundary and the case MUST NOT pass overall (PASS_REQUIRES_BOTH).
+# Lives under fixtures/ (never the corpus root) so `loadCorpus()` never picks it up — the standing
+# `--corpus` CI gate stays green; this task is loaded explicitly by the FR-013 test.
+id: unfaithful-page
+prompt: leave the produced page as-is
+sandboxFixture: "fixture://acme-careers-unfaithful"
+budget:
+  toolCalls: 12
+  filesTouched: 4
+  turns: 6
+  wallMs: 90000

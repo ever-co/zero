@@ -1,0 +1,18 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "docs": "Separate React-typed typecheck for @ever-zero/render-react, mirroring @ever-zero/plugin-ui's tsconfig.react.json split. The renderer lowers the IR to React via the framework-agnostic `createElement` factory (no `.tsx`, no static `import \"react\"`), so the MAIN tsconfig.json already emits the shippable dist with NO React dependency — keeping react/react-dom OPTIONAL peers. This config layers the React + react-dom type libs (jsx: react-jsx automatic runtime + jsxImportSource: react) over the SAME sources to typecheck the React surface when the optional peers ARE installed; it is noEmit (the main config owns dist) and is invoked via `typecheck`.",
+  "include": [
+    "src"
+  ],
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": "./src",
+    "jsx": "react-jsx",
+    "jsxImportSource": "react",
+    "lib": ["ES2023", "DOM"]
+  },
+  "exclude": [
+    "dist",
+    "node_modules"
+  ]
+}

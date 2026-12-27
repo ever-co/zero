@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero.ever.co/schemas/040/client-sdk.schema.json",
+  "title": "Ever Zero client SDK — client configuration",
+  "description": "Runtime-validated configuration for an Ever Zero client SDK instance (the `createEverClient(config)` argument, equally expressible as a declarative `client:` block in ever.yml). The client is a transport-only consumer of an Ever Zero deployment's STABLE public surfaces; it renders/grounds/generates NOTHING locally (LOAD-BEARING INVARIANT, Principle 7/11). A credential is referenced BY NAME and resolved from the environment — never inlined as a value (FR-005, Principle 9). ",
+  "type": "object",
+  "required": ["baseUrl"],
+  "additionalProperties": false,
+  "properties": {
+    "baseUrl": {
+      "type": "string",
+      "format": "uri",
+      "description": "Base origin of the running Ever Zero deployment, e.g. 'http://localhost:3000'. The creds-free default targets a local `0 dev` deployment so the SDK exercises end-to-end with no secret (FR-001, FR-008).",
+      "examples": ["http://localhost:3000", "https://example.sites.example"]
+    },
+    "authTokenRef": {
+      "type": "string",
+      "description": "NAME of the credential to send, resolved from the host environment under least privilege (FR-005, Principle 9). MUST be a name only — a literal secret VALUE here is a constitution violation and is rejected by the validator. Omit entirely for an open / creds-free deployment.",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$",
+      "examples": ["EVER_API_TOKEN"]
+    },
+    "defaultAudience": {
+      "description": "The audience projection a call uses when it omits one — the bi-modal contract made explicit (FR-002, Principle 7). Every audience addresses the SAME stable URL (Principle 11). Default 'json' (the typed agent surface).",
+      "$ref": "#/$defs/audience",
+      "default": "json"
+    },
+    "headers": {
+      "type": "object",
+      "description": "Extra static NON-secret headers merged onto every request (e.g. a trace header). Secrets do NOT belong here — use `authTokenRef` (FR-005, Principle 9).",
+      "additionalProperties": { "type": "string" }
+    },
+    "transport": {
+      "type": "string",
+      "description": "Optional token NAME selecting a swappable wire transport (FR-006, Principle 8). Omitted ⇒ the default HTTP transport against the deployment's stable URLs. A host MAY swap in an in-process transport (tests) or a relay without changing call sites.",
+      "examples": ["ever.client.transport"]
+    },
+    "timeoutMs": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Per-request timeout in milliseconds (FR-007). On exhaustion the request fails with a typed `transport` error — never a fabricated/placeholder response (Principle 5).",
+      "default": 30000
+    }
+  },
+  "$defs": {
+    "audience": {
+      "type": "string",
+      "description": "The projection of a stable URL a request asks the deployment for (FR-002). 'html' = the human projection (inert HTML; never embed in an iframe — Principle 6); 'markdown' = the agent-readable Markdown/llms-txt projection; 'json' = the typed structured projection (branded Untrusted until the policy gate clears — Principle 6); 'mcp' = the Model Context Protocol projection for agents.",
+      "enum": ["html", "markdown", "json", "mcp"]
+    }
+  },
+  "examples": [
+    {
+      "baseUrl": "http://localhost:3000"
+    },
+    {
+      "baseUrl": "https://example.sites.example",
+      "authTokenRef": "EVER_API_TOKEN",
+      "defaultAudience": "json",
+      "headers": { "x-ever-trace": "ci" },
+      "timeoutMs": 15000
+    }
+  ],
+  "$comment": "The client SDK is transport-only: it addresses a deployment's stable, crawlable URLs and requests a chosen audience projection — it renders, grounds, and generates NOTHING locally (Principle 7, Principle 11). A structured response stays branded Untrusted<T> until the consumer clears the policy gate (Principle 6). Credentials are referenced by name only, never inlined (Principle 9). The transport is swappable behind a token (Principle 8)."
+}

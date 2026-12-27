@@ -1,0 +1,5 @@
+# 054-server-sandbox-providers — the creds-free SELF-HOSTED selection fixture (FR-008, NFR-002/NFR-003).
+# Declarative facts only (Constitution P1): the provider NAME, no secret value, no code. Selecting
+# the AgentOS backend is ONE line; the DEFAULT mode is the in-process kernel — creds-free, net-free.
+name: sandbox-agentos-fixture
+sandbox: agentos

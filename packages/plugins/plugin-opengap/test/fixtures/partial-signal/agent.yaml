@@ -1,0 +1,6 @@
+# Fixture (045): an INCOMPLETE OpenGap repo — a lone agent.yaml with NO SOUL.md. The detection
+# policy requires the PAIR (agent.yaml AND SOUL.md), so isOpenGap:false. This is reported as an
+# honest "incomplete OpenGap repo" in the RecognitionReport — NOT a hard error, NOT half-recognition.
+name: partial-signal-agent
+version: 0.1.0
+description: A repo with agent.yaml but no SOUL.md — the fingerprint is incomplete.

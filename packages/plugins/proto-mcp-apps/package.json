@@ -1,0 +1,64 @@
+{
+  "name": "@ever-zero/proto-mcp-apps",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/proto-mcp-apps"
+  },
+  "version": "0.1.4",
+  "description": "Ever Zero protocol plugin: the FOURTH projection of an Ever Zero UI plan — lowers the SAME typed plan (§3, §58) to an MCP Apps `ui://` resource (text/html;profile=mcp-app, SEP-1865) for agent hosts (Claude/ChatGPT/Goose). Derives `_meta.ui` CSP/permissions from grounded data (restrictive, fail-closed) and wires tools via `_meta.ui.resourceUri` + visibility. Contributes to ProtocolPoint; built on @modelcontextprotocol/ext-apps. Post-MVP extension (§36 Table 18, §72).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "ever.schema.json"
+  ],
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "ever": {
+    "name": "@ever-zero/proto-mcp-apps",
+    "contributes": [
+      "ever.protocol"
+    ],
+    "needs": {},
+    "configSchema": "./ever.schema.json",
+    "category": "proto",
+    "kind": "extension",
+    "selectionKey": "extensions"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*",
+    "@modelcontextprotocol/ext-apps": "^1.7.5"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

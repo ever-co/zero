@@ -1,0 +1,103 @@
+{
+  "name": "@ever-zero/core",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/core"
+  },
+  "version": "0.1.6",
+  "description": "Ever Zero core contracts: the seam interfaces (Agent / Grounding / optional Decode), the structured Output / UI-plan result shape, SourceRef, the Standard-Schema description layer, the data-repo conventions, the render-time agentic primitives (Skills / Memory / Tools), and the policy seam (the §58 gate + the client-execution placement axis). Vendor-free interface types only.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    },
+    "./shadow": {
+      "types": "./dist/shadow/index.d.ts",
+      "default": "./src/shadow/index.ts"
+    },
+    "./git": {
+      "types": "./dist/git/index.d.ts",
+      "default": "./src/git/index.ts"
+    },
+    "./onramp": {
+      "types": "./dist/onramp/index.d.ts",
+      "default": "./src/onramp/index.ts"
+    },
+    "./instructions": {
+      "types": "./dist/instructions/index.d.ts",
+      "default": "./src/instructions/index.ts"
+    },
+    "./governance": {
+      "types": "./dist/governance/index.d.ts",
+      "default": "./src/governance/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "prepack": "node ../../scripts/pack-notices.mjs",
+    "build": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
+    "typecheck:negative": "tsc --noEmit -p tsconfig.test.json",
+    "typecheck:shadow": "tsc --noEmit -p tsconfig.shadow.json",
+    "test": "vitest run",
+    "test:shadow": "vitest run --config vitest.shadow.config.ts",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@standard-schema/spec": "^1.0.0"
+  },
+  "peerDependencies": {
+    "@ever-zero/plugin": "workspace:*"
+  },
+  "devDependencies": {
+    "@ever-zero/plugin": "workspace:*",
+    "@types/node": "^26.6.12",
+    "fast-check": "^4.11.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      },
+      "./shadow": {
+        "types": "./dist/shadow/index.d.ts",
+        "import": "./dist/shadow/index.js",
+        "default": "./dist/shadow/index.js"
+      },
+      "./git": {
+        "types": "./dist/git/index.d.ts",
+        "import": "./dist/git/index.js",
+        "default": "./dist/git/index.js"
+      },
+      "./onramp": {
+        "types": "./dist/onramp/index.d.ts",
+        "import": "./dist/onramp/index.js",
+        "default": "./dist/onramp/index.js"
+      },
+      "./instructions": {
+        "types": "./dist/instructions/index.d.ts",
+        "import": "./dist/instructions/index.js",
+        "default": "./dist/instructions/index.js"
+      },
+      "./governance": {
+        "types": "./dist/governance/index.d.ts",
+        "import": "./dist/governance/index.js",
+        "default": "./dist/governance/index.js"
+      }
+    }
+  }
+}

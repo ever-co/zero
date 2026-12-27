@@ -1,0 +1,22 @@
+{
+  "renders": [
+    {
+      "id": "rndr_001",
+      "env": "production",
+      "commit": "aaaa111",
+      "pinnedBy": { "intent": "homepage", "dataVersion": "v1", "seed": 7 }
+    },
+    {
+      "id": "rndr_002",
+      "env": "production",
+      "commit": "bbbb222",
+      "pinnedBy": { "intent": "homepage", "dataVersion": "v2", "seed": 7 }
+    },
+    {
+      "id": "rndr_003",
+      "env": "preview",
+      "commit": "cccc333",
+      "pinnedBy": { "intent": "homepage", "dataVersion": "v3", "seed": 7 }
+    }
+  ]
+}

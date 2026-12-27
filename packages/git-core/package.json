@@ -1,0 +1,59 @@
+{
+  "name": "@ever-zero/git-core",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/git-core"
+  },
+  "version": "0.1.4",
+  "description": "The shared core every git-* provider adapter builds on: the source-layer GitProvider TYPE CONTRACT (capability tokens, data-plane values, auth-by-reference handle, control-plane I/O) and the host-agnostic CapabilitySet helpers (capabilitySet/hasCapability/requireCapability). Host-specific data-planes, auth token flows, control-planes, webhook schemes, and error message taxonomies stay in each adapter (@ever-zero/git-generic, @ever-zero/git-github, @ever-zero/git-gitlab) — this package holds only what is byte-identical across all of them.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "prepack": "node ../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "isomorphic-git": "^1.45.16"
+  },
+  "peerDependencies": {
+    "simple-git": "^4.0.1"
+  },
+  "peerDependenciesMeta": {
+    "simple-git": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

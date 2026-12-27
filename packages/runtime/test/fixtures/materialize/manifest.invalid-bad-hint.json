@@ -1,0 +1,12 @@
+{
+  "target": "runtime:a",
+  "artifacts": [
+    {
+      "path": "tools/search.ts",
+      "kind": "tool-module",
+      "generatorHint": "magic",
+      "required": true,
+      "sourceFacts": [{ "source": "tool", "key": "tools/search" }]
+    }
+  ]
+}

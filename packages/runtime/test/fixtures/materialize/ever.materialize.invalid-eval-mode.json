@@ -1,0 +1,7 @@
+{
+  "runtime": "runtime:a",
+  "materialize": {
+    "commit": false,
+    "eval": { "golden": "sometimes" }
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "name": "@ever-zero/traffic-prerender",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/traffic-prerender"
+  },
+  "version": "0.1.3",
+  "description": "Ever Zero traffic-aware pre-rendering (TPR, 012) — the thin wiring/policy layer OVER the already-shipped @ever-zero/runtime engine: the richer head-bounding policy (coverage → cap → budget → seed) + a reproducible key, the dated `.ever/traffic/` artifact store, the cross-cycle promotion diff, the `traffic:` config validator, and the runtime-owned host-analytics normaliser. Re-exports the runtime engine so consumers have one import site. Additive only — the runtime stays byte-for-byte.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*",
+    "@ever-zero/runtime": "workspace:*",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

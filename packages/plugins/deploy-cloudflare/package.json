@@ -1,0 +1,90 @@
+{
+  "name": "@ever-zero/deploy-cloudflare",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/deploy-cloudflare"
+  },
+  "version": "0.1.4",
+  "description": "DeployTarget plugin for Cloudflare Workers: Static Assets (Tier-0) + Workers KV (Tier-1 + semantic cache), via the Nitro v3 cloudflare preset. Zone-analytics ingest with *.workers.dev fallback; WASM fallback for NAPI-only deps.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "ever": {
+    "provides": [
+      "ever.deploy"
+    ],
+    "needs": {
+      "network": [
+        "api.cloudflare.com"
+      ],
+      "secrets": [
+        "CF_API_TOKEN",
+        "CF_ZONE_ANALYTICS_TOKEN"
+      ],
+      "filesystem": [
+        ".ever/output/cloudflare"
+      ]
+    },
+    "category": "deploy",
+    "kind": "provider",
+    "selectionKey": "deploy",
+    "secretDescriptors": [
+      {
+        "name": "CF_API_TOKEN",
+        "label": "Cloudflare API token",
+        "required": true
+      },
+      {
+        "name": "CF_ZONE_ANALYTICS_TOKEN",
+        "label": "Zone analytics token",
+        "required": false,
+        "optional": true,
+        "group": "analytics",
+        "help": "Only for the opt-in analytics leg."
+      }
+    ]
+  },
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*",
+    "@ever-zero/kernel": "workspace:*",
+    "@ever-zero/runtime": "workspace:*",
+    "@ever-zero/deploy-node": "workspace:*",
+    "nitropack": "^2.14.0",
+    "unstorage": "^1.17.6"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

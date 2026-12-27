@@ -1,0 +1,40 @@
+# Fixture (045): a FULL OpenGap repo exercising most recognized concepts (offline-deterministic).
+# Read AS-IS as declarative facts; never transcribed to an ever.yml, never moved/rewritten.
+name: full-agent
+version: 1.2.0
+description: A full OpenGap agent exercising instructions, skills, memory, knowledge, tools, agents, hooks, workflows.
+spec_version: "0.1.0"
+model:
+  preferred: anthropic/claude-sonnet-4-6
+  fallback:
+    - openai/gpt-4o
+  constraints:
+    temperature: 0.2
+    max_tokens: 4096
+    top_p: 0.95
+runtime:
+  max_turns: 24
+  temperature: 0.2
+  timeout: 600
+skills:
+  - triage
+tools:
+  - search
+agents:
+  researcher:
+    description: A delegated research subagent.
+    delegation:
+      mode: auto
+      triggers:
+        - research
+        - investigate
+compliance:
+  risk_tier: standard
+  frameworks:
+    - sec
+  enforcement: advisory
+tags:
+  - demo
+  - full
+metadata:
+  owner: fixtures

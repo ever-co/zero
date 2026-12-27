@@ -1,0 +1,70 @@
+{
+  "name": "@ever-zero/source-typesense",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/source-typesense"
+  },
+  "version": "0.1.1",
+  "description": "Search/vector DataSource for the source layer (spec 008): a live `query` over a Typesense collection returning grounded, provenance-bearing, Untrusted<> rows — never committed, unavailable-not-fabricated on a transport failure (FR-016, NFR-006). Ships no vendor SDK (typesense is an optional peer, transport injected).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "ever": {
+    "provides": [
+      "ever.datasource"
+    ],
+    "needs": {
+      "secrets": [
+        "TYPESENSE_KEY"
+      ]
+    }
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*",
+    "@ever-zero/source-core": "workspace:*"
+  },
+  "peerDependencies": {
+    "typesense": "^1.8.0"
+  },
+  "peerDependenciesMeta": {
+    "typesense": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "docs": "Main build for @ever-zero/render-react. The renderer + plugin + loader are plain TypeScript that use React's framework-agnostic `createElement` factory (NO JSX, NO static `import \"react\"`), so the default build needs no JSX transform and no React types — react/react-dom stay OPTIONAL peers loaded lazily at runtime. The React-typed build (tsconfig.react.json) is a separate, additive config mirroring @ever-zero/plugin-ui's split; this main config compiles all of src to dist.",
+  "include": [
+    "src"
+  ],
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src"
+  },
+  "exclude": [
+    "dist",
+    "node_modules"
+  ]
+}

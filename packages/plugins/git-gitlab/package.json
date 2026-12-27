@@ -1,0 +1,66 @@
+{
+  "name": "@ever-zero/git-gitlab",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/git-gitlab"
+  },
+  "version": "0.1.4",
+  "description": "GitProvider plugin for GitLab: isomorphic-git (universal data plane) + Gitbeaker (MR-as-PR control plane). The swap-proof second provider (M3).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "ever": {
+    "provides": [
+      "ever.git"
+    ],
+    "needs": {
+      "net": [
+        "gitlab.com"
+      ],
+      "secrets": [
+        "GITLAB_TOKEN"
+      ]
+    }
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/git-core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*",
+    "@gitbeaker/rest": "^42.5.0",
+    "isomorphic-git": "^1.45.16"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

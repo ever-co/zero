@@ -1,0 +1,26 @@
+# @ever-zero/shadow · test/fixtures/ever.yml — T008.
+#
+# A throwaway FIXTURE ever.yml that SELECTS the shadow plugin by token (R1: shadow ships as a
+# runtime-installed plugin, never build-wired). Declarative only — NO credentials, NO secret
+# values (secrets are referenced by name; FR-015 / NFR-005). The `networkHosts` grant is scoped to
+# exactly the one origin host the proxy fronts (least privilege; contract `ShadowPluginManifest`).
+# Nothing here points at a real remote; the manifest test (T021) asserts no undeclared host and no
+# embedded secret value.
+team: acme
+defaults:
+  visibility: private
+  renderer: solid
+plugins:
+  - "@ever-zero/shadow"
+shadow:
+  # The live origin the proxy fronts (the fake-origin in tests; a real site in production).
+  origin: http://127.0.0.1:8787
+  # Owner-only shadow domain where learned routes are previewed (FR-009, NFR-005).
+  shadowDomain: http://127.0.0.1:3000/__shadow
+  capabilities:
+    # Exactly the origin host(s) — no undeclared host (least privilege).
+    networkHosts:
+      - "127.0.0.1"
+    # Secrets referenced BY NAME only; never a value in ever.yml.
+    secrets: []
+    storage: unstorage

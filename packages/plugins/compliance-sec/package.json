@@ -1,0 +1,58 @@
+{
+  "name": "@ever-zero/compliance-sec",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/compliance-sec"
+  },
+  "version": "0.1.2",
+  "description": "Opt-in SEC compliance-framework plugin: maps the U.S. SEC framework (Reg BI / Reg S-P / Rule 17a-4) onto the native 039 risk-tier governance engine. Mints no governance primitive; tighten-only; certifies nothing (047, FR-001/FR-011/FR-012).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "ever": {
+    "needs": {
+      "network": [],
+      "secrets": [],
+      "filesystem": []
+    }
+  },
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*"
+  },
+  "devDependencies": {
+    "@ever-zero/kernel": "workspace:*",
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

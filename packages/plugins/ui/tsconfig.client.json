@@ -1,0 +1,16 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "docs": "Dedicated build for the browser wterm adapter (`@ever-zero/plugin-ui/client/wterm-terminal`). The main tsconfig.json EXCLUDES `src/client` (its `entry.tsx` is JSX bundled by vite.client.config.ts into `dist/client/client.js`). But `wterm-terminal.ts` is plain TypeScript that consumers import as a standalone module (the platform's hosted console), so it must ship a compiled `dist/client/wterm-terminal.{js,d.ts}` — NOT raw `.ts` (Turbopack/next build refuses to transpile `.ts` from node_modules). This config compiles ONLY that file to `dist/client/`; `@wterm/dom` stays an external optional peer and the only relative import is type-only (erased).",
+  "include": [
+    "src/client/wterm-terminal.ts"
+  ],
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "lib": ["ES2023", "DOM"]
+  },
+  "exclude": [
+    "dist",
+    "node_modules"
+  ]
+}

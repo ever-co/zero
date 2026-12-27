@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero.ever.co/schemas/traffic-artifact.json",
+  "title": "TrafficArtifact",
+  "description": "The versioned, diffable per-route demand summary the runtime rolls up and writes back to the data repo under .ever/traffic/ on a schedule (design §8.1, FR-014). The prebaker reads ONLY this committed artifact + committed data at warm/build time and bakes the head of the demand curve (FR-015, FR-016, NFR-007). It is FACTS/STATE, never code (Constitution Principle 1).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "generatedAt", "routes"],
+  "properties": {
+    "version": {
+      "type": "string",
+      "description": "Artifact schema/content version; the artifact is itself versioned so it is diffable across deploys (§8.1)."
+    },
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When this rollup was produced. [NEEDS CLARIFICATION: rollup cadence — §8.1 says 'on a schedule' without a concrete default.]"
+    },
+    "routes": {
+      "type": "array",
+      "description": "Per-route demand records — the signal that drives promotion and prebake (§8.1, §52 Table 26).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["route", "requestCount", "lastSeen", "tierHits", "generationCostMs"],
+        "properties": {
+          "route": {
+            "type": "string",
+            "description": "The stable route path, e.g. '/jobs' or '/jobs/:id'."
+          },
+          "requestCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Per-route request count over the window (§8.1)."
+          },
+          "lastSeen": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Recency of the most recent request to this route (§8.1)."
+          },
+          "tierHits": {
+            "type": "object",
+            "description": "Tier hit/miss distribution: how often this route was served at each tier (§8.1).",
+            "additionalProperties": false,
+            "properties": {
+              "0": { "type": "integer", "minimum": 0, "description": "Tier-0 prebaked hits." },
+              "1": { "type": "integer", "minimum": 0, "description": "Tier-1 cached-gen hits." },
+              "2": { "type": "integer", "minimum": 0, "description": "Tier-2 template-fill serves." },
+              "3": { "type": "integer", "minimum": 0, "description": "Tier-3 synthesis serves (the cost curve to watch — NFR-001)." }
+            }
+          },
+          "generationCostMs": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Cumulative generation cost in milliseconds for this route (§8.1)."
+          },
+          "generationCostUsd": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Optional cost-per-route signal in USD, feeding budget/denial-of-wallet decisions (§76.3, §76.5)."
+          },
+          "prebakeCandidate": {
+            "type": "boolean",
+            "description": "Set by the promotion loop when this stable high-traffic route should be prebaked at the next warm (Tier-0) (§8, §8.1, FR-013)."
+          }
+        }
+      }
+    }
+  }
+}

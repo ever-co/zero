@@ -1,0 +1,19 @@
+# A code-free TOOL fact (Constitution P1). The Eve `agent/tools/search.ts` artifact is MATERIALIZED
+# from this declarative spec by the 037 layer (generatorHint: ai — no 1:1 deterministic map).
+name: search
+description: Search the knowledge base for relevant entries.
+input:
+  type: object
+  properties:
+    query:
+      type: string
+      description: The search query.
+  required: [query]
+output:
+  type: object
+  properties:
+    results:
+      type: array
+      items:
+        type: string
+  required: [results]

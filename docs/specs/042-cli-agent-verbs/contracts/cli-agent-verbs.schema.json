@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero.ever.co/schemas/042/cli-agent-verbs.schema.json",
+  "title": "Ever Zero CLI agent verbs — scaffold + export payloads",
+  "description": "Runtime-validated payloads the `0` agent-surface verbs add (feature 042-cli-agent-verbs): the blank-skill manifest `0 new <skill>` writes, and the invocation options `0 export <target>` accepts. These verbs are ADDITIVE to the `0` surface (005-cli-verbs / 034-cli-ops-verbs) and are READ-ONLY over the data repo except `0 new` (scaffolds one SKILL.md into the resolved layout, 036) and `0 export` (writes a build artifact OUTSIDE the data repo via the materialization provider, 037). NATIVE phrasing only — an export target/runtime is an OPAQUE id, never a product name. Constitution P1 (a scaffolded skill is FACTS/MD, never code; a materialized export is a build artifact written OUTSIDE the data repo), P5 (honest reporting; no fabricated success/path/capability), P6 (an exported artifact is Untrusted until the policy gate clears it), P9 (selection by token; secrets by name; least-privilege tool scope), P10 (a committed export is a reviewable, reversible marked artifact).",
+  "type": "object",
+  "oneOf": [
+    { "$ref": "#/$defs/blankSkillManifest" },
+    { "$ref": "#/$defs/exportInvocation" }
+  ],
+  "$defs": {
+    "blankSkillManifest": {
+      "title": "Blank skill manifest (the payload `0 new <skill>` materializes into SKILL.md)",
+      "description": "The FACTS/MD-only stub `0 new` scaffolds into the resolved layout (default `.ever/skills/<id>/SKILL.md`, 036). It contains NO code — only Agent-Skills frontmatter the author fills in (FR-011, FR-012, Principle 1). `0 new` REFUSES to overwrite an existing skill and rejects an invalid id (FR-012, Principle 5).",
+      "type": "object",
+      "required": ["id", "title", "description"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "The skill id — the SKILL.md folder name AND the default frontmatter `name`. kebab-case (FR-011); mirrors the Agent-Skills / catalog id discipline. Re-using an existing skill id is rejected by the verb (skill-exists), never silently overwritten (Principle 5).",
+          "pattern": "^[a-z][a-z0-9-]*$",
+          "minLength": 1,
+          "maxLength": 64,
+          "examples": ["triage", "release-notes"]
+        },
+        "title": {
+          "type": "string",
+          "description": "SKILL.md frontmatter `name`. Defaults to a title-cased `id` when `0 new` is run without --title (FR-011).",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "description": {
+          "type": "string",
+          "description": "SKILL.md frontmatter `description`. Defaults to a TODO placeholder the author fills in — never a fabricated description (FR-011, Principle 5).",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "allowedTools": {
+          "type": "array",
+          "description": "Optional least-privilege tool allow-list seeded into the SKILL.md frontmatter (Principle 9). Tool NAMES only; a blank scaffold omits it (the author grants capability explicitly).",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true
+        }
+      }
+    },
+    "exportInvocation": {
+      "title": "Export invocation (the validated options `0 export <target>` accepts)",
+      "description": "How `0 export <target>` is invoked. It RESOLVES `target` against the materialization provider (037) and writes the artifact OUTSIDE the data repo; defaults preserve the cache-only, OSS-default path (FR-001..FR-004). An unknown/unavailable target is a typed failure, never a fabricated artifact (Principle 5).",
+      "type": "object",
+      "required": ["target"],
+      "additionalProperties": false,
+      "properties": {
+        "target": {
+          "type": "string",
+          "description": "The OPAQUE export-target id to materialize for (FR-001) — e.g. 'export:a'. NEVER a product name in this native spec; the resolved provider advertises the available ids (037). An unresolvable id fails typed (unknown-target), not silently (Principle 5).",
+          "pattern": "^[a-z][a-z0-9:-]*$",
+          "examples": ["export:a", "runtime:b"]
+        },
+        "out": {
+          "type": "string",
+          "description": "Output directory for the materialized artifact — ALWAYS outside the data repo (FR-002, Principle 1). Defaults to the configured `runtime.codegen.outDir` or a gitignored export dir. A path inside the data repo is rejected (io) — a materialized artifact is never a fact.",
+          "minLength": 1
+        },
+        "commit": {
+          "type": "boolean",
+          "description": "Commit the artifact as a clearly-marked GENERATED artifact (reviewable like a lockfile, Principle 10). Default false = cache-only (037). A commit raises the eval bar (golden before commit, 037).",
+          "default": false
+        },
+        "seed": {
+          "type": "integer",
+          "description": "Generation seed — part of the materialization cache key (target, dataVersion, seed) so a render is reproducible and the hot path never regenerates (FR-001, Principle 3/4).",
+          "minimum": 0
+        },
+        "json": {
+          "type": "boolean",
+          "description": "Emit the machine-readable ExportReport (target, outDir, artifacts, honest fidelity map, gated, committed) instead of human output (FR-003, Principle 5).",
+          "default": false
+        }
+      }
+    }
+  },
+  "examples": [
+    { "id": "triage", "title": "Triage", "description": "TODO: describe when the agent should use this skill." },
+    {
+      "id": "release-notes",
+      "title": "Release notes",
+      "description": "Draft release notes from merged changes.",
+      "allowedTools": ["read_file", "grep"]
+    },
+    { "target": "export:a" },
+    { "target": "export:a", "out": "ever.export/", "seed": 7, "json": true },
+    { "target": "runtime:b", "commit": true }
+  ],
+  "$comment": "These payloads are declarative CLI inputs, not executable config — a scaffolded skill is FACTS/MD the author edits (never an ever.config.ts), and a materialized export is a build artifact written OUTSIDE the data repo, born Untrusted until the policy gate clears it (Principles 1 + 6). Every verb reports only what truly resolved — an honest per-element fidelity map, the real output path, the real resolved providers — and never fabricates a success, a path, or a capability (Principle 5). Export targets and runtimes are opaque ids selected by token in ever.yml; secrets are by name and a skill's tool allow-list is least-privilege (Principle 9). A committed export is reviewable and reversible in Git (Principle 10). The verbs carry no vendor edge — they delegate to swappable seams resolved once at boot (Principle 8)."
+}

@@ -1,0 +1,66 @@
+{
+  "name": "@ever-zero/provider-ai-local",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/provider-ai-local"
+  },
+  "version": "0.1.3",
+  "description": "OSS-default AgentProvider plugin: local OpenAI-compatible inference (Ollama / llama.cpp / LM Studio). Selectable with NO credentials, creds-free offline degradation, cost.usd = 0 (no markup). The model is one config field of the Agent, never the contract.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "ever": {
+    "name": "@ever-zero/provider-ai-local",
+    "provides": [
+      "@ever-zero/core:agent-provider"
+    ],
+    "needs": {
+      "net": [
+        "127.0.0.1",
+        "localhost"
+      ],
+      "secrets": []
+    }
+  },
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*",
+    "@ever-zero/provider-ai-sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

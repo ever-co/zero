@@ -1,0 +1,30 @@
+{
+  "name": "@ever-zero/example-jobs-site",
+  "license": "Apache-2.0",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "examples/jobs-site.test"
+  },
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Acceptance fixture + runnable harness for the headline `examples/jobs-site` data repo: drives `0 ./jobs/` → live site → drop/edit/remove → invalidation → prebake/distillation, and pins the §13.1 inference flip (documents-with-inferable-schema → routed collection). The data repo itself (examples/jobs-site/) is code-free; all code lives here.",
+  "scripts": {
+    "start": "tsx src/run.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/runtime": "workspace:*",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero.ever.co/schemas/039/compliance-config.schema.json",
+  "title": "Ever Zero ever.yml `compliance:` block — the risk-tier governance configuration",
+  "description": "The declarative governance configuration Ever Zero resolves once at boot (FR-001, FR-015). Facts, never code (Constitution Principle 1): governance is configuration, never an ever.config.ts. The risk-tier ENGINE is core; named compliance FRAMEWORKS are a separate opt-in registry owned by feature 047-compliance-frameworks and are referenced (not defined) here.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "risk_tier": {
+      "description": "FR-001/009: the governance tier, one of four ordered values (low < standard < high < critical). low→auto (allow-by-default), standard→ask, high→ask+audit+least-privilege, critical→deny-by-default+audit+least-privilege+kill-switch. The mapping is fixed and monotonic. Absent ⇒ defaults to `standard` (FR-002). An unknown value is rejected at validation (FR-016).",
+      "type": "string",
+      "enum": ["low", "standard", "high", "critical"],
+      "default": "standard"
+    },
+    "kill_switch": {
+      "description": "FR-012: the critical-tier kill-switch control. When engaged (declaratively, or via `0 compliance kill`), the active policy gate flips to deny-everything for the environment so no further capability executes — without a code change or redeploy. Engaging it is itself recorded as a governance event. Only meaningful at risk_tier=critical.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "engaged": {
+          "description": "Whether the kill-switch is currently engaged. Also toggled at runtime by `0 compliance kill`/`resume`.",
+          "type": "boolean",
+          "default": false
+        },
+        "transport_secret": {
+          "description": "FR-020 / Principle 9: the NAME of a secret for an optional out-of-band engage signal transport. A name only — the secret value is resolved through the secrets provider and is NEVER stored in ever.yml.",
+          "type": "string"
+        }
+      }
+    },
+    "audit": {
+      "description": "FR-010/020: configuration for the governance audit trail required at high/critical. The audit-event shape and the swappable sink seam are core; concrete sink transports are plugins/config. A MANDATED audit tier with no resolvable sink fails closed (Acceptance #9, NFR-002).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sink": {
+          "description": "The audit-sink selector (a token resolved like any other Ever Zero provider selection). Absent on a high/critical tier ⇒ fail closed.",
+          "type": "string"
+        },
+        "transport_secret": {
+          "description": "FR-020 / Principle 9: the NAME of a secret for the audit-sink transport (e.g. an external log endpoint). A name only — never the secret value.",
+          "type": "string"
+        }
+      }
+    },
+    "frameworks": {
+      "description": "RESERVED for feature 047-compliance-frameworks. The opt-in selection of named compliance-FRAMEWORK packages (each registers tier-conditional controls behind the risk-tier engine's governance seam, and may only TIGHTEN the tier floor — FR-014/017). This engine treats the value as opaque pass-through and does NOT interpret it; 047 owns its schema. A framework may declare a minimum required tier; selecting it under a lower active risk_tier is a configuration error (FR-018).",
+      "$comment": "Shape intentionally not constrained here — owned by docs/specs/047-compliance-frameworks/contracts/. Reserved so the engine accepts the field without forking the core (Principle 8/9)."
+    }
+  },
+  "$comment": "Constitution Principle 6: no tier — not even `low` — disables the policy gate's existence or makes it bypassable; a tier selects the gate's DISPOSITION, never removes it (NFR-001). Principle 9: frameworks are opt-in, kernel-loaded, least-privilege, secrets by name. Principle 10: the posture + audit trail are reviewable and reversible, and self-improvement may never lower the tier floor (FR-014). Resolved once at boot, monotonic across all axes (FR-009/015)."
+}

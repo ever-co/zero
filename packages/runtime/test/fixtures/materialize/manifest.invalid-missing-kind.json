@@ -1,0 +1,11 @@
+{
+  "target": "runtime:a",
+  "artifacts": [
+    {
+      "path": "agent.ts",
+      "generatorHint": "deterministic",
+      "required": true,
+      "sourceFacts": [{ "source": "config", "key": "agent.model" }]
+    }
+  ]
+}

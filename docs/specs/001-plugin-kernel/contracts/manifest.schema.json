@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero.ever.co/schemas/plugin-manifest.json",
+  "title": "Ever Zero plugin manifest (the `ever` field of package.json)",
+  "description": "Read-only metadata an Ever Zero plugin package carries in its package.json under the `ever` field. The kernel reads this WITHOUT executing the plugin so the model can reason about a capability (and validate its needs against the environment) before install. Source: design doc §31, §73.2; spec FR-011, FR-012, FR-014, FR-015.",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "The npm package name. Discovery recognizes `@ever-zero/plugin-NAME` or `ever-plugin-NAME` (FR-011, §31).",
+      "pattern": "^(@ever-zero/plugin-[a-z0-9-]+|@ever-zero/[a-z0-9-]+|ever-plugin-[a-z0-9-]+)$"
+    },
+    "ever": {
+      "type": "object",
+      "description": "The Ever Zero manifest. All fields are data; none require executing the plugin (FR-012).",
+      "properties": {
+        "provides": {
+          "type": "array",
+          "description": "Provider token ids this plugin implements; exactly one provider wins per token (§32).",
+          "items": { "type": "string", "pattern": "^ever\\.[a-z0-9.]+$" },
+          "examples": [["ever.datasource"]]
+        },
+        "contributes": {
+          "type": "array",
+          "description": "Extension-point ids this plugin contributes to; all contributions accumulate (§32).",
+          "items": { "type": "string", "pattern": "^ever\\.[a-z0-9.]+$" },
+          "examples": [["ever.protocol"]]
+        },
+        "needs": {
+          "type": "object",
+          "description": "Least-privilege resource declaration; the kernel grants ONLY these (FR-014, §33).",
+          "properties": {
+            "net": {
+              "type": "array",
+              "description": "Allowed network hosts. The plugin may reach no host not listed here.",
+              "items": { "type": "string", "format": "hostname" },
+              "examples": [["api.acme-shop.com"]]
+            },
+            "secrets": {
+              "type": "array",
+              "description": "Secret NAMES only (never values). Resolved by name through a secrets provider; never stored in or read from ever.yml (FR-015, §33, §73.2).",
+              "items": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+              "examples": [["ACME_SHOP_KEY", "GITHUB_TOKEN"]]
+            },
+            "fs": {
+              "type": "array",
+              "description": "Filesystem paths/scopes the plugin may touch.",
+              "items": { "type": "string" }
+            }
+          },
+          "additionalProperties": false
+        },
+        "configSchema": {
+          "type": "string",
+          "description": "Relative path to a Standard-Schema (Zod/JSON Schema) describing this plugin's options, so the model can validate options before install (§73.2, Appendix L.1).",
+          "examples": ["./ever.schema.json"]
+        }
+      },
+      "additionalProperties": false,
+      "anyOf": [
+        { "required": ["provides"] },
+        { "required": ["contributes"] }
+      ]
+    }
+  },
+  "required": ["name", "ever"],
+  "examples": [
+    {
+      "name": "ever-plugin-acme-shop",
+      "ever": {
+        "provides": ["ever.datasource"],
+        "contributes": ["ever.protocol"],
+        "needs": {
+          "net": ["api.acme-shop.com"],
+          "secrets": ["ACME_SHOP_KEY"]
+        },
+        "configSchema": "./ever.schema.json"
+      }
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "target": "node",
+  "preset": "node-server",
+  "dataVersion": "data@abc",
+  "trafficVersion": "traffic@def",
+  "builtFromRepoOnly": true,
+  "tier0RouteCount": 2,
+  "unstorageDriver": "fs",
+  "serveUrl": "http://localhost:3000"
+}

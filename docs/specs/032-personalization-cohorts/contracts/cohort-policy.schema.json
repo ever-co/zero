@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero.ever.co/schemas/cohort-policy.json",
+  "title": "Ever Zero cohort policy (the `personalization` block of ever.yml / a data-repo policy file)",
+  "description": "Declarative, non-executable data that defines the finite set of coarse visitor-class buckets and the coarseness floor. Read by the runtime to bound visitor-class derivation so a class is always coarse and never identifies an individual. Source: design doc §56 (coarse buckets, no combinatorial explosion), §10 (visitor class keys the cache; NEVER raw PII), §57 (not a profile-harvesting tool); spec FR-005, FR-006, FR-015, NFR-003, NFR-007. Constitution Principle 1 (facts, not code): declarative YAML/JSON, never ever.config.ts.",
+  "type": "object",
+  "properties": {
+    "personalization": {
+      "type": "object",
+      "description": "The cohort/personalization policy. All fields are data; none require executing code (Principle 1).",
+      "properties": {
+        "cohorts": {
+          "type": "object",
+          "description": "The FINITE, closed sets of coarse buckets. Derivation MUST emit only values from these sets (FR-006). Free-form/per-person values are forbidden.",
+          "properties": {
+            "roles": {
+              "type": "array",
+              "description": "Coarse role buckets (e.g. mapped from the one-tap role answer or, with approval, headline). Include an `unknown-role` catch-all.",
+              "items": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+              "minItems": 1,
+              "examples": [["backend-eng", "frontend-eng", "designer", "pm", "unknown-role"]]
+            },
+            "regions": {
+              "type": "array",
+              "description": "Coarse region buckets derived from locale/referrer; never a precise location.",
+              "items": { "type": "string", "pattern": "^[a-z0-9-]+$|^[A-Z]{2,5}$" },
+              "minItems": 1,
+              "examples": [["EU", "NA", "APAC", "other"]]
+            },
+            "stages": {
+              "type": "array",
+              "description": "Coarse seniority/stage buckets. Include an `unknown-stage` catch-all.",
+              "items": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+              "minItems": 1,
+              "examples": [["junior", "mid", "senior", "unknown-stage"]]
+            }
+          },
+          "required": ["roles", "regions", "stages"],
+          "additionalProperties": false
+        },
+        "coarseness": {
+          "type": "object",
+          "description": "The privacy-by-construction floor: keep classes coarse enough that one never identifies a person (§56, NFR-003).",
+          "properties": {
+            "minClassSize": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Below this many visitors, a class collapses to its parent bucket to avoid de-anonymizing a small cohort. [NEEDS CLARIFICATION: §56 sets coarseness as a principle, not a number — research open question 2.]",
+              "examples": [50]
+            },
+            "fallback": {
+              "type": "string",
+              "enum": ["anon", "locale-only"],
+              "description": "What a declined/unknown cohort degrades to: the canonical anon render, or a coarse locale-only class. [NEEDS CLARIFICATION: §56 implies locale-only but states no threshold.]",
+              "examples": ["anon"]
+            }
+          },
+          "required": ["minClassSize", "fallback"],
+          "additionalProperties": false
+        },
+        "enrichment": {
+          "type": "object",
+          "description": "Partner-approved claim enrichment. MUST default to false; true asserts the deployer holds partner/Graph approval (FR-005, NFR-007). Enrichment folds into the SAME coarse buckets — it adds no per-person key dimension.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": false,
+              "description": "When false (default), derivation uses only locale + referrer + the optional one-tap role (FR-004). When true, richer claims (headline→role, industry→interest) feed the same bucketing (FR-005)."
+            }
+          },
+          "required": ["enabled"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["cohorts", "coarseness"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["personalization"],
+  "examples": [
+    {
+      "personalization": {
+        "cohorts": {
+          "roles": ["backend-eng", "frontend-eng", "designer", "pm", "unknown-role"],
+          "regions": ["EU", "NA", "APAC", "other"],
+          "stages": ["junior", "mid", "senior", "unknown-stage"]
+        },
+        "coarseness": { "minClassSize": 50, "fallback": "anon" },
+        "enrichment": { "enabled": false }
+      }
+    }
+  ]
+}

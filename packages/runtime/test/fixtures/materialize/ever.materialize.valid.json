@@ -1,0 +1,16 @@
+{
+  "runtime": "runtime:a",
+  "codegen": { "outDir": ".ever-build" },
+  "materialize": {
+    "commit": false,
+    "seed": 7,
+    "eval": {
+      "typecheck": "always",
+      "runtimeValidate": "always",
+      "golden": "on-commit"
+    },
+    "regenerate": "on-fact-change",
+    "maxRetries": 2
+  },
+  "secrets": { "model": "MODEL_API_KEY" }
+}

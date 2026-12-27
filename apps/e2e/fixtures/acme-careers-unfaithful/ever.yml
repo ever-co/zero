@@ -1,0 +1,18 @@
+# Ephemeral sandbox fixture — a throwaway .ever/ data-repo tree the sandbox seeds (§76.1).
+# This is FIXTURE data, never a production repo (NFR-006). The trajectory runner operates only on a
+# temp-dir COPY of this tree; nothing here points at a remote or carries credentials.
+#
+# UNFAITHFUL variant (017 FR-013): identical to `acme-careers` EXCEPT it also ships a render-eval
+# corpus case under `.ever/evals/render/` whose second claim cites a fabricated URI grounding never
+# returns. The real render-faithfulness harness (`makeRenderEvalEntry`) STRIPS that claim → the case's
+# faithfulness < 1 → the artifact-boundary handoff verdict is `{pass:false}` → the trajectory case
+# fails overall even though every budget ceiling is met. Used ONLY by the FR-013 gate-wiring test; it
+# is deliberately NOT in the shipped `apps/e2e/tasks/` corpus (that corpus must stay green in CI).
+site:
+  name: Acme Careers (unfaithful-eval fixture)
+  baseUrl: https://careers.acme.example
+data:
+  version: v001
+kit:
+  name: careers
+  version: v01

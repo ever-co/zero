@@ -1,0 +1,61 @@
+{
+  "name": "@ever-zero/provider-secrets-ever",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/provider-secrets-ever"
+  },
+  "version": "0.1.1",
+  "description": "Ever Zero Secrets — the DEFAULT-eligible OSS secrets backend (051-secrets-providers): a full-CRUD sealed LOCAL store (`.ever/secrets.local.sealed`, aes-256-gcm via node:crypto, gitignored) behind SecretsProviderRef ('ever.secrets'). CREDS-FREE by construction (FR-021, NFR-006): when EVER_SECRETS_KEY is absent it GENERATES a sealing key on first use and persists it to the gitignored `.ever/secrets.key`, so set/list/get work with ZERO env. Selected via ever.yml `secrets.provider: ever`. No network, no vendor SDK — fully OSS (OSS-only-defaults).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "ever": {
+    "provides": [
+      "ever.secrets"
+    ],
+    "needs": {
+      "secrets": [
+        "EVER_SECRETS_KEY"
+      ],
+      "fs": [
+        ".ever/secrets.local.sealed",
+        ".ever/secrets.key",
+        ".ever/.gitignore"
+      ]
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ever-zero/plugin": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted"
+  }
+}

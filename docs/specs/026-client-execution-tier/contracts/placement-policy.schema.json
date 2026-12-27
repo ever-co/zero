@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero.ever.co/schemas/026/placement-policy.schema.json",
+  "title": "Ever Zero execution-placement opt-in (ever.yml)",
+  "description": "The DECLARATIVE opt-in that places a route / output-mode into a non-default execution tier. Feature 026-client-execution-tier. Design anchors: §58 (clientExecution + allowedExecutionProfiles on the profile), §58.2 (the three places), §12.1 ('the route / output-mode opts in'). Constitution P1 (declarative, non-executable, Agent-editable YAML — never ever.config.ts). This is the SELECTION surface only; the full ever.yml schema is owned by the scaffold feature and is out of scope. The exact top-level key is a tracked [NEEDS CLARIFICATION] (FR-020); this schema fixes the SHAPE.",
+  "type": "object",
+  "properties": {
+    "execution": {
+      "type": "object",
+      "description": "Per route / output-mode execution placement opt-in. Absent ⇒ server/edge default, clientExecution denied (FR-004, FR-010).",
+      "properties": {
+        "placement": {
+          "description": "Which of the three policy-selected places to target (§58.2). 'auto' lets the placement decision pick the highest allowed; default behaves as 'server-edge'.",
+          "type": "string",
+          "enum": ["auto", "server-edge", "server-sandbox", "client"],
+          "default": "server-edge"
+        },
+        "profile": {
+          "description": "The named SafetyProfile (feature 016) to apply, which carries clientExecution + allowedExecutionProfiles. [NEEDS CLARIFICATION: default for a client-eligible route — 'balanced' vs 'strict'.]",
+          "type": "string",
+          "enum": ["strict", "balanced", "trusted"]
+        },
+        "clientExecution": {
+          "description": "Whether and how far the client tier may be used (§58). Default profiles deny client execution; this key may RAISE it for an opted-in route, never below the profile's own checks (FR-010, FR-012).",
+          "type": "string",
+          "enum": ["deny", "allow-worker", "allow-worker-quickjs"],
+          "default": "deny"
+        },
+        "allowedExecutionProfiles": {
+          "description": "The execution-profile model (FR-011). An iframe-based profile is intentionally NOT permitted (no-iframe rule, §9.4, FR-017).",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": ["standard", "sandbox-worker", "sandbox-shadowrealm", "isolated-vm"]
+          },
+          "uniqueItems": true,
+          "default": ["standard"]
+        }
+      },
+      "required": ["placement"],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "$comment": "If the client tier is targeted, a profile must be named so clientExecution + allowedExecutionProfiles resolve (FR-010, FR-011).",
+          "if": { "properties": { "placement": { "const": "client" } } },
+          "then": { "required": ["profile"] }
+        },
+        {
+          "$comment": "allow-worker-quickjs is only meaningful if the allowlist permits a sandbox-worker profile (FR-009, FR-011).",
+          "if": {
+            "properties": { "clientExecution": { "const": "allow-worker-quickjs" } },
+            "required": ["clientExecution"]
+          },
+          "then": {
+            "properties": {
+              "allowedExecutionProfiles": {
+                "contains": { "enum": ["sandbox-worker"] }
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "required": ["execution"],
+  "additionalProperties": true,
+  "examples": [
+    {
+      "execution": {
+        "placement": "client",
+        "profile": "strict",
+        "clientExecution": "allow-worker-quickjs",
+        "allowedExecutionProfiles": ["standard", "sandbox-worker"]
+      }
+    },
+    {
+      "execution": {
+        "placement": "server-sandbox",
+        "profile": "balanced"
+      }
+    },
+    {
+      "execution": {
+        "placement": "auto",
+        "profile": "balanced",
+        "clientExecution": "allow-worker"
+      }
+    }
+  ]
+}

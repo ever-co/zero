@@ -1,0 +1,66 @@
+{
+  "name": "@ever-zero/render-mobile",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/render-mobile"
+  },
+  "version": "0.1.2",
+  "description": "OPT-IN mobile output renderer for Ever Zero's `output: mobile` (spec 018, FR-006, pragmatic-first). Lowers the ONE IR (UIPlan) to the SAME deterministic, indexable INERT web build as the kit-html `site` default (the mobile page content IS the inert web build — FR-006), then attaches a NativeShellArtifact { platform, webBuildRef } describing the Capacitor wrap. Ships a Capacitor scaffold emitter (capacitor.config + www-wrapper templates) so a build step can package the web build into an ios/android Capacitor project referencing webBuildRef — stopping at the scaffold + artifact descriptor (no native compile, out of CI scope). Fills kit-html's existing RendererPlugin contract — no core/kernel change. Maturity is HONEST: mobile-via-Capacitor-wrap is the pragmatic first mobile path; first-class native ships behind the same renderer interface later. OSS-only default preserved: the default `0` boot stays inert-HTML/Solid; mobile is opt-in (named in ever.yml / `0 add render-mobile`) and pulls NO native toolchain at boot.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "ever": {
+    "name": "@ever-zero/render-mobile",
+    "provides": [],
+    "contributes": [
+      "ever.renderkit"
+    ],
+    "needs": {
+      "net": [],
+      "secrets": []
+    }
+  },
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@ever-zero/kit-html": "workspace:*",
+    "@ever-zero/plugin": "workspace:*"
+  },
+  "peerDependencies": {
+    "@ever-zero/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

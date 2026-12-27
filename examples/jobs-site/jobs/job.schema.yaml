@@ -1,0 +1,48 @@
+# jobs/job.schema.yaml — the job item schema (§24.3, §13.1, §24.5).
+#
+# This is the YAML mirror of docs/specs/033-jobs-site-example/contracts/job-item.schema.json. It is the
+# SINGLE schema used as BOTH the JSON target for schema-first PDF extraction (§24.3) AND the shape the
+# render kit fills via constrained decoding (§24.5). One schema, no second bespoke copy to keep in
+# sync (FR-002, FR-003, FR-016). Convention: Optional/nullable for uncertain
+# fields, enums to constrain extraction, correct scalar types, nested sub-objects.
+
+type: object
+required: [title, location, team, seniority, description, applyUrl]
+additionalProperties: false
+properties:
+  title:
+    type: string
+    minLength: 1
+    description: Job title, e.g. 'Senior Rust Engineer'. Basis of the stable /jobs/:id slug.
+  location:
+    type: string
+    description: Primary location, e.g. 'Berlin, DE' or 'Remote (EU)'.
+  team:
+    type: string
+    description: Owning team or department, e.g. 'Platform'.
+  seniority:
+    type: string
+    description: Coarse seniority bucket (the enum constrains extraction).
+    enum: [junior, mid, senior, staff, lead]
+  salary:
+    # Optional/nullable — commonly low-confidence in PDFs, so a prime confidence-gated field (§24.3).
+    type: [object, "null"]
+    required: [min, max, currency, period]
+    additionalProperties: false
+    properties:
+      min: { type: number }
+      max: { type: number }
+      currency: { type: string, description: "ISO 4217, e.g. 'EUR'." }
+      period: { type: string, enum: [year, month, hour] }
+  description:
+    type: string
+    minLength: 1
+    description: Long-form job description (markdown body). Grounded in the source; never ungrounded (FR-018).
+  applyUrl:
+    type: string
+    format: uri
+    description: Application link.
+  postedAt:
+    type: [string, "null"]
+    format: date
+    description: Optional posting date (ISO 8601).

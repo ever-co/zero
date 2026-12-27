@@ -1,0 +1,82 @@
+{
+  "name": "@ever-zero/plugin-runtime-eve",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/plugin-runtime-eve"
+  },
+  "version": "0.1.2",
+  "description": "OPT-IN RuntimeProvider plugin (043-plugin-runtime-eve) that PROVIDES the @ever-zero/core AgentRuntimeRef seam (id @ever-zero/core:agent-runtime, 035) by INTEGRATING Eve (Vercel's Apache-2.0 durable-agent framework) as an Ever Zero runtime through Eve's PUBLIC surface only — the `eve`/`eve/client` package + the stable /eve/v1 protocol. Ever Zero never vendors, forks, or imports Eve internals. Never a default (OSS-only-defaults); selected by token in ever.yml. Confines all Eve specifics to this package — no Eve type crosses @ever-zero/core.",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "ever": {
+    "name": "@ever-zero/plugin-runtime-eve",
+    "provides": [
+      "@ever-zero/core:agent-runtime"
+    ],
+    "needs": {
+      "network": [
+        "ai-gateway.vercel.sh"
+      ],
+      "secrets": [
+        "AI_GATEWAY_API_KEY",
+        "EVE_ROUTE_AUTH_TOKEN",
+        "CHANNEL_SLACK_TOKEN",
+        "EVE_BASE_URL"
+      ],
+      "filesystem": []
+    },
+    "category": "runtime",
+    "kind": "provider",
+    "selectionKey": "runtime"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*",
+    "@ever-zero/runtime": "workspace:*"
+  },
+  "peerDependencies": {
+    "eve": "*"
+  },
+  "peerDependenciesMeta": {
+    "eve": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "ai": "^7.1.21",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

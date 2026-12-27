@@ -1,0 +1,16 @@
+{
+  "//": "@ever-zero/plugin-sandbox-agentos TS config. Extends the monorepo base (depth 3: packages/plugins/* -> ../../../tsconfig.base.json), strict. @ever-zero/core + @ever-zero/plugin are TYPES-only peer/dev deps; the `@rivet-dev/agentos-core` SDK is an OPTIONAL peer driven through a STRUCTURAL surface (AgentosVm), so the package typechecks with the SDK ABSENT (the sandbox-vercel structural-injection precedent). No DOM lib (server-side host).",
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "strict": true
+  },
+  "include": [
+    "src"
+  ],
+  "exclude": [
+    "dist",
+    "node_modules"
+  ]
+}

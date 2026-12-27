@@ -1,0 +1,11 @@
+# A tool with NO 1:1 framework mapping — its typed body is generated via 037's AI path.
+name: search
+description: Search the knowledge base for relevant articles.
+input:
+  query:
+    type: string
+    description: The natural-language search query.
+output:
+  type: array
+  items:
+    type: string

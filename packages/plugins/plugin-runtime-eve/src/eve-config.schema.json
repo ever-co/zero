@@ -1,0 +1,118 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero.ever.co/schemas/043/plugin-runtime-eve.schema.json",
+  "title": "@ever-zero/plugin-runtime-eve selection + options (ever.yml fragment)",
+  "description": "Runtime-validated shape of the ever.yml surface that opts into the Eve runtime integration: the `providers.agent` token that selects this plugin, the optional `runtime.eve` options block (run-mode, OSS sandbox backend, generated-artifact commit, pinned Eve version, codegen out-dir), and the by-NAME `secrets` map this plugin's least-privilege manifest requires. Eve is Vercel's external OSS (Apache-2.0) durable-agent framework that Ever Zero INTEGRATES via its public surface (the `eve`/`eve/client` package + the `/eve/v1` protocol); Ever Zero never vendors or forks it. This plugin is OPT-IN ONLY — omit `providers.agent` (or select any other token) and the native Ever Zero runtime stays the default (OSS-only-defaults rule). The kernel never opens ever.yml itself: the host/CLI parses this fragment and passes a DeclarativeSelection into the kernel. Validated keys layer on top of the generic runtime-selection schema (043 of zero.ever.co/schemas/035).",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "providers": {
+      "type": "object",
+      "description": "FR-001: token-by-name provider selection; one impl wins per ref, resolved once at boot (P9).",
+      "additionalProperties": true,
+      "properties": {
+        "agent": {
+          "type": "string",
+          "description": "FR-001: select the Eve runtime by one of its name tokens. Matched in the three standard forms. OMIT (or use any non-Eve token) to keep the native Ever Zero runtime — Eve is never a default (OSS-only rule; FR-015).",
+          "enum": [
+            "@ever-zero/plugin-runtime-eve",
+            "ever-plugin-runtime-eve",
+            "eve"
+          ]
+        }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "description": "FR-008: per-runtime options. The `eve` sub-key is honored only when `providers.agent` selects this plugin; otherwise it is ignored.",
+      "additionalProperties": true,
+      "properties": {
+        "eve": {
+          "$ref": "#/$defs/evePluginOptions"
+        }
+      }
+    },
+    "secrets": {
+      "type": "object",
+      "description": "FR-009 / P9: a name -> envVarName map. NAMES only, never values. Every secret name this plugin's capability manifest requires for the selected mode/channels MUST appear here, or boot fails. The model never sees these; built-in Eve bash/file tools run in the app runtime and proxy into the sandbox.",
+      "minProperties": 0,
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[A-Z][A-Z0-9_]*$",
+        "description": "The environment variable NAME the host resolves at runtime (e.g. AI_GATEWAY_API_KEY, EVE_BASE_URL, EVE_ROUTE_AUTH_TOKEN). The secret VALUE is never stored in ever.yml."
+      }
+    }
+  },
+  "$defs": {
+    "evePluginOptions": {
+      "type": "object",
+      "title": "Eve runtime options (runtime.eve)",
+      "description": "FR-008: options for the Eve integration. All keys optional with sane, OSS-first defaults.",
+      "additionalProperties": false,
+      "properties": {
+        "mode": {
+          "enum": ["subprocess", "attach", "remote"],
+          "default": "subprocess",
+          "description": "FR-002/FR-008: the run-mode. `subprocess` (DEFAULT) makes the plugin run `eve build` + `eve start` and supervise the child Eve (Nitro) service. `attach`/`remote` connect to an already-running Eve at the `EVE_BASE_URL` secret and supervise nothing. When `EVE_BASE_URL` is present, attach is selected implicitly even if this key is omitted."
+        },
+        "sandbox": {
+          "enum": ["just-bash", "docker", "microsandbox", "vercel"],
+          "default": "just-bash",
+          "description": "FR-010: the sandbox backend Eve uses for bash/file tools in subprocess mode. Defaults to the OSS, zero-dependency `just-bash`; `docker`/`microsandbox` are OSS opt-ins for real binaries. `vercel` is the commercial Vercel Sandbox and is an explicit opt-in-within-opt-in — it must NEVER be the default (OSS-only rule). Note: Eve's own sandbox egress defaults to allow-all and must be locked down for sensitive data."
+        },
+        "commit_generated": {
+          "type": "boolean",
+          "default": false,
+          "description": "FR-014: whether the materialized Eve `agent/` tree is committed to the repo as a clearly-marked generated artifact (reviewable like a lockfile, golden-eval required) or kept cache-only in the gitignored build cache (DEFAULT). The generation pipeline, cache, and eval-gate are owned by feature 037; this key only records the choice (P1 — generated `.ts` is a build artifact, never a fact)."
+        },
+        "eveVersion": {
+          "type": "string",
+          "minLength": 1,
+          "description": "FR-016: the pinned Eve package version the plugin builds and drives against. Eve is pre-1.0 (\"prefer breaking changes; no legacy fallback\"), so the version is PINNED and an upgrade is a deliberate, re-tested step — never an automatic float. The plugin drives only stable Eve surfaces (eve/client, /eve/v1, the documented define* slots) and avoids experimental fields."
+        },
+        "codegen": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "FR-014: where the materialized Eve artifacts (the `agent/` tree, plus `eve build`'s `.eve/` / `.output/` / `.vercel/output`, and the `.workflow-data` durable store) are written. Owned by feature 037; surfaced here for convenience.",
+          "properties": {
+            "outDir": {
+              "type": "string",
+              "minLength": 1,
+              "description": "FR-014: the gitignored build-cache directory for generated Eve artifacts. Defaults to an `ever.output/`-class folder; NEVER under `.ever/` (the fact namespace). P1 holds."
+            }
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "brand": { "voice": "concise, candid" }
+    },
+    {
+      "providers": { "agent": "@ever-zero/plugin-runtime-eve" },
+      "runtime": {
+        "eve": {
+          "mode": "subprocess",
+          "sandbox": "just-bash",
+          "commit_generated": false,
+          "eveVersion": "0.11.7"
+        }
+      },
+      "secrets": {
+        "model": "AI_GATEWAY_API_KEY",
+        "route_auth": "EVE_ROUTE_AUTH_TOKEN"
+      }
+    },
+    {
+      "providers": { "agent": "eve" },
+      "runtime": { "eve": { "mode": "attach" } },
+      "secrets": {
+        "eve_base_url": "EVE_BASE_URL",
+        "model": "AI_GATEWAY_API_KEY"
+      }
+    }
+  ],
+  "$comment": "Honors P1 (the data repo stays code-free facts; Eve's agent/ tree is a generated BUILD ARTIFACT cached outside .ever/, committed only when marked), P2 (Eve is one swappable runtime behind the seam, not the handler), P6 (every Eve turn result is born Untrusted and must clear the policy gate), P8 (the agent framework sits behind a typed, token-selected seam; selecting/swapping Eve touches no core), and P9 (selected by token in ever.yml, secrets BY NAME, least-privilege; secrets never enter the sandbox or the model). OSS-only-defaults: omit providers.agent -> native runtime; the OSS just-bash sandbox is the default and the commercial vercel backend is an explicit opt-in. Eve is an EXTERNAL OSS project (Apache-2.0) Ever Zero integrates via eve/client + /eve/v1 only — never vendored or forked (integration plugins MAY name the product, framed strictly as integration)."
+}

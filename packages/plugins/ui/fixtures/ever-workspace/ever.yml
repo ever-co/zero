@@ -1,0 +1,5 @@
+team: acme
+defaults:
+  deployTarget: vercel
+  visibility: private
+  renderer: solid

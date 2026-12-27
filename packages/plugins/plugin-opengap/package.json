@@ -1,0 +1,65 @@
+{
+  "name": "@ever-zero/plugin-opengap",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/plugin-opengap"
+  },
+  "version": "0.1.2",
+  "private": true,
+  "description": "OPT-IN compatibility plugin: recognize + run agents authored to the EXTERNAL OpenGap open standard (agent.yaml/SOUL.md/skills/memory/hooks/workflows/compliance) AS-IS, behind the native seams (036/037/039) — never vendors or forks GitAgent's code (045-opengap-recognition, FR-001/CON-001).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "ever": {
+    "provides": [
+      "ever.materialize"
+    ],
+    "needs": {
+      "filesystem": [
+        "<root>/**"
+      ],
+      "network": [],
+      "secrets": []
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "vitest run test/native-phrasing.test.ts src/no-fork.test.ts",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*",
+    "@ever-zero/runtime": "workspace:*",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

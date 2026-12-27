@@ -1,0 +1,21 @@
+node_modules/
+dist/
+.cache/
+.turbo/
+*.tsbuildinfo
+*.log
+.DS_Store
+.env
+.env.*
+!.env.example
+
+# build outputs
+.output/
+ever.output/
+.docusaurus/
+
+# graphify knowledge-graph output (rebuildable; regenerate with /graphify)
+graphify-out/
+# written by apps/cli prepack, removed by postpack (only the published tarball carries it)
+apps/cli/oclif.manifest.json
+__pycache__/

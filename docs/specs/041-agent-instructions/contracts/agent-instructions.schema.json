@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero.ever.co/schemas/041/agent-instructions.schema.json",
+  "title": "Agent instruction recognition config (ever.yml `instructions:` block)",
+  "description": "The proposed, runtime-validated `instructions:` block of ever.yml for feature 041-agent-instructions: it tunes how Ever Zero recognizes the instruction layer (an identity file, a rules file, a duties file, a framing file, the unified AGENTS.md, and the canonical writable sink) and how the single sectioned AGENTS.md is split into agent-facing vs repo-tooling sections. All keys are OPTIONAL with sane defaults — recognition works with no config at all. File LOCATIONS are NOT configured here; they live under the separate `layout:` block owned by ProjectLayoutRef (feature 035). Names are generic; conventional filenames appear only as recognized aliases. FR-003, FR-004, FR-006, FR-007, FR-009.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "agentsFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How the single, unified AGENTS.md is parsed and routed (FR-007/FR-008). A plain AGENTS.md with no recognized agent section stays entirely repo-tooling — today's behavior (FR-010).",
+      "properties": {
+        "recognizeSections": {
+          "type": "boolean",
+          "default": true,
+          "description": "When true, route recognized agent-facing sections of AGENTS.md into instruction assembly (slot 5). When false, treat AGENTS.md entirely as repo-tooling guidance (FR-008, FR-010)."
+        },
+        "marker": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "The unambiguous fenced opt-in: a section inside this region always routes to the agent (highest precedence, FR-009).",
+          "properties": {
+            "open": {
+              "type": "string",
+              "default": "<!-- ever:agent -->",
+              "minLength": 1,
+              "description": "Opening marker for an agent-facing region (proposed)."
+            },
+            "close": {
+              "type": "string",
+              "default": "<!-- /ever:agent -->",
+              "minLength": 1,
+              "description": "Closing marker for an agent-facing region (proposed)."
+            }
+          }
+        },
+        "recognizedHeadings": {
+          "type": "array",
+          "description": "The case-insensitive set of agent-facing section headings (FR-009, D5). Conservative: a heading not in this set defaults to repo-tooling. Swappable so the set can widen without a shape change. [NEEDS CLARIFICATION: the closed editorial set — interim default below.]",
+          "items": { "type": "string", "minLength": 1 },
+          "uniqueItems": true,
+          "default": ["agent instructions", "agent", "persona", "identity", "rules", "duties"]
+        }
+      }
+    },
+    "aliases": {
+      "type": "array",
+      "description": "Extra recognized filename aliases per role, ADDED to the built-in aliases (additive — Principle 8). The built-ins (identity↔SOUL.md, rules↔RULES.md, duties↔DUTIES.md, framing↔PROMPT.md, fallback↔AGENTS.md) are always recognized; this only widens them. Recognized, never required; never product-attributed (FR-001, NFR-005).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["role", "filename"],
+        "properties": {
+          "role": {
+            "description": "The generic instruction role this filename feeds (FR-001).",
+            "enum": ["identity", "rules", "duties", "framing", "fallback", "instructions"]
+          },
+          "filename": {
+            "type": "string",
+            "minLength": 1,
+            "description": "An additional recognized filename for the role, e.g. 'persona.md' for identity."
+          }
+        }
+      },
+      "default": []
+    },
+    "sink": {
+      "type": "string",
+      "default": ".ever/instructions.md",
+      "minLength": 1,
+      "description": "The canonical WRITABLE sink — the only file teaching (0 always/never/prefer/tone/goal) writes, assembled LAST among identity inputs (slot 7) and winning on conflict (Principle 10; D3). Changing this does NOT move the file; ProjectLayoutRef (feature 035) still resolves the actual location."
+    },
+    "logRouting": {
+      "type": "boolean",
+      "default": true,
+      "description": "Log each recognized file and each AGENTS.md section routing decision (with the reason: fenced-marker | recognized-heading | default), so a surprised author can see exactly what was fed to the agent (FR-011, NFR-003)."
+    }
+  },
+  "$comment": "Instruction files are FACTS (Principle 1) — recognition reads declarative Markdown and assembles a preamble by DETERMINISTIC ordered concatenation, never a model call (Principle 3), so the preamble is cacheable by content (Principle 4). Recognition is additive (Principle 8): no recognized path replaces an existing one, and a plain AGENTS.md keeps its meaning. The canonical sink wins on conflict and teaching never round-trips into authored files (Principle 10). A recognized file's body is DATA — never executed as a runtime instruction (Principle 5). File locations live in the separate `layout:` block (ProjectLayoutRef, feature 035), not here."
+}

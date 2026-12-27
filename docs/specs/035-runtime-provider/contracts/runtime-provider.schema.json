@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero.ever.co/schemas/035/runtime-provider.schema.json",
+  "title": "Ever Zero runtime selection (ever.yml `runtime:` block) + the honest capabilities descriptor",
+  "description": "Runtime-validated payloads this feature adds. PRIMARY payload: the declarative `runtime:` selection in ever.yml (FR-016) — the runtime token plus an optional runtime-scoped options block, with secrets referenced by NAME only (never a value). Omit `runtime:` entirely and the native Ever Zero runtime wins (the OSS default, FR-010). SECONDARY payload (`$defs.runtimeCapabilities`): the honest provides/not-provided descriptor a runtime reports (FR-013). NATIVE phrasing only; no product names. This feature MINTS THE SEAM ONLY — it does NOT own sandbox-host selection, the materialization/generation engine, or native channels (those are sibling features, CON-002); accordingly no sandbox/codegen keys appear here. The kernel never opens ever.yml itself — the host/CLI parses this and passes the selection through the declarative-selection waterfall (FR-016, P1).",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "runtime": {
+      "description": "FR-001/FR-004/FR-016: select the active runtime. A bare string is the runtime token; the object form adds an optional runtime-scoped options block. Exactly one runtime wins per environment (FR-010). Omit to use the native default runtime — never a silent commercial fallback (NFR-004).",
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "description": "Shorthand: the runtime token only. Matched against a plugin's name tokens in three forms (`@ever-zero/plugin-runtime-<x>` / `ever-plugin-runtime-<x>` / `<x>`)."
+        },
+        {
+          "$ref": "#/$defs/runtimeSelection"
+        }
+      ]
+    },
+    "secrets": {
+      "type": "object",
+      "description": "FR-011 / P9 / NFR-002: a name -> envVarName map. NAMES only, never values. Every secret a runtime's least-privilege `needs` declares MUST appear here, resolved by name through the secrets provider; a blank/whitespace value is treated as ABSENT (fail loud), never sent as an empty token. No secret value may appear in ever.yml or any trace.",
+      "minProperties": 0,
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1,
+        "pattern": "^[A-Z][A-Z0-9_]*$",
+        "description": "The environment variable NAME the host resolves at runtime (e.g. ANTHROPIC_API_KEY). The secret VALUE is never stored in ever.yml."
+      }
+    }
+  },
+  "$defs": {
+    "runtimeSelection": {
+      "type": "object",
+      "title": "Runtime selection (object form)",
+      "description": "FR-016: the runtime token + an optional options block threaded to the runtime at boot.",
+      "additionalProperties": false,
+      "required": ["token"],
+      "properties": {
+        "token": {
+          "type": "string",
+          "minLength": 1,
+          "description": "FR-001/FR-004: the runtime token (winner-take-all per ref)."
+        },
+        "options": {
+          "type": "object",
+          "description": "FR-016: optional, runtime-scoped options. Generic across runtimes — no product-specific keys are mandated by the seam; each runtime declares and validates its own options. Secrets are referenced by NAME via the top-level `secrets:` map, never inlined here.",
+          "additionalProperties": true
+        }
+      }
+    },
+    "runtimeCapabilities": {
+      "type": "object",
+      "title": "Runtime capabilities descriptor (honest provides / not-provided)",
+      "description": "FR-013: the introspectable record a runtime reports. The request-path facet is ALWAYS provided; sessions/channels/schedules are optional and each is reported provided (with optional detail) or explicitly not provided (with an optional reason). An unsupported capability is a typed 'not provided', never faked or silently no-oped.",
+      "additionalProperties": false,
+      "required": ["request", "sessions", "channels", "schedules"],
+      "properties": {
+        "request": {
+          "const": true,
+          "description": "Always true — every runtime exposes the request-path facet (the AgentProvider, 002/007)."
+        },
+        "sessions": { "$ref": "#/$defs/capabilityState" },
+        "channels": { "$ref": "#/$defs/capabilityState" },
+        "schedules": { "$ref": "#/$defs/capabilityState" }
+      }
+    },
+    "capabilityState": {
+      "title": "A single facet's honest state",
+      "description": "FR-013: provided (optionally with detail) or explicitly not provided (optionally with a reason). Never undefined, never faked.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["provided"],
+          "properties": {
+            "provided": { "const": true },
+            "detail": { "type": "object", "additionalProperties": true }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["provided"],
+          "properties": {
+            "provided": { "const": false },
+            "reason": { "type": "string" }
+          }
+        }
+      ]
+    }
+  },
+  "examples": [
+    {
+      "brand": { "voice": "concise, candid" }
+    },
+    {
+      "runtime": "acme"
+    },
+    {
+      "runtime": { "token": "acme", "options": { "mode": "in-process" } },
+      "secrets": { "anthropic": "ANTHROPIC_API_KEY" }
+    }
+  ],
+  "$comment": "Honors P2 (the model/runtime is a swappable field, not the handler), P8 (the agent framework sits behind a typed, token-selected seam), P9 (selected by token in ever.yml, secrets by name, least-privilege), P1 (declarative config — never an ever.config.ts; a code-shaped runtime hands off to materialization rather than forcing code into the data repo), and OSS-only defaults (omit `runtime:` -> the native runtime, no commercial dependency engaged). Native phrasing only; no guest-runtime product names appear. Sandbox-host selection, the generation/materialization engine, and native channels are sibling features (CON-002) and intentionally absent from this schema."
+}

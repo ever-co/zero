@@ -1,0 +1,41 @@
+# Contract: the `output` config surface this feature relies on.
+# Feature: 018-output-modes
+# Traces to: §46 Listing 17 (ever.yml) + §61 Table 32 caption
+#   ("Set output: 'site' | 'app' | 'mobile' globally or per route (§46)").
+#
+# ever.yml is DECLARATIVE YAML — never code (Constitution §1, §45). The `output`
+# value is a FACT about the project and lives in the data repo; the renderer build
+# artifacts it selects live OUTSIDE the repo.
+#
+# Only the `output`-relevant lines are shown. The rest of ever.yml (git/model/
+# deploy/extensions/secrets/render) is owned by §46 and is Out of Scope here.
+#
+# AS-SHIPPED (2026-06): the `output` value is validated by `GlobalOutputSchema`
+# (default `site`) and per-route overrides by `RouteOutputOverrideSchema`, both in
+# `@ever-zero/kit-html` `src/output-mode/output-mode.ts`. The ever.yml READ PATH that
+# feeds these schemas (parsing global `output:` + `routes.<path>.output`) is not yet
+# wired into the kernel (tasks T041/T055, OPEN) — the schemas + resolver exist and
+# are unit-tested, but no command reads this file into them yet.
+
+site: { name: acme, locales: [en] }
+
+# ── Global output mode (FR-002, FR-003) ──────────────────────────────────────
+# One of: site | app | mobile.  Default: site.
+#   site   -> static HTML, zero islands (SSR projection, Tier-0/1)   [kit-html]
+#   app    -> SSR HTML + hydrated islands (only plan-marked nodes)   [Solid, default]
+#   mobile -> the web app wrapped in a native shell                  [Capacitor]
+output: site                       # 'app' | 'mobile' - the renderer (§61)
+
+# ── Per-route override (FR-003) ──────────────────────────────────────────────
+# Optional. Overrides the global mode for specific routes. The exact key/shape of
+# per-route config is owned by the routing system (§46); shown here illustratively.
+# Precedence vs. global + compatibility of nesting: [NEEDS CLARIFICATION: Q3].
+routes:
+  /dashboard:
+    output: app                    # this route hydrates as an interactive app
+    # output.subMode: rsc          # opt-in full/RSC app — selection key: [NEEDS CLARIFICATION: Q5]
+  /pricing:
+    output: site                   # stays a static, crawlable page
+
+# Everything else is identical across modes — data, kit, grounding, cache, and the
+# agent surfaces do not change when `output` changes (FR-008; §61 "one framework, not three").

@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "required": ["port"],
+  "properties": {
+    "port": { "type": "integer", "minimum": 1 },
+    "label": { "type": "string" }
+  }
+}

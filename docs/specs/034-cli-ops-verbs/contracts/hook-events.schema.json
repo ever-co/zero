@@ -1,0 +1,49 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero.ever.co/schemas/034/hook-events.schema.json",
+  "title": "Console hook event payloads",
+  "description": "The lifecycle events the 0 console fires over the existing @ever-zero/kernel hookable bus (§31). PreToolUse returns an allow|deny|ask|defer decision and may modify tool input BEFORE execution, routed through the policy-before-execution gate (§58). Design refs: §70.2 'Hooks / lifecycle' NFR-005 (reuse the one kernel bus), FR-019, FR-020. The MVP event subset is a [NEEDS CLARIFICATION].",
+  "type": "object",
+  "required": ["event"],
+  "properties": {
+    "event": {
+      "description": "The lifecycle event.",
+      "enum": [
+        "SessionStart",
+        "UserPromptSubmit",
+        "PreToolUse",
+        "PostToolUse",
+        "Stop",
+        "PreCompact"
+      ]
+    },
+    "sessionId": { "type": "string" },
+    "repo": { "type": "string", "description": "The data repo the console is operating on." },
+    "tool": {
+      "type": "string",
+      "description": "Present for PreToolUse / PostToolUse: the tool about to run / that ran."
+    },
+    "input": {
+      "description": "Present for PreToolUse: the tool input a hook may inspect and modify before execution."
+    }
+  },
+  "allOf": [
+    {
+      "description": "PreToolUse hooks return a decision and may modify input BEFORE the write executes (FR-020, §58).",
+      "if": { "properties": { "event": { "const": "PreToolUse" } } },
+      "then": {
+        "properties": {
+          "decision": {
+            "description": "allow=proceed, deny=block the write, ask=confirm with the user, defer=postpone. Routed through the policy gate (§58); a hook widens governance, never opens a bypass (Principle 6).",
+            "enum": ["allow", "deny", "ask", "defer"]
+          },
+          "modifiedInput": {
+            "description": "Optional replacement tool input applied before execution."
+          }
+        },
+        "required": ["tool", "input"]
+      }
+    }
+  ],
+  "$comment": "Hooks MUST register onto the EXISTING @ever-zero/kernel hookable bus, not a parallel event system (NFR-005, §70.2). A console primitive MAY widen what the console can do, never what it may bypass (NFR-004)."
+}

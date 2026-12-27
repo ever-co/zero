@@ -1,0 +1,43 @@
+name: Deploy Docs to DigitalOcean (prod)
+
+# Applies the docs manifest to the DigitalOcean cluster and restarts the
+# deployment so the freshly pushed :latest image is pulled.
+#
+# Required repository secret:
+#   DO_DOCS_KUBECONFIG_B64 — base64 of the cluster kubeconfig.
+
+on:
+  workflow_run:
+    workflows: ["Docs Docker Build & Publish (prod)"]
+    types: [completed]
+  workflow_dispatch:
+
+concurrency:
+  group: docs-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ${{ vars.RUNNER_LINUX_X64_4 || 'ubuntu-latest' }}
+    if: ${{ vars.DO_ENABLED == 'true' && (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success') }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Configure kubeconfig
+        run: |
+          mkdir -p "$HOME/.kube"
+          # tr -d strips any whitespace/CR the secret may carry (it was set from
+          # a Windows shell) — base64 -d rejects a stray \r as "invalid input".
+          echo "${{ secrets.DO_DOCS_KUBECONFIG_B64 }}" | tr -d '[:space:]' | base64 --decode > "$HOME/.kube/config"
+          chmod 600 "$HOME/.kube/config"
+
+      - name: Apply manifest
+        run: kubectl apply -f .deploy/k8s/k8s-manifest.docs.prod.yaml
+
+      - name: Restart deployment (pull fresh :latest)
+        run: |
+          kubectl rollout restart deployment/ever-zero-docs
+          kubectl rollout status deployment/ever-zero-docs --timeout=180s

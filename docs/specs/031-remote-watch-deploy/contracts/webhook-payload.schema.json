@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero.ever.co/schemas/031-remote-watch-deploy/webhook-payload.schema.json",
+  "title": "Data-repo push webhook payload (the subset the watcher reads)",
+  "description": "The GitHub `push` webhook payload subset the data-repo watcher consumes (§15.4). The full GitHub payload is larger; the watcher reads only these fields. The webhook MUST be verified via GitProvider.verifyWebhook(headers, body) BEFORE this payload is acted on (FR-015, §35). The added/modified/removed file lists are the sole basis for diff classification — routes are model-resolved, so the watcher does NOT assume a 1:1 file→route mapping (research D4).",
+  "type": "object",
+  "required": ["ref", "after", "repository", "commits"],
+  "additionalProperties": true,
+  "properties": {
+    "ref": {
+      "type": "string",
+      "description": "The git ref the push targeted, e.g. 'refs/heads/main'.",
+      "pattern": "^refs/(heads|tags)/.+$"
+    },
+    "before": {
+      "type": "string",
+      "description": "The SHA HEAD pointed at before this push (the watcher's previous baseline).",
+      "pattern": "^[0-9a-f]{7,64}$"
+    },
+    "after": {
+      "type": "string",
+      "description": "The SHA HEAD points at after this push — the headSha the watcher renders for (FR-002).",
+      "pattern": "^[0-9a-f]{7,64}$"
+    },
+    "repository": {
+      "type": "object",
+      "description": "The DATA repo (separate from the app repo on Vercel — §15.3 b).",
+      "required": ["name", "owner"],
+      "additionalProperties": true,
+      "properties": {
+        "name": { "type": "string" },
+        "owner": {
+          "type": "object",
+          "required": ["name"],
+          "additionalProperties": true,
+          "properties": { "name": { "type": "string" } }
+        }
+      }
+    },
+    "commits": {
+      "type": "array",
+      "description": "Per-commit changed-file lists. The watcher unions added/modified/removed across the push to classify the diff (§15.4 — 'the payload carries the added / modified / removed file list').",
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "id": { "type": "string", "description": "The commit SHA." },
+          "added": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Files added — a new file under a new top-level section is a 'new-route' structural signal."
+          },
+          "modified": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Files modified — a content file under an existing route is the 'content' (revalidate) common case."
+          },
+          "removed": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Files removed — removing a route's backing content is structural."
+          }
+        }
+      }
+    },
+    "head_commit": {
+      "type": ["object", "null"],
+      "description": "Convenience pointer to the tip commit; the watcher may read its added/modified/removed too.",
+      "additionalProperties": true
+    }
+  },
+  "$comment": "Classification of paths in added/modified/removed into content vs structural is owned by classification-policy.md (Table 39). Structural triggers: ever.yml, .ever/kit/**, .ever/instructions/**, .ever/skills/**, a new top-level section, or a change to the committed traffic summary (hot-set shift, §8.1). An ambiguous .ever/ instruction/skill edit defaults to structural for safety [NEEDS CLARIFICATION: threshold — research D2]. AS-SHIPPED (additive; research D10): the runtime `PushEvent` (packages/runtime/src/watch/decision.ts) carries pre-parsed `headSha`/`ref`/`repo`/`files.{added,modified,removed}` and is validated structurally by `assertValidPush`; the hosted platform receiver parses + unions `commits[].added/modified/removed` from this GitHub shape. Wiring full JSON-Schema validation against THIS schema inside the @ever-zero/runtime delivery parse (after verifyWebhook, before classify) is follow-up task T050."
+}

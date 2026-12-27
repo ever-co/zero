@@ -1,0 +1,50 @@
+# examples/jobs-site-personalized/ever.yml — the SECONDARY, gated example (§56, FR-024).
+#
+# This is the co-equal second wow, scoped OUT of the core jobs-site (spec Out of Scope). It adds an
+# AuthProvider + a coarse visitor-class policy OVER THE SAME jobs/ data as examples/jobs-site/ — it
+# does NOT fork the jobs. A signed-in visitor's /jobs is reordered/skinned by a coarse cohort and
+# cached per (route, visitorClass). Identity stays request-scoped and NEVER enters a shared cache key
+# (Appendix F). The canonical shared render still serves crawlers/anon and is never displaced (FR-019).
+
+site:
+  name: Acme Careers
+  brand:
+    voice: clear, candid, and concrete — describe the role, never oversell it
+    tone: professional, warm, no hype
+  routeBase: /jobs
+
+# Reuse the SAME jobs/ collection as examples/jobs-site/ (facts are not duplicated).
+data:
+  collections:
+    jobs: ../jobs-site/jobs
+
+providers:
+  agent:
+    tier0: model:prebake
+    tier1: model:cached
+    tier2: model:template-fill
+    tier3: model:synthesis
+  grounding: grounding:datarepo
+  cache: cache:two-layer
+  git: git:local
+  render: render:kit-html
+  deploy: deploy:edge
+  extractor: extractor:schema-first
+  # The ONE addition vs the core example: an AuthProvider, selected by token (no vendor hard-wired).
+  auth: auth:oauth
+
+# --- The visitor-class policy (§56). Coarse cohorts ONLY — derived from available claims (locale +
+# referrer + optional one-tap role). Rich profile fields require partner approval and are NOT assumed.
+personalization:
+  enabled: true
+  # The cache namespace is per (route, visitorClass); identity-bearing claims stay request-scoped.
+  cacheBy: [route, visitorClass]
+  visitorClass:
+    from: [locale, referrerCohort, role] # coarse buckets, never raw PII
+    # Examples of coarse classes the render reorders/skins for:
+    classes: [eu-senior-backend, us-design, remote-generalist, anon]
+  # INVARIANT: no identity claim (email | name | sub) may enter a shared cache key (Appendix F).
+
+render:
+  seed: 1
+  structuredData: JobPosting # the canonical render stays crawlable regardless of personalization

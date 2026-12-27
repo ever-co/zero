@@ -1,0 +1,10 @@
+# Trajectory task — §76.1 worked example. Framework-owned (FR-016).
+# Validated against TrajectoryTask (apps/e2e/src/schemas.ts) at load.
+id: add-contact-form
+prompt: add a contact form to /contact, wired to the email tool
+sandboxFixture: "fixture://acme-careers"
+budget:
+  toolCalls: 12
+  filesTouched: 4
+  turns: 6
+  wallMs: 90000

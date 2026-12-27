@@ -1,0 +1,7 @@
+{
+  "name": "@ever-zero/catalog",
+  "version": "0.0.0-fixture",
+  "type": "module",
+  "main": "./index.js",
+  "ever": {}
+}

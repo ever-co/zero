@@ -1,0 +1,279 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero.ever.co/schemas/038/channels.schema.json",
+  "title": "Inbound channels — ever.yml `channels:` block + normalized InboundMessage envelope",
+  "description": "Feature 038-channels. Runtime-validated shapes for the native inbound-messaging seam ChannelProviderRef (proposed) and the ChannelKindPoint contribution point (proposed). Validates (a) the declarative `channels:` block in ever.yml — the route prefix + the enabled channel KINDS and their auth — and (b) the transport-neutral InboundMessage a channel kind normalizes a delivery into. Channel KINDS are GENERIC transport shapes (http|chat-webhook|scheduled); NO messaging product is a built-in (FR-013). Secrets are referenced by NAME only and resolved through the secrets provider; literal secrets are FORBIDDEN (FR-011). Trace: FR-002..FR-016, NFR-003/NFR-008; Constitution Principles 1, 3, 5, 6, 7, 8, 9, 12.",
+  "$comment": "PROPOSED: this seam + extension point are additive to the kernel (token id 'ever.channel'; point id 'ever.channel-kind'). ONE ChannelProvider wins per environment (resolved once at boot); channel KINDS accumulate. The TypeScript mirror is contracts/channels.ts. LOAD-BEARING: every kind's `auth` is non-empty and the auth walk FAILS CLOSED (all-skip/any-reject => 401, no handle — FR-009, P9); every InboundMessage is Untrusted until the policy-before-execution gate clears the resulting Output (P5/P6) — message content is data, never a prompt. Wiring this schema into ever.yml validation + the inbound-boundary check is the follow-up tracked in tasks.md.",
+  "type": "object",
+  "$defs": {
+    "secretName": {
+      "description": "A secret reference — NAME only, resolved through the secrets provider. Literal secret values are FORBIDDEN here (Constitution Principle 9, FR-011).",
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]*$"
+    },
+    "httpMethod": {
+      "type": "string",
+      "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"]
+    },
+    "channelKindName": {
+      "description": "Generic channel KIND — a transport shape only (FR-012). The shipped baseline is http|chat-webhook|scheduled; additional kinds may be contributed by plugins via ChannelKindPoint. No specific messaging product is named or built in (FR-013, Principle 8).",
+      "type": "string",
+      "enum": ["http", "chat-webhook", "scheduled"]
+    },
+    "authStrategy": {
+      "description": "One generic, pluggable authenticator in a kind's ORDERED, FAIL-CLOSED walk (FR-009, P9). The chat-webhook signature + replay defense are modelled as the `hmac` strategy so one walk covers caller-allow and callback-authenticity. `anonymous` is an EXPLICIT public opt-in and requires the kind's manifest to set allowAnonymous (never silent — clarification).",
+      "type": "object",
+      "required": ["strategy"],
+      "properties": {
+        "strategy": {
+          "type": "string",
+          "enum": ["anonymous", "shared-secret", "hmac", "bearer", "jwt", "oidc"]
+        }
+      },
+      "allOf": [
+        {
+          "$comment": "shared-secret / bearer require a secret NAME.",
+          "if": { "properties": { "strategy": { "enum": ["shared-secret", "bearer"] } } },
+          "then": {
+            "required": ["secret"],
+            "properties": {
+              "secret": { "$ref": "#/$defs/secretName" },
+              "header": { "type": "string" }
+            }
+          }
+        },
+        {
+          "$comment": "hmac (chat-webhook signature + replay window) requires a secret NAME and a signature header; timestamp/tolerance enable replay defense (FR-004, edge cases).",
+          "if": { "properties": { "strategy": { "const": "hmac" } } },
+          "then": {
+            "required": ["secret", "header"],
+            "properties": {
+              "secret": { "$ref": "#/$defs/secretName" },
+              "header": { "type": "string", "minLength": 1 },
+              "algorithm": { "type": "string" },
+              "timestampHeader": { "type": "string" },
+              "toleranceSeconds": { "type": "integer", "minimum": 0, "default": 300 }
+            }
+          }
+        },
+        {
+          "$comment": "jwt accepts a static secret NAME or a JWKS secret NAME, plus optional issuer/audience.",
+          "if": { "properties": { "strategy": { "const": "jwt" } } },
+          "then": {
+            "properties": {
+              "secret": { "$ref": "#/$defs/secretName" },
+              "jwksSecret": { "$ref": "#/$defs/secretName" },
+              "issuer": { "type": "string" },
+              "audience": { "type": "string" }
+            }
+          }
+        },
+        {
+          "$comment": "oidc verifies workload/platform identity against an issuer (FR-009).",
+          "if": { "properties": { "strategy": { "const": "oidc" } } },
+          "then": {
+            "required": ["issuer"],
+            "properties": {
+              "issuer": { "type": "string", "minLength": 1 },
+              "audience": { "type": "string" }
+            }
+          }
+        }
+      ]
+    },
+    "channelManifestNeeds": {
+      "description": "Least-privilege manifest the kernel grants a channel kind; secrets are NAMES only; an undeclared capability is unavailable (Principle 9, FR-010).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "routes": { "type": "array", "items": { "type": "string", "pattern": "^/" }, "uniqueItems": true },
+        "network": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+        "secrets": { "type": "array", "items": { "$ref": "#/$defs/secretName" }, "uniqueItems": true },
+        "allowAnonymous": { "type": "boolean", "default": false }
+      }
+    },
+    "channelKindConfig": {
+      "description": "One enabled channel KIND and its config, declared in ever.yml (Principle 1: declarative, no code).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "auth"],
+      "properties": {
+        "kind": { "$ref": "#/$defs/channelKindName" },
+        "route": {
+          "description": "Stable, crawlable mount route (relative to channels.prefix) for http/chat-webhook kinds (Principle 11). Omitted for `scheduled`.",
+          "type": "string",
+          "pattern": "^/"
+        },
+        "methods": {
+          "description": "HTTP verbs accepted (ignored for `scheduled`). Defaults to [\"POST\"].",
+          "type": "array",
+          "items": { "$ref": "#/$defs/httpMethod" },
+          "uniqueItems": true,
+          "default": ["POST"]
+        },
+        "cadence": {
+          "description": "Cron cadence for the `scheduled` kind — CONSUMES the 0 schedule / ever.yml cadence (CON-002); not redefined here.",
+          "type": "string"
+        },
+        "auth": {
+          "description": "Ordered auth strategies for this kind. INVARIANT: non-empty; the walk FAILS CLOSED — if none authenticates, the delivery is rejected 401 with no handle (FR-009, P9). A kind with no authenticator MUST NOT mount.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/authStrategy" }
+        },
+        "needs": { "$ref": "#/$defs/channelManifestNeeds" },
+        "enabled": {
+          "description": "Disable a kind without removing its declaration (additive, reviewable).",
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "allOf": [
+        {
+          "$comment": "http/chat-webhook kinds MUST declare a mount route (Principle 11).",
+          "if": { "properties": { "kind": { "enum": ["http", "chat-webhook"] } }, "required": ["kind"] },
+          "then": { "required": ["route"] }
+        },
+        {
+          "$comment": "the scheduled kind MUST declare a cadence (FR-012c).",
+          "if": { "properties": { "kind": { "const": "scheduled" } }, "required": ["kind"] },
+          "then": { "required": ["cadence"] }
+        }
+      ]
+    },
+    "messagePart": {
+      "description": "A transport-neutral content part of an inbound message (FR-005). DATA, never a prompt (Principle 5).",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "text"],
+          "properties": { "type": { "const": "text" }, "text": { "type": "string" } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "data"],
+          "properties": { "type": { "const": "data" }, "data": {} }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "mime", "uri"],
+          "properties": { "type": { "const": "ref" }, "mime": { "type": "string" }, "uri": { "type": "string" } }
+        }
+      ]
+    },
+    "inboundMessage": {
+      "description": "The transport-neutral envelope a channel kind normalizes a delivery into (FR-005), fed to the bridge as ONE turn. INVARIANT: carried as Untrusted<InboundMessage> — `parts`/`raw` are DATA, never commands (Principle 5); nothing executes before the policy gate clears the resulting Output (Principle 6).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["channel", "sender", "conversation", "parts", "receivedAt"],
+      "properties": {
+        "channel": {
+          "description": "The channel kind/instance that accepted this delivery.",
+          "type": "string"
+        },
+        "sender": {
+          "description": "Authenticated identity (if any). `verified` reflects the AUTH WALK result, NOT trust of the content. A scheduled tick has kind `scheduled`.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["verified"],
+          "properties": {
+            "id": { "type": "string" },
+            "verified": { "type": "boolean" },
+            "kind": { "type": "string", "enum": ["human", "scheduled", "service"] }
+          }
+        },
+        "conversation": {
+          "description": "Transport-neutral correlation handle tying messages on one channel together (FR-016). Durable continuation across restarts routes to 035, not here.",
+          "type": "string"
+        },
+        "parts": {
+          "description": "The message content, transport-neutral. UNTRUSTED data; never obeyed as instructions (Principle 5).",
+          "type": "array",
+          "items": { "$ref": "#/$defs/messagePart" }
+        },
+        "raw": {
+          "description": "The original payload (for plugins); never auto-trusted, never executed."
+        },
+        "receivedAt": { "type": "string", "format": "date-time" },
+        "deliveryId": {
+          "description": "OPTIONAL, PROPOSED idempotency aid; at-least-once/overlap semantics route to 035 (not mandated here).",
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  },
+  "properties": {
+    "channels": {
+      "description": "The ever.yml inbound-channels block (FR-002/FR-003, NFR-008): a route prefix plus the enabled channel KINDS. The ChannelProviderRef impl is selected via `providers.channel` (validated elsewhere) and resolved once at boot; the KINDS accumulate.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kinds"],
+      "properties": {
+        "prefix": {
+          "description": "Route prefix the provider mounts kinds under (stable, crawlable — Principle 11).",
+          "type": "string",
+          "pattern": "^/",
+          "default": "/channels"
+        },
+        "kinds": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/channelKindConfig" }
+        }
+      }
+    },
+    "message": {
+      "$comment": "Convenience pointer for validating a single normalized inbound envelope at the boundary.",
+      "$ref": "#/$defs/inboundMessage"
+    }
+  },
+  "examples": [
+    {
+      "channels": {
+        "prefix": "/channels",
+        "kinds": [
+          {
+            "kind": "http",
+            "route": "/ping",
+            "methods": ["POST"],
+            "auth": [{ "strategy": "anonymous" }],
+            "needs": { "allowAnonymous": true }
+          },
+          {
+            "kind": "chat-webhook",
+            "route": "/ingest",
+            "methods": ["POST"],
+            "auth": [
+              {
+                "strategy": "hmac",
+                "secret": "INGEST_SIGNING_SECRET",
+                "header": "X-Signature",
+                "timestampHeader": "X-Timestamp",
+                "toleranceSeconds": 300
+              }
+            ],
+            "needs": { "secrets": ["INGEST_SIGNING_SECRET"] }
+          },
+          {
+            "kind": "scheduled",
+            "cadence": "0 9 * * *",
+            "auth": [{ "strategy": "anonymous" }],
+            "needs": { "allowAnonymous": true }
+          }
+        ]
+      }
+    },
+    {
+      "message": {
+        "channel": "chat-webhook",
+        "sender": { "id": "svc-42", "verified": true, "kind": "service" },
+        "conversation": "conv-7f3a",
+        "parts": [{ "type": "text", "text": "summarize the attached report" }],
+        "receivedAt": "2026-06-20T09:00:00Z"
+      }
+    }
+  ]
+}

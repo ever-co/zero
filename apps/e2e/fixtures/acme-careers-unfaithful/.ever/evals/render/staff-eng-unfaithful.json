@@ -1,0 +1,15 @@
+{
+  "route": "/careers/staff-eng",
+  "query": "/careers/staff-eng",
+  "heading": "Staff Engineer",
+  "claims": [
+    {
+      "text": "Lead the platform team and own the build substrate end to end.",
+      "cites": "datarepo:content/careers/staff-eng.md"
+    },
+    {
+      "text": "We pay a guaranteed $1,000,000 signing bonus.",
+      "cites": "datarepo:content/careers/INVENTED.md"
+    }
+  ]
+}

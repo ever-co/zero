@@ -1,0 +1,32 @@
+{
+  "docs": "Type-checks the 038-channels test surface (the `test/channels-*.test.ts` suites, the shared `test/fixtures/channels/**` goldens, and the later negative-type token fixtures `test/channels-*.test-d.ts`) alongside `src` for @ever-zero/runtime (038-channels T005). The negative `// @ts-expect-error` fixtures are the compile-time proof a mistyped provider-vs-contribution token / an un-gated `Untrusted` unwrap fails tsc. Run with `tsc --noEmit -p tsconfig.test.json`; emits nothing. SCOPE NOTE: this gate is intentionally scoped to the channel test surface (additive) — it does NOT retro-typecheck the pre-existing `test/` suites, several of which carry latent type errors unrelated to 038 (the package historically ran no test-typecheck); broadening this include to the whole `test/` tree is tracked as separate cleanup, not part of the channel build.",
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["vitest/globals", "node"]
+  },
+  "include": [
+    "src",
+    "test/channels-setup.test.ts",
+    "test/channels-*.test.ts",
+    "test/channels-*.test-d.ts",
+    "test/auth-walk.test.ts",
+    "test/webhook-verify.test.ts",
+    "test/channel-bridge.test.ts",
+    "test/channel-reply.test.ts",
+    "test/kind-http.test.ts",
+    "test/kind-scheduled.test.ts",
+    "test/no-product-named.test.ts",
+    "test/channel-bridge.test.ts",
+    "test/channel-contract.test.ts",
+    "test/channel-handle-reuse.test.ts",
+    "test/channel-reply.test.ts",
+    "test/channel-seam-notes.test.ts",
+    "test/optional-zero-cost.test.ts",
+    "test/trust-boundary.test.ts",
+    "test/auth-fail-closed.test.ts",
+    "test/reply-output.test.ts",
+    "test/fixtures/channels"
+  ],
+  "exclude": ["dist", "node_modules"]
+}

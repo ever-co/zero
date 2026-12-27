@@ -1,0 +1,59 @@
+{
+  "name": "@ever-zero/provider-secrets-doppler",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/provider-secrets-doppler"
+  },
+  "version": "0.1.1",
+  "description": "Doppler secrets backend for Ever Zero (051-secrets-providers): binds SecretsProviderRef ('ever.secrets') to the Doppler REST /v3 surface — FULL CRUD (get/list/set/delete; Doppler can read values back), project+config scope (SecretScope.project → Doppler project, SecretScope.environment → Doppler config). DOPPLER_TOKEN resolved BY NAME via env (the FR-011 env-only bootstrap); creds-absent operations fail with a typed not-provisioned error. Live HTTP rides an injectable fetch port — tests use fakes, never a live token. OPT-IN, never default (OSS-only-defaults).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "ever": {
+    "provides": [
+      "ever.secrets"
+    ],
+    "needs": {
+      "secrets": [
+        "DOPPLER_TOKEN"
+      ],
+      "net": [
+        "api.doppler.com"
+      ]
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ever-zero/plugin": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted"
+  }
+}

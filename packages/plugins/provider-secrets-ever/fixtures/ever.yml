@@ -1,0 +1,22 @@
+# Creds-free fixture for 051-secrets-providers tests + quickstart (T006; FR-006, NFR-002).
+# References only — never a value (Principle 9). The reserved `provider` key under `secrets:`
+# selects the backend (`secrets.provider: ever` → @ever-zero/provider-secrets-ever); the other
+# `secrets:` entries are the by-NAME registry (identifier → identifier). The documented
+# `<source>:<NAME>` HANDLE forms live in the per-environment env blocks (`0 env`):
+#   @db-url                     — the legacy shorthand (unchanged)
+#   secret:AI_GATEWAY_API_KEY   — the resolved SecretsProviderRef winner
+#   env:GITHUB_TOKEN            — process env, bypassing the selected backend
+name: secrets-fixture
+git: generic
+
+secrets:
+  provider: ever                        # the SecretsProviderRef winner (the creds-free OSS default backend)
+  AI_GATEWAY_API_KEY: AI_GATEWAY_API_KEY
+  GITHUB_TOKEN: GITHUB_TOKEN
+
+environments:
+  development:
+    env:
+      DATABASE_URL: "@db-url"
+      AI_GATEWAY_API_KEY: "secret:AI_GATEWAY_API_KEY"
+      GITHUB_TOKEN: "env:GITHUB_TOKEN"

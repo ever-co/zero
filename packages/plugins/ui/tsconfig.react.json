@@ -1,0 +1,17 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "docs": "Dedicated build for the React renderer (`@ever-zero/plugin-ui/react`). The package's main tsconfig.json uses `jsx: preserve` + `jsxImportSource: solid-js` for the Solid renderer (its dist `.jsx` is compiled by vite-plugin-solid at the consumer via the `solid` export condition). React has no such per-consumer compile step, so the React renderer must emit fully-transformed `.js` via the automatic runtime (`jsx: react-jsx`). This config compiles ONLY `src/render-react` to `dist/render-react/*.{js,d.ts}`; the main tsconfig excludes that folder.",
+  "include": [
+    "src/render-react"
+  ],
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "jsx": "react-jsx",
+    "jsxImportSource": "react"
+  },
+  "exclude": [
+    "dist",
+    "node_modules"
+  ]
+}

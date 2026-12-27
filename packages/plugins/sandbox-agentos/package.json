@@ -1,0 +1,72 @@
+{
+  "name": "@ever-zero/plugin-sandbox-agentos",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/sandbox-agentos"
+  },
+  "version": "0.1.2",
+  "description": "AgentOS server-sandbox backend for Ever Zero (054-server-sandbox-providers): a SandboxProvider over the AgentOS in-process VM kernel (rivet-dev/agentos, Apache-2.0 — virtual fs/process-table/pipes/PTYs/network stack, deny-by-default, nothing on host) behind the @ever-zero/core ServerSandbox seam. Binds the ACTIVE-provider token `ever.sandbox` (selected via ever.yml `sandbox: agentos`) plus the per-backend token `ever.sandbox.agentos`; backend `agentos`. Runs a GatePass'd cleared artifact with the profile egress allowlist mapped onto the kernel's deny-by-default outbound firewall and hardTimeoutMs/SandboxLimits mapped onto kernel limits; a breach is reported `terminated` (never trusted). OSS OPT-IN — node:vm stays the locked default; the `@rivet-dev/agentos-core` SDK loads lazily and its absence yields the typed SandboxNotProvisionedError (degrade to node:vm, never a faked run). Self-hosted in-process mode is creds-free + net-free; managed mode takes a host + a BY-NAME token.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "ever": {
+    "name": "@ever-zero/plugin-sandbox-agentos",
+    "provides": [
+      "ever.sandbox"
+    ],
+    "category": "sandbox",
+    "kind": "provider",
+    "selectionKey": "sandbox",
+    "needs": {}
+  },
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "peerDependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*",
+    "@rivet-dev/agentos-core": "*"
+  },
+  "peerDependenciesMeta": {
+    "@rivet-dev/agentos-core": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*",
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

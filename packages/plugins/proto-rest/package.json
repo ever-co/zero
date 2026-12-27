@@ -1,0 +1,59 @@
+{
+  "name": "@ever-zero/proto-rest",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/proto-rest"
+  },
+  "version": "0.1.4",
+  "description": "Ever Zero protocol plugin: REST + OpenAPI at /api (h3 + zod-openapi-style schema). One Standard-Schema data definition projected to addressable h3 routes + a published OpenAPI 3.1 document, serving the same fields as JSON for agents.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*",
+    "@standard-schema/spec": "^1.0.0",
+    "h3": "^1.15.11",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*"
+  },
+  "devDependencies": {
+    "@ever-zero/kernel": "workspace:*",
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero.ever.co/schemas/examples/job-item.json",
+  "title": "Job item schema (the `jobs/` collection item schema)",
+  "description": "The item schema of the example `jobs/` collection. It is BOTH the JSON target for schema-first PDF extraction (§24.3) AND the shape the render kit fills via constrained decoding (§24.5). One schema, no second bespoke schema to keep in sync. Source: design doc §24.3 ('the collection's item schema is the JSON target, the model extracts one record per document'), §13.1 (item schema:), §24.5 (the JobsBoard fill); spec FR-002, FR-003, FR-016. Following the 2026 structured-extraction convention: Optional for nullable fields, enums to constrain, correct scalar types, nested sub-objects.",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Job title, e.g. 'Senior Rust Engineer'. Used as the basis of the stable /jobs/:id slug.",
+      "minLength": 1
+    },
+    "location": {
+      "type": "string",
+      "description": "Primary location, e.g. 'Berlin, DE' or 'Remote (EU)'."
+    },
+    "team": {
+      "type": "string",
+      "description": "Owning team or department, e.g. 'Platform'."
+    },
+    "seniority": {
+      "type": "string",
+      "description": "Coarse seniority bucket (enum constrains extraction).",
+      "enum": ["junior", "mid", "senior", "staff", "lead"]
+    },
+    "salary": {
+      "description": "Optional salary range — nullable per the extraction best-practice; commonly low-confidence in PDFs, so a prime confidence-gated field (§24.3).",
+      "type": ["object", "null"],
+      "properties": {
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "currency": { "type": "string", "description": "ISO 4217, e.g. 'EUR'." },
+        "period": { "type": "string", "enum": ["year", "month", "hour"] }
+      },
+      "required": ["min", "max", "currency", "period"],
+      "additionalProperties": false
+    },
+    "description": {
+      "type": "string",
+      "description": "Long-form job description (markdown body). Grounded in the source document; never an ungrounded model assertion (§24.3, FR-018).",
+      "minLength": 1
+    },
+    "applyUrl": {
+      "type": "string",
+      "format": "uri",
+      "description": "Application link."
+    },
+    "postedAt": {
+      "type": ["string", "null"],
+      "format": "date",
+      "description": "Optional posting date (ISO 8601)."
+    }
+  },
+  "required": ["title", "location", "team", "seniority", "description", "applyUrl"],
+  "additionalProperties": false,
+  "examples": [
+    {
+      "title": "Senior Rust Engineer",
+      "location": "Remote (EU)",
+      "team": "Platform",
+      "seniority": "senior",
+      "salary": { "min": 90000, "max": 130000, "currency": "EUR", "period": "year" },
+      "description": "Own the core extraction runtime...",
+      "applyUrl": "https://example.com/apply/senior-rust",
+      "postedAt": "2026-06-01"
+    }
+  ]
+}

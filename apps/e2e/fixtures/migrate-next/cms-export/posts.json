@@ -1,0 +1,18 @@
+[
+  {
+    "id": "post-1",
+    "slug": "hello-ever",
+    "title": "Hello, Ever Zero",
+    "category": "announcements",
+    "related": "second-post",
+    "hero": "./media/hero.png",
+    "body": "Our first migrated post. See also the follow-up."
+  },
+  {
+    "id": "post-2",
+    "slug": "second-post",
+    "title": "The Second Post",
+    "category": "announcements",
+    "body": "A second migrated post."
+  }
+]

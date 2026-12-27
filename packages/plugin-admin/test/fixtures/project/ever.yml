@@ -1,0 +1,9 @@
+plugins:
+  - "@ever-zero/git-github"
+  - "@ever-zero/deploy-cloudflare"
+  - "@ever-zero/proto-graphql"
+  - "@ever-zero/proto-mcp-apps"
+  - "@ever-zero/catalog"
+git: github
+extensions:
+  - graphql

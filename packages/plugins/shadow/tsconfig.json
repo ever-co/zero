@@ -1,0 +1,17 @@
+{
+  "//": "T004 — @ever-zero/shadow plugin TS config. Extends the monorepo base (depth 3: packages/plugins/* -> ../../../tsconfig.base.json), strict, and turns ON `exactOptionalPropertyTypes` so the literal-true contract invariants (`piiStripped: true`, `originFallback: true`) flow through the plugin unbroken (data-model 'Validation'; FR-013/FR-015). @ever-zero/core and @ever-zero/plugin are imported as TYPES only (declared peer/dev deps in package.json), so the plugin consumes the shadow contracts without a vendor edge into core (plan 'Project Structure'; feature 001 D8).",
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "strict": true,
+    "exactOptionalPropertyTypes": true
+  },
+  "include": [
+    "src"
+  ],
+  "exclude": [
+    "dist",
+    "node_modules"
+  ]
+}

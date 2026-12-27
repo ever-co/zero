@@ -1,0 +1,8 @@
+{
+  "_comment": "The rolled-up, in-repo, diffable demand summary that drives Tier-0 prebake (§8.1, FR-012). This is committed DATA, not a vendor dashboard. A write-back to this file is a .ever/ artifact push and MUST NOT recompute the jobs/ content dataVersion or invalidate content routes (FR-015). Source of truth for which hot /jobs/:id pages bake to Tier-0.",
+  "version": "1",
+  "hotRoutes": [
+    { "route": "/jobs/senior-rust", "rank": 1, "hits": 500 },
+    { "route": "/jobs/staff-sre", "rank": 2, "hits": 300 }
+  ]
+}

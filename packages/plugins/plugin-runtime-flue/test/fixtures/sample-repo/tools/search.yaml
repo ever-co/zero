@@ -1,0 +1,42 @@
+# A DECLARATIVE tool fact: a JSON-Schema spec with NO body. The 044 AI codegen path (gen/codegen-tool)
+# transpiles this into a typed Flue tool module, grounded in this spec, born Untrusted, seed-pinned.
+name: search
+description: Search the Acme product knowledge base for facts relevant to a query.
+input:
+  type: object
+  additionalProperties: false
+  required:
+    - query
+  properties:
+    query:
+      type: string
+      minLength: 1
+      description: The natural-language search query.
+    limit:
+      type: integer
+      minimum: 1
+      maximum: 20
+      default: 5
+      description: Max number of results to return.
+output:
+  type: object
+  additionalProperties: false
+  required:
+    - results
+  properties:
+    results:
+      type: array
+      items:
+        type: object
+        additionalProperties: false
+        required:
+          - id
+          - title
+          - snippet
+        properties:
+          id:
+            type: string
+          title:
+            type: string
+          snippet:
+            type: string

@@ -1,0 +1,11 @@
+# Ephemeral sandbox fixture — a throwaway .ever/ data-repo tree the sandbox seeds (§76.1).
+# This is FIXTURE data, never a production repo (NFR-006). The trajectory runner operates only on a
+# temp-dir COPY of this tree; nothing here points at a remote or carries credentials.
+site:
+  name: Acme Careers
+  baseUrl: https://careers.acme.example
+data:
+  version: v001
+kit:
+  name: careers
+  version: v01

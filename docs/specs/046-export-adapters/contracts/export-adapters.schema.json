@@ -1,0 +1,123 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero.ever.co/schemas/046/export-adapters.schema.json",
+  "title": "Ever Zero export-adapters config (ever.yml `export:` block)",
+  "description": "Runtime-validated shape of the OPTIONAL `export:` keys a project may add to ever.yml (feature 046-export-adapters). Each export adapter is an opt-in `@ever-zero/export-<target>` plugin that materializes an Ever Zero agent into ONE external agent framework's artifact via the generation layer (037) and `0 export <target>` (042). Export is strictly ONE-WAY interop (Ever Zero -> a framework artifact), never a runtime, never a round-trip, never a default. Declarative YAML only (Principle 1); ALL keys optional with sane defaults; secrets referenced BY NAME (Principle 9). Omitting `export:` changes nothing about the default code-free, creds-free path — `0 export <target>` also works from an installed adapter with zero config. A materialized export is a build artifact written OUTSIDE the data repo (never under .ever/); it is born Untrusted and clears both the eval gate (037) and the policy gate (016) before it runs; cached by (target, dataVersion, seed); cache-only by default with opt-in commit. The named targets are the integration-plugin exception (the only place external frameworks are named).",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "export": {
+      "$ref": "#/$defs/exportConfig"
+    }
+  },
+  "$defs": {
+    "exportTargetId": {
+      "title": "export target id",
+      "description": "FR-001: the external agent framework to export to — BOTH the `@ever-zero/export-<id>` package suffix AND the `0 export <id>` argument. Scope is the big/known frameworks; niche/commercial targets (e.g. Lyzr, opencode, kiro) are deliberately out of scope and not shipped (FR-001). A request for an unrecognized/out-of-scope target is a typed, actionable error, never a silent substitution (FR-011).",
+      "type": "string",
+      "enum": [
+        "claude-code",
+        "openai",
+        "gemini",
+        "crewai",
+        "cursor",
+        "copilot",
+        "codex",
+        "github"
+      ]
+    },
+    "exportConfig": {
+      "type": "object",
+      "title": "export",
+      "description": "FR-002..FR-009: the optional `export:` block. Selecting a target here is sugar; `0 export <target>` overrides `default`. The whole block may be omitted with no effect on the default path.",
+      "additionalProperties": false,
+      "properties": {
+        "default": {
+          "description": "FR-002: the target a bare `0 export` uses when no target argument is given. Optional; `0 export <target>` always overrides it.",
+          "$ref": "#/$defs/exportTargetId"
+        },
+        "targets": {
+          "description": "FR-002..FR-009: per-target overrides. Keys MUST be in-scope target ids; each value is an optional override block (all keys optional).",
+          "type": "object",
+          "additionalProperties": false,
+          "propertyNames": { "$ref": "#/$defs/exportTargetId" },
+          "patternProperties": {
+            "^(claude-code|openai|gemini|crewai|cursor|copilot|codex|github)$": {
+              "$ref": "#/$defs/exportTargetConfig"
+            }
+          }
+        }
+      }
+    },
+    "exportTargetConfig": {
+      "type": "object",
+      "title": "export.targets.<id>",
+      "description": "FR-002..FR-009: one target's overrides. All keys optional; defaults are the OSS-safe, creds-free, cache-only, one-way behavior.",
+      "additionalProperties": false,
+      "properties": {
+        "outDir": {
+          "description": "FR-002 (Principle 1): the output folder for THIS target's artifact — a gitignored, ever.output/-class dir OUTSIDE the data repo. MUST NOT be under .ever/ (the fact namespace). Defaults to a gitignored export dir (or 037's runtime.codegen.outDir). A materialized export is a build artifact, never a fact.",
+          "type": "string",
+          "minLength": 1,
+          "not": { "pattern": "^\\.ever/" }
+        },
+        "commit": {
+          "description": "FR-008 (Principle 10): commit policy. false (DEFAULT) = cache-only, the artifact lives in the gitignored export/build cache and nothing enters git. true = write it into the tree as a CLEARLY-MARKED generated artifact, reviewable like a lockfile, never the source of truth (Principle 1); committing additionally requires the golden eval (037 eval.golden).",
+          "type": "boolean",
+          "default": false
+        },
+        "seed": {
+          "description": "FR-006: the generation seed, part of the cache key (target, dataVersion, seed). Pin it to freeze a committed export and make any AI-path body reproducible (Principle 3). Deterministic (prose/skills) 1:1 elements (FR-005) need no seed and ignore it.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "publish": {
+          "description": "FR-012 / FR-015: the OPT-IN publish leg only (e.g. push a GitHub Models config to a remote). false (DEFAULT) — `0 export` itself NEVER publishes and NEVER touches the network. When true, the network host(s) and the by-NAME secrets below are required; a missing/blank secret is treated as ABSENT (reported), never sent as an empty token (FR-012).",
+          "type": "boolean",
+          "default": false
+        },
+        "secrets": {
+          "description": "FR-012 (Principle 9): credentials for the OPT-IN publish leg ONLY, referenced BY NAME (environment-variable names, never values), never inlined into the exported artifact or the report. Empty/absent for a pure local export. A value that looks inlined (not a bare name) MUST fail loud.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          },
+          "examples": [{ "token": "GITHUB_MODELS_TOKEN" }]
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "brand": { "voice": "friendly, concise" }
+    },
+    {
+      "export": {
+        "default": "claude-code"
+      }
+    },
+    {
+      "export": {
+        "default": "claude-code",
+        "targets": {
+          "claude-code": { "outDir": ".ever-export/claude-code" },
+          "cursor": { "outDir": ".ever-export/cursor", "commit": true },
+          "openai": { "outDir": ".ever-export/openai", "seed": 7 }
+        }
+      }
+    },
+    {
+      "export": {
+        "targets": {
+          "github": {
+            "outDir": ".ever-export/github",
+            "publish": true,
+            "secrets": { "token": "GITHUB_MODELS_TOKEN" }
+          }
+        }
+      }
+    }
+  ],
+  "$comment": "Export is opt-in, one-way interop: omit `export:` and nothing changes (code never required; OSS-only defaults; no adapter is ever a default). `0 export <target>` materializes an Ever Zero agent into exactly one external framework's artifact via the generation layer (037) and reports an HONEST per-element fidelity map. Upholds Principle 1 (declarative YAML; a materialized export is a gitignored build artifact written OUTSIDE the data repo, never a fact, never under .ever/), Principle 3 (seed pins reproducible output where the AI path is used), Principle 4 (cache key (target, dataVersion, seed); hot path never regenerates), Principle 5 (honest fidelity; a partial/absent element is reported, never silently faked), Principle 6 (Untrusted until the policy gate clears the eval-passed artifact), Principle 8 (each adapter is a swappable, opt-in plugin), Principle 9 (secrets by name; the network/secret footprint is empty unless the opt-in publish leg is enabled), Principle 10 (a committed export is a marked, reviewable, reversible artifact). The named external frameworks appear here only because this is the dedicated export-adapter integration surface."
+}

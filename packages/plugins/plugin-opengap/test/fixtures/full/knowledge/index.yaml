@@ -1,0 +1,4 @@
+# Knowledge index (facts). The knowledge/ folder is recognized as content in place.
+documents:
+  - title: Overview
+    path: overview.md

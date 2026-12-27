@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero.ever.co/schemas/034/agent-def.schema.json",
+  "title": "Specialist sub-agent definition (.ever/agents/<name>.md front-matter)",
+  "description": "A specialist sub-agent under .ever/agents/ with its own context window and a SCOPED tool set, managed by /agents and 0 agents, dispatchable as a background worker by a loop/workflow. Design refs: §38.2 Table 31, §70.1 (0 agents), §70.2 'Sub-agents', §70.4 (one permission model). The design FR-016, FR-017, FR-018. RESOLVED: separate-context vs scoped-prompt is CONFIGURABLE per agent via the `context` field (default `separate`).",
+  "type": "object",
+  "required": ["name", "description", "tools"],
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "The agent name; the file is .ever/agents/<name>.md.",
+      "pattern": "^[a-z][a-z0-9-]*$"
+    },
+    "description": {
+      "type": "string",
+      "description": "What the specialist agent is for (front-matter, the Codex/Claude convention)."
+    },
+    "tools": {
+      "type": "array",
+      "description": "The SCOPED tool set this agent may use. Gated by the permission model — an agent MUST NOT touch a seam its scope does not grant, nor bypass the active mode/hooks (§70.4, FR-018, NFR-004, Principle 9).",
+      "items": { "type": "string" }
+    },
+    "context": {
+      "description": "Whether the agent runs in its own context window (`separate`) or a scoped prompt over the same data repo (`shared`). RESOLVED: configurable per agent, default `separate`.",
+      "enum": ["separate", "shared"],
+      "default": "separate"
+    },
+    "model": {
+      "type": "string",
+      "description": "Optional per-agent model selection (a swappable AgentProvider token, Principle 8)."
+    },
+    "effort": {
+      "type": "string",
+      "description": "Optional per-agent effort/reasoning level."
+    },
+    "background": {
+      "type": "boolean",
+      "description": "If true, a 0 loop / 0 workflow may dispatch this agent as a background worker so long work does not block the console (§38.2, FR-017).",
+      "default": false
+    }
+  },
+  "$comment": "An agent's tool set is least-privilege and gated by the ONE permission model (§70.4, Principle 9). Sub-agent definitions are facts under .ever/, repo-versioned and reviewable (Principle 1)."
+}

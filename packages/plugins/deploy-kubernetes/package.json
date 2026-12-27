@@ -1,0 +1,67 @@
+{
+  "name": "@ever-zero/deploy-kubernetes",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/deploy-kubernetes"
+  },
+  "version": "0.1.3",
+  "description": "BYO-Kubernetes DeployTarget plugin: a container pipeline as a Deployment behind an Ingress/CDN + in-cluster PVC-backed Redis (Tier-1/cache), baked via the shared @ever-zero/deploy-container helper, into the customer's OWN cluster via the KUBECONFIG secret (by name) (pricing Phase 6, §5.1, FR-001/015).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "ever": {
+    "provides": [
+      "ever.deploy"
+    ],
+    "needs": {
+      "network": [
+        "*"
+      ],
+      "secrets": [
+        "KUBECONFIG"
+      ],
+      "filesystem": [
+        ".ever/deploy/kubernetes"
+      ]
+    }
+  },
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/deploy-container": "workspace:*",
+    "@ever-zero/plugin": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

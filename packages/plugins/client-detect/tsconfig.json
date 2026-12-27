@@ -1,0 +1,16 @@
+{
+  "//": "@ever-zero/plugin-client-detect TS config. Extends the monorepo base (depth 3: packages/plugins/* -> ../../../tsconfig.base.json), strict. @ever-zero/core + @ever-zero/plugin are imported as TYPES only (peer/dev deps), so the probe consumes the ClientRuntimeDetector seam without a vendor edge into core. The probe is environment-agnostic: it reads a passed-in EnvironmentView, never the real `globalThis`, so it typechecks under Node `lib: ES2023` with no DOM lib.",
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "strict": true
+  },
+  "include": [
+    "src"
+  ],
+  "exclude": [
+    "dist",
+    "node_modules"
+  ]
+}

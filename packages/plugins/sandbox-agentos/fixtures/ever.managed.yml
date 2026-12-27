@@ -1,0 +1,9 @@
+# 054-server-sandbox-providers — the MANAGED opt-in selection fixture (FR-017, NFR-002/NFR-006).
+# The object form carries the (non-secret) managed host + the access token BY NAME ONLY — the
+# `tokenName` is resolved through the selected secrets provider (051); a VALUE never appears here.
+name: sandbox-agentos-managed-fixture
+sandbox:
+  provider: agentos
+  config:
+    host: agentos.example-managed-host.dev
+  tokenName: AGENTOS_TOKEN

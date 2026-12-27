@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero.ever.co/schemas/proto-mcp-apps.ever.schema.json",
+  "title": "@ever-zero/proto-mcp-apps options",
+  "description": "Options for the MCP-Apps (SEP-1865) `ui://` projection plugin. Selected by token in ever.yml (`extensions: [mcp-apps]`). Several knobs carry open [NEEDS CLARIFICATION] items routed to Governance — see docs/specs/025-mcp-apps-projection/research.md 'Open items'.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "delivery": {
+      "description": "How the self-contained HTML bundle is carried in the UiResource: inline string (`text`) or base64 (`blob`). Exactly one is emitted (FR-002).",
+      "type": "string",
+      "enum": ["text", "blob"],
+      "default": "text"
+    },
+    "mutationApproval": {
+      "description": "Policy for app-initiated mutating tool calls. `host` = host approval is sufficient; `host+ever` = Ever Zero adds its OWN confirmation in addition to routing through its grounding/permission stack. [NEEDS CLARIFICATION: D8 / research Open Question 2 — whether Ever Zero adds a second gate beyond host approval.] Default is the stricter `host+ever` (fail-safe) until Governance rules.",
+      "type": "string",
+      "enum": ["host", "host+ever"],
+      "default": "host+ever"
+    },
+    "externalUiHosts": {
+      "description": "Host allowlist for EXTERNAL-URL `ui://` resources (governance). When a plan's `ui://` resource references an external URL whose host is listed here, the server fetches that HTML, sanitises it through the §58 inert / no-iframe gate, and emits the inert result. An entry is an exact host (`app.example.com`) or a leading-dot sub-domain suffix (`.example.com` admits any sub-domain but NOT the apex); no wildcard `*` is honoured. Matching is case-insensitive. The default EMPTY list allows NO external host — i.e. today's first-party-only, inline-only behaviour (the capability is opt-in). An off-allowlist host degrades to the inline bundle (unsupported, deferred). Independent of this allowlist, an SSRF guard always blocks non-http(s) schemes and hosts resolving to private/internal/loopback/link-local/metadata IP ranges.",
+      "type": "array",
+      "items": { "type": "string" },
+      "uniqueItems": true,
+      "default": []
+    },
+    "failClosedCsp": {
+      "description": "When a data source origin cannot be resolved at projection time: `deny` = fail closed (omit/throw, never widen); `json-fallback` = fall back to the JSON/Markdown projection. [NEEDS CLARIFICATION: D3 — fail-closed vs. JSON-fallback is unspecified in the design doc.] Default `deny` (NFR-003: never emit a permissive `*`).",
+      "type": "string",
+      "enum": ["deny", "json-fallback"],
+      "default": "deny"
+    }
+  }
+}

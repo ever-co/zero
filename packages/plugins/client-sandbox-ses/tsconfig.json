@@ -1,0 +1,17 @@
+{
+  "//": "@ever-zero/plugin-client-sandbox-ses TS config. Extends the monorepo base (depth 3: packages/plugins/* -> ../../../tsconfig.base.json), strict. @ever-zero/core + @ever-zero/plugin are TYPES-only peer/dev deps; `ses` is a real dependency (the SES vendor). `ses` declares `lockdown`/`harden`/`Compartment` as ambient globals via `declare global` once imported, so the host imports `ses` for its side effect (registering the globals) and references them through a typed view; no DOM lib needed.",
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "strict": true,
+    "types": ["node", "ses"]
+  },
+  "include": [
+    "src"
+  ],
+  "exclude": [
+    "dist",
+    "node_modules"
+  ]
+}

@@ -1,0 +1,4 @@
+# A workflow recognized as facts in place.
+name: daily
+steps:
+  - run: triage

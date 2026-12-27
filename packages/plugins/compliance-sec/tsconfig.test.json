@@ -1,0 +1,19 @@
+{
+  "extends": "../../../tsconfig.base.json",
+  "include": [
+    "src",
+    "test"
+  ],
+  "compilerOptions": {
+    "noEmit": true,
+    "types": [
+      "node",
+      "vitest/importMeta"
+    ]
+  },
+  "exclude": [
+    "dist",
+    "node_modules",
+    "test/live"
+  ]
+}

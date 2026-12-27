@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero.ever.co/schemas/teaching-journal-entry.json",
+  "title": "TeachingJournalEntry",
+  "description": "One ordered, append-only entry in .ever/journal/. Every teaching command (fact, correct, forget, prefer, always, never, tone, learn, connect, goal) appends exactly one entry, in order, as reviewable repo data — facts about how the site was taught, never code. The ordered sequence is what `0 replay` re-runs over the current model + kit to reconstruct learned behaviour. Grounding: design doc §38.1 (lines 2985-2995), §45 Listing 16 (line 3336), §71.4 (lines 5008-5019); spec FR-016, FR-020.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["index", "verb", "intent", "at"],
+  "properties": {
+    "index": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Strict monotonically increasing order index. Append-only: never reordered, edited, or deleted. `0 replay` re-runs entries in this order (FR-020)."
+    },
+    "verb": {
+      "type": "string",
+      "enum": ["fact", "correct", "forget", "prefer", "always", "never", "tone", "learn", "connect", "goal"],
+      "description": "The teaching verb that produced this entry. `0 why` and `0 validate` are read-only and append NO entry; `0 memory <edit>` is the direct guidance escape hatch and appends NO model-interpreted entry; `0 import` (a.k.a. `0 content import`) is a non-teaching data op. v2: there is NO `0 content update` field-write verb — editing content IS teaching (§24.4/§38.1)."
+    },
+    "intent": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The exact intent string the operator gave (e.g. 'SF headcount is 200 now'). The unit is intent, never a CRUD field path + value (§38.1 lines 2931-2933)."
+    },
+    "destination": {
+      "type": "string",
+      "enum": ["content", "instructions", "ever+skill", "content+skills", "loop-goal", "instructions+journal"],
+      "description": "Where the result is declared to land per §38.1 Table 30. The MODEL decides the precise file; this records the doc's stated landing, not a write target. `instructions+journal` is the v2 `0 init` scaffold facet."
+    },
+    "at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 timestamp the intent was recorded."
+    },
+    "tag": {
+      "type": "string",
+      "description": "Optional tag referenced by `0 replay --since <tag>`. [NEEDS CLARIFICATION: the --since tag vocabulary (journal tag vs Git tag vs date) is not enumerated in the design doc — spec Clarification 3.]"
+    },
+    "commit": {
+      "type": "string",
+      "description": "Git commit ref of the reviewable diff this teaching produced (provenance). Written through the GitProvider (isomorphic-git + Octokit), never a shelled-out git."
+    },
+    "author": {
+      "type": "string",
+      "description": "Who taught it (e.g. 'editor@acme') — provenance, captured for free from the commit (§71.4 line 4986)."
+    },
+    "sideEffecting": {
+      "type": "boolean",
+      "description": "[v2 SHIPPED] true when the teaching triggers a mutation/capability — such entries are EXCLUDED from `0 replay` re-runs (reported as skipped, never re-executed; FR-024). Matches the JournalEntry.sideEffecting field in apps/cli/src/contracts.ts."
+    }
+  }
+}

@@ -1,0 +1,143 @@
+{
+  "name": "@ever-zero/plugin-ui",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/ui"
+  },
+  "version": "0.2.0-rc.9",
+  "description": "The 0 ui dashboard — Ever Zero's open-source, Git-backed control surface for teams and projects. An optional, runtime-installable plugin that runs over an ever-workspace repo.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./theme": {
+      "types": "./dist/theme/index.d.ts",
+      "import": "./dist/theme/index.js",
+      "default": "./dist/theme/index.js"
+    },
+    "./theme/tokens.css": "./dist/theme/tokens.css",
+    "./theme/tailwind-theme.css": "./dist/theme/tailwind-theme.css",
+    "./solid": {
+      "types": "./dist/render-solid/index.d.ts",
+      "solid": "./dist/render-solid/index.jsx",
+      "import": "./dist/render-solid/index.jsx",
+      "default": "./dist/render-solid/index.jsx"
+    },
+    "./react": {
+      "types": "./dist/render-react/index.d.ts",
+      "import": "./dist/render-react/index.js",
+      "default": "./dist/render-react/index.js"
+    },
+    "./api": {
+      "types": "./dist/api/index.d.ts",
+      "import": "./dist/api/index.js",
+      "default": "./dist/api/index.js"
+    },
+    "./client": {
+      "import": "./dist/client/client.js",
+      "default": "./dist/client/client.js"
+    },
+    "./client/client.css": "./dist/client/client.css",
+    "./client/wterm-terminal": {
+      "types": "./dist/client/wterm-terminal.d.ts",
+      "import": "./dist/client/wterm-terminal.js",
+      "default": "./dist/client/wterm-terminal.js"
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.react.json && tsc -p tsconfig.client.json && node scripts/copy-theme-css.mjs && pnpm run build:client",
+    "build:client": "vite build --config vite.client.config.ts && tailwindcss -i src/theme/tailwind-theme.css -o dist/client/client.css --content \"./src/**/*.{ts,tsx}\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.react.json && tsc --noEmit -p tsconfig.client.json",
+    "test": "vitest run"
+  },
+  "ever": {
+    "name": "@ever-zero/plugin-ui",
+    "provides": [
+      "ever.domains",
+      "ever.plugin-admin"
+    ],
+    "contributes": [
+      "ever.command",
+      "ever.ui-surface"
+    ],
+    "needs": {
+      "fs": [
+        "ever-workspace"
+      ],
+      "net": [
+        "github.com"
+      ],
+      "secrets": [
+        "GITHUB_TOKEN"
+      ]
+    },
+    "category": "ui",
+    "kind": "extension",
+    "selectionKey": "extensions"
+  },
+  "dependencies": {
+    "@ever-zero/plugin": "workspace:*",
+    "@ever-zero/runtime": "workspace:*",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "tailwind-merge": "^3.7.3",
+    "yaml": "^2.9.1",
+    "@ever-zero/plugin-admin": "workspace:*"
+  },
+  "peerDependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/kernel": "workspace:*",
+    "@wterm/dom": "^0.3.0",
+    "react": "^18.0.0 || ^19.0.0",
+    "react-dom": "^18.0.0 || ^19.0.0",
+    "solid-js": "^1.9.0"
+  },
+  "peerDependenciesMeta": {
+    "@wterm/dom": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    },
+    "solid-js": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@wterm/dom": "^0.3.4",
+    "jsdom": "^31.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "solid-js": "^1.9.21",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6",
+    "vite-plugin-solid": "^2.11.17",
+    "vitest": "^5.1.2"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "restricted"
+  }
+}

@@ -1,0 +1,4 @@
+name: nightly
+steps:
+  - tool: search
+    with: { query: "open issues" }

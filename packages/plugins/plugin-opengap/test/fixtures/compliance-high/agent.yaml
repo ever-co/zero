@@ -1,0 +1,13 @@
+# Fixture (045): a high-risk compliance repo. Includes the `medium`-variant risk_tier in a sidecar
+# (compliance/agent.medium.yaml) so the normalization (`medium` -> `standard`) is testable; the
+# primary agent.yaml declares `high`. The plugin MAPS risk_tier onto 039 and honors SEC only; every
+# other framework (finra/...) is reported `partial`. The plugin defines no tier/framework/gate.
+name: compliance-high-agent
+version: 0.3.0
+description: A high-risk-tier OpenGap agent honoring SEC, with a non-built-in framework reported partial.
+compliance:
+  risk_tier: high
+  frameworks:
+    - sec
+    - finra
+  enforcement: strict

@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero-docs.ever.co/docs/specs/006-cli-console/session.schema.json",
+  "title": "AgenticConsoleSession",
+  "description": "Durable, resumable console session persisted over unstorage (§39, FR-015). Holds CONVERSATION state only — facts (content, .ever/ guidance, .ever/journal/) live in the data repo, never here (Constitution Principle 1). ALIGNMENT (added after the shipped console): the shipped SessionStore persists each session to .ever/sessions/<id>.json (a local cache, not committed teaching) with an in-memory cache; unstorage backing remains a TODO(M2). The shape below is unchanged.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "repo", "mode", "transcript", "allowRules"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stable session identity; survives resume and a browser reconnect (NFR-010)."
+    },
+    "repo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["root", "branch"],
+      "properties": {
+        "root": { "type": "string", "description": "Absolute path to the bound data repo." },
+        "branch": { "type": "string", "description": "Current git branch (footer field)." },
+        "previewUrl": { "type": "string", "description": "Current live preview URL (FR-014)." },
+        "deployedUrl": { "type": "string", "description": "Set once a /deploy has occurred (FR-013)." }
+      }
+    },
+    "mode": {
+      "type": "string",
+      "enum": ["read-only", "accept-edits", "prompt", "bypass"],
+      "description": "Active permission mode (§39, FR-006); session resumes into the last mode."
+    },
+    "goal": {
+      "type": ["string", "null"],
+      "description": "Active /goal objective carried across turns until met (FR-010)."
+    },
+    "transcript": {
+      "type": "array",
+      "description": "APPEND-ONLY (FR-003): entries are added, never edited or removed. /clear clears the VIEW, not this record.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["turnId", "role", "content", "at"],
+        "properties": {
+          "turnId": { "type": "string" },
+          "role": { "type": "string", "enum": ["user", "agent", "system"] },
+          "content": { "type": "string" },
+          "at": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "allowRules": {
+      "type": "array",
+      "description": "Per-repo allow-rules the user granted; persist across sessions (FR-008).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["repoRoot", "pattern", "grantedAt"],
+        "properties": {
+          "repoRoot": { "type": "string" },
+          "pattern": { "type": "string", "description": "Tool name | path glob | capability." },
+          "grantedAt": { "type": "string", "format": "date-time" }
+        }
+      }
+    },
+    "cost": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "promptTokens": { "type": "integer", "minimum": 0 },
+        "completionTokens": { "type": "integer", "minimum": 0 },
+        "usd": { "type": "number", "minimum": 0 }
+      },
+      "description": "Running token/cost for the footer (FR-013)."
+    },
+    "compaction": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "compactedThrough": { "type": "string", "description": "Last turnId folded into the summary." },
+        "summary": { "type": "string" }
+      },
+      "description": "Compaction state on resume (FR-015). Shipped default: SessionStore.compact keeps the last DEFAULT_COMPACT_KEEP (50) transcript entries as a tail and never erases the whole transcript (apps/cli/src/console/session.ts); teaching/provenance lives durably in the repo so /why & /diff still answer. The exact summary-vs-tail policy remains a Governance tuning knob."
+    }
+  },
+  "$comment": "No 'code' field exists anywhere in this schema by design: the console writes facts/guidance to the repo, never code (Constitution Principle 1, NFR-001). Components/styles are built and cached OUTSIDE the repo."
+}

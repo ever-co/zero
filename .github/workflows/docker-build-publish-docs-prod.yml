@@ -1,0 +1,56 @@
+name: Docs Docker Build & Publish (prod)
+
+# Builds the documentation-site image (apps/docs + root docs/) and pushes it to
+# the PRIVATE DigitalOcean container registry (registry.digitalocean.com/ever),
+# which the cluster pulls via the `registry-ever` pull secret.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/docs/**"
+      - "docs/**"
+      - ".deploy/docker/docs/**"
+      - ".github/workflows/docker-build-publish-docs-prod.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: docs-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ${{ vars.RUNNER_LINUX_X64_8 || 'ubuntu-latest' }}
+    # Legacy DigitalOcean build+publish (doctl → registry.digitalocean.com). DO is
+    # retired; gate so the whole job SKIPS (green) instead of failing on self-hosted
+    # runners. Set repo/org var DO_ENABLED=true to re-enable.
+    if: ${{ vars.DO_ENABLED == 'true' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Install doctl
+        uses: digitalocean/action-doctl@v2
+        with:
+          token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+
+      - name: Login to DigitalOcean Container Registry
+        run: doctl registry login --expiry-seconds 3600
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: .deploy/docker/docs/Dockerfile
+          push: true
+          platforms: linux/amd64
+          tags: |
+            registry.digitalocean.com/ever/ever-zero-docs:latest
+            registry.digitalocean.com/ever/ever-zero-docs:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

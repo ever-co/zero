@@ -1,0 +1,22 @@
+{
+  "name": "@ever-zero/export-adapters",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/export-adapters"
+  },
+  "version": "0.1.2",
+  "private": true,
+  "description": "Docs-only family overview for the @ever-zero/export-* adapters (046-export-adapters): what an export adapter is (037's deterministic special case), the eight in-scope targets, the one-way/opt-in/never-a-default posture, the ten-element honest-fidelity contract, the Untrusted-then-two-gates flow, secrets-by-name, and the `0 export <target>` front door. Ships NO code — see README.md.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "files": [
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node -e \"process.stdout.write('@ever-zero/export-adapters: docs-only family package (no build)\\n')\"",
+    "typecheck": "node -e \"process.stdout.write('@ever-zero/export-adapters: docs-only family package (no typecheck)\\n')\"",
+    "test": "node -e \"process.stdout.write('@ever-zero/export-adapters: docs-only family package (no tests)\\n')\""
+  }
+}

@@ -1,0 +1,11 @@
+# Fixture (045): a complete OpenGap repo whose agent.yaml carries an OUT-OF-SCOPE top-level field
+# (`channels:`) plus an advisory v0.4 field (`a2a:`). The standard's own schema rejects unknown
+# top-level keys (additionalProperties:false); the plugin reports such fields honestly (unsupported /
+# advisory) — it never invents or silently drops them.
+name: unsupported-field-agent
+version: 0.1.0
+description: A repo whose agent.yaml carries an out-of-scope field and an advisory v0.4 field.
+channels:
+  - slack
+a2a:
+  enabled: true

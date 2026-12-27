@@ -1,0 +1,59 @@
+{
+  "_comment": "The latest committed TPR traffic summary — the pointer the build/warm prebaker reads (§8.1, FR-005). Mirrors the most-recent dated summary@<date>.json. Committed DATA, never code (NFR-003). Shape: the as-built TrafficArtifact (packages/runtime/src/traffic/rollup.ts TrafficArtifactSchema).",
+  "version": "1",
+  "generatedAt": "2026-06-16T00:00:00.000Z",
+  "routes": [
+    {
+      "route": "/jobs",
+      "requestCount": 820,
+      "lastSeen": "2026-06-16T00:00:00.000Z",
+      "tierHits": { "0": 760, "1": 60 },
+      "generationCostMs": 0,
+      "prebakeCandidate": true
+    },
+    {
+      "route": "/jobs/senior-rust",
+      "requestCount": 500,
+      "lastSeen": "2026-06-16T00:00:00.000Z",
+      "tierHits": { "0": 470, "1": 25, "3": 5 },
+      "generationCostMs": 1820,
+      "prebakeCandidate": true
+    },
+    {
+      "route": "/jobs/staff-sre",
+      "requestCount": 300,
+      "lastSeen": "2026-06-15T18:00:00.000Z",
+      "tierHits": { "0": 280, "1": 20 },
+      "generationCostMs": 1450,
+      "prebakeCandidate": true
+    },
+    {
+      "route": "/jobs/backend-engineer",
+      "requestCount": 140,
+      "lastSeen": "2026-06-15T12:00:00.000Z",
+      "tierHits": { "1": 120, "2": 18, "3": 2 },
+      "generationCostMs": 980
+    },
+    {
+      "route": "/jobs/design-lead",
+      "requestCount": 95,
+      "lastSeen": "2026-06-15T09:30:00.000Z",
+      "tierHits": { "1": 80, "2": 15 },
+      "generationCostMs": 870
+    },
+    {
+      "route": "/",
+      "requestCount": 60,
+      "lastSeen": "2026-06-16T00:00:00.000Z",
+      "tierHits": { "0": 60 },
+      "generationCostMs": 0
+    },
+    {
+      "route": "/jobs/seasonal-intern",
+      "requestCount": 3,
+      "lastSeen": "2026-06-12T08:00:00.000Z",
+      "tierHits": { "3": 3 },
+      "generationCostMs": 2200
+    }
+  ]
+}

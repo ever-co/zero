@@ -1,0 +1,64 @@
+{
+  "name": "@ever-zero/export-core",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/export-core"
+  },
+  "version": "0.1.4",
+  "description": "Shared toolkit for the @ever-zero/export-* family: the honest FidelityMap + reporter, the required-artifacts manifest/artifact builders, the secrets-by-name embed guard, the base MaterializationProvider skeleton (delegates to 037), and the export-target identifier (046-export-adapters, FR-002/FR-009/FR-012).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "ever": {
+    "provides": [
+      "ever.export"
+    ],
+    "needs": {
+      "network": [],
+      "secrets": [],
+      "filesystem": []
+    },
+    "category": "library",
+    "kind": "library"
+  },
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*",
+    "@ever-zero/runtime": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "fast-check": "^4.11.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

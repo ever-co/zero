@@ -1,0 +1,7 @@
+# These fixtures are TEST DATA, not installed packages. The repo-root .gitignore excludes
+# `node_modules/` and `dist/`, which would drop the E-F4 discover→boot fixture (a REAL on-disk
+# node_modules layout `discoverPlugins()` scans). Force-include the fixture tree so it travels with
+# the repo and CI / a fresh checkout can run the flow. (Git requires un-ignoring the directory before
+# its contents can be re-included.)
+!discover-boot/node_modules/
+!discover-boot/node_modules/**

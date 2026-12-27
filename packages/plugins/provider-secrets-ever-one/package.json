@@ -1,0 +1,67 @@
+{
+  "name": "@ever-zero/provider-secrets-ever-one",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/provider-secrets-ever-one"
+  },
+  "version": "0.1.1",
+  "description": "Ever One secrets backend for Ever Zero (051-secrets-providers; Ever One parity R104): binds SecretsProviderRef ('ever.secrets') to the secret store of a project hosted on Ever One, so a LOCAL `0 env` / `0 secret` lists (names only), sets, deletes and — for roles allowed to export — reads values by name through Ever One's /v1 API. Selected by `secrets.provider: ever-one` (distinct from the local sealed store, `ever`). The key is EVER_ONE_TOKEN or the stored `0 login`, resolved by name.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
+  "ever": {
+    "provides": [
+      "ever.secrets"
+    ],
+    "needs": {
+      "secrets": [
+        "EVER_ONE_TOKEN"
+      ],
+      "net": [
+        "one-app.ever.co"
+      ]
+    }
+  },
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ever-zero/ever-one": "workspace:*",
+    "@ever-zero/plugin": "workspace:*",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

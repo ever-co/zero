@@ -1,0 +1,29 @@
+{
+  "name": "@ever-zero-example/hello-ever",
+  "license": "Apache-2.0",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "examples/hello-ever"
+  },
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Runnable end-to-end example: boots the kernel, resolves mock providers, builds the runtime, renders route '/', and lowers the IR to HTML with @ever-zero/kit-html.",
+  "scripts": {
+    "start": "tsx src/run.ts"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/kernel": "workspace:*",
+    "@ever-zero/kit-html": "workspace:*",
+    "@ever-zero/plugin": "workspace:*",
+    "@ever-zero/runtime": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3"
+  }
+}

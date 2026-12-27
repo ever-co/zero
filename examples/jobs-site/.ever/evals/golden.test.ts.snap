@@ -1,0 +1,5 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`golden snapshots > /jobs projection is deterministic for a fixed (intent, dataVersion, seed) 1`] = `"<main><h1>Jobs</h1><ul class="jobs-board"><li class="job-card"><h2>Backend Engineer</h2><p>Berlin, DE · Platform · mid</p><a href="https://acme.example.com/apply/backend-engineer">Apply</a></li><li class="job-card"><h2>Design Lead</h2><p>Remote (EU) · Design · lead</p><a href="https://acme.example.com/apply/design-lead">Apply</a></li><li class="job-card"><h2>Senior Rust Engineer</h2><p>Remote (EU) · Platform · senior</p><a href="https://acme.example.com/apply/senior-rust">Apply</a></li><li class="job-card"><h2>Staff Site Reliability Engineer</h2><p>Berlin, DE · Infrastructure · staff</p><a href="https://acme.example.com/apply/staff-sre">Apply</a></li></ul></main>"`;
+
+exports[`golden snapshots > a /jobs/:id projection is deterministic 1`] = `"<main><h1>Jobs</h1><ul class="jobs-board"><li class="job-card"><h2>Backend Engineer</h2><p>Berlin, DE · Platform · mid</p><a href="https://acme.example.com/apply/backend-engineer">Apply</a></li></ul></main>"`;

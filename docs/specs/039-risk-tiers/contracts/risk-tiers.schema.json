@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero.ever.co/schemas/039/risk-tiers.schema.json",
+  "title": "Ever Zero risk-tier governance config (ALIAS of compliance-config.schema.json)",
+  "description": "Feature 039-risk-tiers. ALIAS schema: this is a thin pointer to the CANONICAL schema `./compliance-config.schema.json` ($id https://zero.ever.co/schemas/039/compliance-config.schema.json) — the file `plan.md` (Phase 1) and `tasks.md` (T012/T051) reference and that source vendors. It exists only so the pluralized `$id`/path also resolves; it adds NO constraints of its own and is NOT a second definition. Always treat `./compliance-config.schema.json` as authoritative — a validated `compliance:` block (`{ risk_tier, kill_switch, audit, frameworks }`) is the payload both describe. The risk tier is a strictness SELECTOR over controls Ever Zero already enforces (the five-mode permission gate + the policy-before-execution gate + least-privilege tool scoping); it can only TIGHTEN, never loosen, and never widens what the system may BYPASS (Constitution P6/P9). `frameworks` is RESERVED here and OWNED by 047-compliance-frameworks (FR-017).",
+  "$ref": "https://zero.ever.co/schemas/039/compliance-config.schema.json",
+  "examples": [
+    { "risk_tier": "standard" },
+    { "risk_tier": "high", "audit": { "sink": "@ever-zero/audit-log" } },
+    {
+      "risk_tier": "critical",
+      "frameworks": ["@ever-zero/compliance-sec"],
+      "audit": { "sink": "@acme/audit-worm" },
+      "kill_switch": { "engaged": false }
+    }
+  ],
+  "$comment": "Declarative ever.yml DATA, never an ever.config.ts (Principle 1). Canonical: ./compliance-config.schema.json. The audit log of DECISIONS lives outside the data repo in a swappable, secrets-by-name sink; the policy history (the tier value itself) is reviewable + reversible in Git (Principle 10). Specific compliance FRAMEWORKS are SEPARATE opt-in packages (owned by 047; the engine names none)."
+}

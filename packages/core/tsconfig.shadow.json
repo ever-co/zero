@@ -1,0 +1,18 @@
+{
+  "//": "T003 — strict typecheck of the @ever-zero/core shadow contract surface (014-shadow-mode). The literal-true invariants (`piiStripped: true`, `originFallback: true`/`reversible: true`) and the optional `boundDataSourceRef?` are load-bearing (data-model 'Validation'), so this config turns ON `exactOptionalPropertyTypes` even though the monorepo base leaves it off — an optional field may then never be set to an explicit `undefined`. Scoped to `src/shadow/**` (plus its tests) so it never ripples onto the rest of core; the main build/typecheck (tsconfig.json) still compiles the shadow tree under the shared base. Run via `tsc --noEmit -p tsconfig.shadow.json`.",
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": ".",
+    "exactOptionalPropertyTypes": true,
+    "strict": true
+  },
+  "include": [
+    "src/shadow",
+    "test/shadow"
+  ],
+  "exclude": [
+    "dist",
+    "node_modules"
+  ]
+}

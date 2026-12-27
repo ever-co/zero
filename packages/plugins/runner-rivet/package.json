@@ -1,0 +1,79 @@
+{
+  "name": "@ever-zero/plugin-runner-rivet",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/runner-rivet"
+  },
+  "version": "0.1.1",
+  "description": "Rivet durable-execution provider for Ever Zero (055-durable-execution-providers): binds DurableExecutionProviderRef ('ever.durable-execution') to Rivet's actor model — start→getOrCreate+connect, status→state, attach→the actor's WebSocket event stream adapted to a transport-agnostic DurableChannel (adaptRivetConnectionToChannel), end→terminate. Selected by `runner: rivet` in ever.yml; the NON-SECRET endpoint is the runners.rivet.endpoint option / net host; the ONLY secret is RIVET_TOKEN, resolved BY NAME (a blank token is ABSENT — typed not-provisioned, never an empty credential on the wire). The RivetKit SDK is a STRUCTURAL surface loaded lazily, so the package typechecks and tests with the SDK absent. OPT-IN, never default (OSS-only-defaults; the creds-free in-process `process` runner is the zero-config default).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "ever": {
+    "provides": [
+      "ever.durable-execution"
+    ],
+    "category": "runner",
+    "kind": "provider",
+    "selectionKey": "runner",
+    "selectionId": "rivet",
+    "kinds": [
+      "console",
+      "rebake",
+      "task"
+    ],
+    "needs": {
+      "net": [
+        "runners.rivet.endpoint"
+      ],
+      "secrets": [
+        "RIVET_TOKEN"
+      ]
+    },
+    "secretDescriptors": [
+      {
+        "name": "RIVET_TOKEN",
+        "label": "Rivet access token",
+        "required": true,
+        "group": "runner",
+        "help": "The bearer credential for the self-hosted/managed Rivet endpoint. By NAME only; the endpoint itself is NON-SECRET ever.yml config (runners.rivet.endpoint)."
+      }
+    ]
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*"
+  },
+  "devDependencies": {
+    "@ever-zero/kernel": "workspace:*",
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted"
+  }
+}

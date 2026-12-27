@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero.ever.co/schemas/skill-frontmatter.schema.json",
+  "title": "SKILL.md front-matter (Anthropic open Agent-Skills format)",
+  "description": "The YAML front-matter of a SKILL.md file (§16b.1). This is disclosure level 1 — the ONLY part that enters the render prompt by default, and the part the Skills catalog ships (§72.8). Ever Zero adopts the open standard verbatim so a skill stays portable across Claude.ai, Claude Code, the Agent SDK, and the Developer Platform; no Ever Zero-only field is added (NFR-008). The Markdown body (level 2) and bundled scripts/references/templates (level 3) load only on activation, on demand, and are NOT described here.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["name", "description"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "REQUIRED. The skill identifier. ≤ 64 chars; lowercase letters, digits, and hyphens only (§16b.1).",
+      "pattern": "^[a-z0-9-]{1,64}$",
+      "minLength": 1,
+      "maxLength": 64,
+      "examples": ["query-postgres", "understand-schema", "posthog-setup", "sentry-agent", "seo-audit", "i18n-content"]
+    },
+    "description": {
+      "type": "string",
+      "description": "REQUIRED. Non-empty, ≤ 1024 chars. 'Just enough for the model to know when each skill should be used without loading all of it into context' (§16b.1) — the level-1 disclosure that drives activation.",
+      "minLength": 1,
+      "maxLength": 1024
+    }
+  },
+  "$comment": "Validation maps to FR-004 (open-standard front-matter) and FR-005 (level-1 metadata). A SKILL.md whose front-matter violates these constraints MUST be rejected at discovery rather than silently loaded (spec edge case). The recipe (SKILL.md + references) is committed under .ever/skills/ as a fact; any code the skill bakes is cached outside the repo, never committed (FR-006, §45, §13.1)."
+}

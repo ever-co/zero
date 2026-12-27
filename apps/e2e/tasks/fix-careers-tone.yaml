@@ -1,0 +1,9 @@
+# Trajectory task — §9.1 example. Framework-owned (FR-016).
+id: fix-careers-tone
+prompt: tighten the tone on /careers/[slug] to match the brand voice policy
+sandboxFixture: "fixture://acme-careers"
+budget:
+  toolCalls: 10
+  filesTouched: 3
+  turns: 5
+  wallMs: 60000

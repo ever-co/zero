@@ -1,0 +1,58 @@
+{
+  "name": "@ever-zero/catalog",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/catalog"
+  },
+  "version": "0.1.7",
+  "description": "The two Ever Zero-curated, ranked catalogs (spec 027 FR-018/FR-019, §72.8 / §48 Table 23): the Skills catalog (a ranked index of SKILL.md skills shipping only name+description — disclosure level 1) and the tools/integrations/models extension catalog (the §48/§72 extension catalog extended with a 'Ever Zero rank / when to pick' dimension and Skills + Tools row families). Ships REAL ranked data + a typed lookup/ranking API + the install helper `0 add <skill>` calls to pull the full skill into .ever/skills/. DATA, never component code (Principle 1); install-at-runtime, never build-wired (Principle 9).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "ever": {
+    "provides": [],
+    "needs": {
+      "net": [],
+      "secrets": []
+    },
+    "category": "library",
+    "kind": "library"
+  },
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

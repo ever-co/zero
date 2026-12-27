@@ -1,0 +1,13 @@
+# hello-ever sample DATA REPO — FACTS ONLY about a fake business "Acme".
+# This is content the framework grounds against. It is NOT code and is NEVER executed.
+# The mock GroundingProvider in src/run.ts reads these files; the mock AgentProvider
+# emits a UI plan grounded in these facts. Editing the facts below changes the rendered page.
+
+site:
+  name: Acme Robotics
+  tagline: We build warehouse robots that pay for themselves in a year.
+
+home:
+  headline: Robots that move your inventory, not your deadlines.
+  subhead: Acme Robotics ships autonomous mobile robots to 200+ warehouses across North America.
+  cta: Book a 20-minute demo

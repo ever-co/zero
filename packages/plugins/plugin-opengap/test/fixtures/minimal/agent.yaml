@@ -1,0 +1,5 @@
+# Fixture (045): minimal OpenGap repo — the required fingerprint pair only (agent.yaml + SOUL.md).
+# Offline-deterministic; no secrets, no network. Recognized AS-IS, never moved or rewritten.
+name: minimal-agent
+version: 0.1.0
+description: A minimal OpenGap agent — fingerprint pair only.

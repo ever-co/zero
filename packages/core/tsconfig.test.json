@@ -1,0 +1,15 @@
+{
+  "docs": "T049 negative-type CI hook. Type-checks `src` plus the negative-type fixtures (036 test/layout/contract-types.test.ts and 041 test/instructions/prompt-surface.test.ts) under the strict base config. Their `// @ts-expect-error` lines are the compile-time proof that the load-bearing shapes reject those mistakes — for 041: the assembled InstructionPreamble is NOT a structural member of StructuredPrompt (it rides the resolved-intent path, never `grounding`). If ANY of them stops erroring, an `@ts-expect-error` becomes 'unused' and tsc fails this project, breaking the build (FR-014, NFR-008). Scoped to those fixtures so the broader test tree's noUncheckedIndexedAccess strictness does not enter this gate. Run with `tsc --noEmit -p tsconfig.test.json`; emits nothing.",
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["vitest/globals", "node"]
+  },
+  "include": [
+    "src",
+    "test/layout/contract-types.test.ts",
+    "test/instructions/prompt-surface.test.ts",
+    "src/governance/__tests__/risk-tier.contract.test-d.ts",
+    "test/channels/contract-types.test.ts"
+  ]
+}

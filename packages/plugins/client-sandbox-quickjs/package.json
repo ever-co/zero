@@ -1,0 +1,67 @@
+{
+  "name": "@ever-zero/plugin-client-sandbox-quickjs",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/client-sandbox-quickjs"
+  },
+  "version": "0.1.3",
+  "description": "Client QuickJS-in-WASM execution host (016-policy-gate FR-015/016/018; 026-client-execution-tier FR-008/009/016): wraps `quickjs-emscripten` behind the @ever-zero/core ClientSandbox seam (token `ever.client-sandbox.quickjs`). Runs a GatePass'd, already-compiled artifact in an isolated WASM VM with ZERO injected host capabilities (no host fetch/cookies/DOM/process), bounded by an interrupt deadline + a memory limit, deterministic. Creds-free (WASM runs locally). Implements (does not redefine) the ClientSandbox seam (P8, NFR-005); swappable. NEVER an iframe (FR-017).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "ever": {
+    "name": "@ever-zero/plugin-client-sandbox-quickjs",
+    "token": "ever.client-sandbox.quickjs",
+    "provides": [
+      "ClientSandbox"
+    ],
+    "needs": {
+      "net": [],
+      "secrets": []
+    }
+  },
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "quickjs-emscripten": "^0.32.0"
+  },
+  "peerDependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*"
+  },
+  "devDependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*",
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

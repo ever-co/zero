@@ -1,0 +1,7 @@
+# Fixture (045): the fingerprint pair plus a tools/ folder with a bring-your-own-code sidecar.
+# The YAML is recognized as facts; the sidecar (.py) is used as-is, never clobbered, never required.
+name: tools-only-agent
+version: 0.1.0
+description: An OpenGap agent whose only extra concept is a tools/ folder with a sidecar script.
+tools:
+  - fetch

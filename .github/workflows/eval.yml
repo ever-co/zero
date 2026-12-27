@@ -1,0 +1,129 @@
+# Eval gate (017 FR-007/FR-016 · 015 FR-017).
+#
+# The standing CI gate that BLOCKS PROMOTION (not users) when an eval regresses. It mounts the
+# exit-code contract the eval harnesses already carry (`apps/e2e/src/cli.ts` `e2eRun`/`evalRun`
+# return 0 on a pass / corpus rate >= threshold, 1 on a budget-ceiling breach, a render-eval-handoff
+# failure, a sub-bar migration-parity route, or a corpus below threshold) and the §24.2 migration
+# benchmark (`0 eval --migration` content parity + latency, R15). Those gate semantics live in pure,
+# headless functions exercised by the package `eval:gate` scripts — so this job runs them creds-free,
+# with NO model and NO network, and fails the job on a non-zero exit.
+#
+# Two layers, per FR-007/FR-016:
+#   - DETERMINISTIC (always runs): the trajectory budget gate + the render-faithfulness + a11y/policy
+#     gate + the golden diff + the migration content-parity benchmark. Creds-free; gates every PR.
+#   - LIVE JUDGE (gated on a repo secret): the advisory LLM-judge legs run for real only when
+#     AI_GATEWAY_API_KEY is configured; they SKIP cleanly (and never block) otherwise — the judge is
+#     advisory and NEVER changes the gate verdict (017 FR-006).
+#
+# It runs on PRs and on pushes to the promotion branches, scoped to the change surface that can move
+# an eval verdict (data/model/kit/plugin/eval/cli/e2e), so an unrelated docs/site edit does not pay
+# for the corpus run.
+
+name: Eval gate
+
+on:
+  pull_request:
+    paths:
+      - "apps/cli/**"
+      - "apps/e2e/**"
+      - "packages/**"
+      - ".ever/**"
+      - ".github/workflows/eval.yml"
+  push:
+    branches: [develop, stage, main]
+    paths:
+      - "apps/cli/**"
+      - "apps/e2e/**"
+      - "packages/**"
+      - ".ever/**"
+      - ".github/workflows/eval.yml"
+
+permissions:
+  contents: read
+
+env:
+  # CI should never search parent directories for a developer’s configuration.
+  EVER_TEST_CONFIG_DIR: ""
+
+# A newer push to the same ref supersedes an in-flight gate run (saves CI; the latest commit is what
+# promotion cares about).
+concurrency:
+  group: eval-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ── The deterministic, creds-free gate that BLOCKS PROMOTION on a regression (always runs). ──
+  deterministic:
+    name: Deterministic eval gate (creds-free)
+    runs-on: ${{ github.event_name == 'push' && vars.RUNNER_LINUX_X64_4 || 'ubuntu-latest' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26.12.1
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # The eval harnesses consume the built packages (runtime projection, self-building gate, etc.);
+      # build the framework (the docs site is excluded — it is not part of the eval path).
+      - name: Build (framework packages + apps; docs excluded)
+        run: pnpm build
+
+      # The trajectory budget gate + render-faithfulness/a11y-policy gate + golden diff + the §24.2
+      # migration content-parity benchmark. A non-zero exit (a budget breach, a render-eval handoff
+      # failure, or a sub-bar parity route) FAILS the job → blocks promotion, never users (FR-015/016).
+      - name: Trajectory + render + migration-parity eval gate (apps/e2e)
+        run: pnpm --filter e2e run eval:gate
+
+      # The migration-parity corpus runner + the loop/trajectory budget gate, exercised from the CLI
+      # side (the `0 eval --migration` exit-code semantics + the shared budget evaluator, R7/R15).
+      - name: Migration-parity + budget gate (apps/cli)
+        run: pnpm --filter ever-zero-cli run eval:gate
+
+  # ── The LIVE advisory-judge legs — run ONLY when a model key is configured; advisory, non-blocking. ──
+  live-judge:
+    name: Live judge eval legs (gated on AI_GATEWAY_API_KEY)
+    runs-on: ${{ vars.RUNNER_LINUX_X64_4 || 'ubuntu-latest' }}
+    # Gate the whole job on the secret so a fork / a repo without the key skips it cleanly (the live
+    # legs are advisory and must never block promotion — 017 FR-006).
+    if: ${{ github.event_name == 'push' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26.12.1
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build (framework packages + apps; docs excluded)
+        run: pnpm build
+
+      # The live legs gate internally on `hasCred(...)` (test/live-creds.ts), which reads `process.env`.
+      # We surface the repo secret as an env var: when it is set the live-judge legs run the REAL
+      # advisory eval scorer through the real model (self-building B5/B6 — the live faithfulness judge +
+      # the four-eval scorer at the gate, admit + policy-fail-reject cases); when it is empty (no secret
+      # configured) `hasCred` is false and every live leg SKIPS — the suite stays green and NON-BLOCKING
+      # (the judge is advisory and NEVER changes the gate verdict, 017 FR-006).
+      - name: Live advisory-judge eval legs (self-building; skips without the key)
+        env:
+          AI_GATEWAY_API_KEY: ${{ secrets.AI_GATEWAY_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: pnpm --filter @ever-zero/plugin-self-building run eval:gate:live

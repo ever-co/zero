@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero.ever.co/schemas/demand-ledger.json",
+  "title": "Ever Zero demand ledger (.ever/demand/)",
+  "description": "The versioned, diffable record of UNMET demand — what users tried to reach that the site could not serve — committed alongside the traffic rollup. The runtime appends raw demand events on the request path (cheap, fire-and-forget); an OFFLINE rollup folds them into this ledger on a schedule, PII-scrubbed, as committed .ever/ DATA (never code). It is the input to the synthesis pass (harvest -> cluster -> ground-check -> propose -> gate -> commit). Source: design doc §8.1 (Demand harvesting -> new routes; Demand is grounding data too), §52 Table 26 (the demand-ledger row); spec FR-002, FR-003, FR-014, FR-016; Constitution Principle 1 (facts/data, never code).",
+  "type": "object",
+  "$comment": "AS SHIPPED: the runtime DemandLedger (runtime/src/demand/contracts.ts) is exactly { version, entries }. `source` is OPTIONAL here (every source normalizes to ONE in-repo summary, NFR-007/FR-015) and is not emitted by the in-process rollup today; it remains a valid, schema-permitted field for a host that records provenance. A ledger entry's `signal` is one of the four UnmetSignal kinds — resolved-hit events feed the traffic rollup, not this ledger (FR-026). `version`/`lastSeen` use the rollup wall-clock ISO-8601.",
+  "required": ["version", "entries"],
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "type": "string",
+      "description": "Ledger version — diffable and revertible; a bad batch is a revert, not a forensic exercise (FR-014, §8.1)."
+    },
+    "source": {
+      "type": "string",
+      "description": "Where this rollup was normalized from. Whatever the source, it is normalized into the SAME in-repo summary so synthesis is identical on every deploy target (FR-015, §8.1, §15.3).",
+      "enum": ["request-log", "host-analytics", "access-log"],
+      "examples": ["request-log"]
+    },
+    "entries": {
+      "type": "array",
+      "description": "The rolled-up unmet-demand entries.",
+      "items": { "$ref": "#/$defs/ledgerEntry" }
+    }
+  },
+  "$defs": {
+    "ledgerEntry": {
+      "type": "object",
+      "required": ["intent", "signal", "count", "lastSeen"],
+      "additionalProperties": false,
+      "properties": {
+        "intent": {
+          "type": "string",
+          "description": "The normalized, PII-SCRUBBED intent the demand represents (never the raw URL/search term). PII MUST be scrubbed before commit (FR-016, §8.1; scrubbing policy deferred to the security pass)."
+        },
+        "signal": {
+          "type": "string",
+          "description": "Which of the four unmet-demand signals produced this entry (§8.1, verbatim).",
+          "enum": [
+            "route-miss",
+            "search-no-result",
+            "agent-absent-resource",
+            "low-faithfulness"
+          ]
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "How many times this demand was observed. Aggregate weight is subject to anomaly/rate-gating: a manufactured spike MUST NOT by itself trigger route creation (FR-016)."
+        },
+        "lastSeen": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Recency — feeds the prebake/synthesis ranking (effort tracks attention, §8.1)."
+        },
+        "exemplars": {
+          "type": "array",
+          "description": "A few PII-scrubbed exemplars surfaced for the operator (and, if unviable, for the content-gap log).",
+          "items": { "type": "string" },
+          "default": []
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "version": "2026-06-06T00:00:00Z",
+      "source": "request-log",
+      "entries": [
+        {
+          "intent": "open engineering roles in Berlin",
+          "signal": "search-no-result",
+          "count": 47,
+          "lastSeen": "2026-06-05T18:22:00Z",
+          "exemplars": ["engineering jobs berlin", "berlin backend roles"]
+        },
+        {
+          "intent": "machine-readable pricing for the API plan",
+          "signal": "agent-absent-resource",
+          "count": 12,
+          "lastSeen": "2026-06-05T20:10:00Z",
+          "exemplars": ["/api/pricing.json"]
+        },
+        {
+          "intent": "comparison of the team and enterprise tiers",
+          "signal": "route-miss",
+          "count": 9,
+          "lastSeen": "2026-06-04T09:41:00Z",
+          "exemplars": ["/compare", "/team-vs-enterprise"]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "name": "@ever-zero/provider-secrets-github",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/provider-secrets-github"
+  },
+  "version": "0.1.1",
+  "description": "GitHub Actions Secrets backend for Ever Zero (051-secrets-providers): binds SecretsProviderRef ('ever.secrets') to the GitHub REST API — the load-bearing WRITE-ONLY example. set = public-key GET + libsodium-sealed PUT; list/delete work; get is UNSUPPORTED (values seal one-way and cannot be read back — the typed write-only signal, never a fabricated value). repo | org | environment scope. GITHUB_TOKEN resolved BY NAME via env (the FR-011 env-only bootstrap); creds-absent operations fail with a typed not-provisioned error. OPT-IN, never default (OSS-only-defaults). The libsodium sealer is an injectable port: `libsodium-wrappers` is an OPTIONAL peer dependency, dynamically imported only when a real seal happens.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "ever": {
+    "provides": [
+      "ever.secrets"
+    ],
+    "needs": {
+      "secrets": [
+        "GITHUB_TOKEN"
+      ],
+      "net": [
+        "api.github.com"
+      ]
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ever-zero/plugin": "workspace:*"
+  },
+  "peerDependencies": {
+    "libsodium-wrappers": "^0.7.13"
+  },
+  "peerDependenciesMeta": {
+    "libsodium-wrappers": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted"
+  }
+}

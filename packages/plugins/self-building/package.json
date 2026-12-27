@@ -1,0 +1,60 @@
+{
+  "name": "@ever-zero/plugin-self-building",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/self-building"
+  },
+  "version": "0.1.3",
+  "description": "The offline demand-driven route-SYNTHESIS pipeline (spec 028): genesis (seed -> initial route manifest) -> rollup (.ever/demand/ ledger) -> cluster -> grounding-check -> propose-route OR log-content-gap (the anti-thin-page guardrail) -> gate (per-proposal immutable preview + evals) -> commit (reviewable .ever/ route-manifest data diff). Builds ON the runtime's serve-time demand harvest (@ever-zero/runtime). Anomaly/rate + PII gating against manufactured demand; route CREATION held to a stricter gate than prebake/IA tweak. Emits DATA, never component code (Principle 1).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "ever": {
+    "provides": [],
+    "needs": {
+      "net": [],
+      "secrets": []
+    }
+  },
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "eval:gate:live": "vitest run live/seams-live"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*",
+    "@ever-zero/runtime": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "fast-check": "^4.11.1",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

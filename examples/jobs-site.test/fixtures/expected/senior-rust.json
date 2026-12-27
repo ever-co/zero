@@ -1,0 +1,24 @@
+{
+  "id": "senior-rust",
+  "source": "extracted",
+  "fields": {
+    "title": "Senior Rust Engineer",
+    "location": "Remote (EU)",
+    "team": "Platform",
+    "seniority": "senior",
+    "salary": null,
+    "description": "Own the core extraction runtime that turns documents into a tree of versioned facts. You will work on confidence-gated extraction and the schema-first import path.",
+    "applyUrl": "https://acme.example.com/apply/senior-rust"
+  },
+  "confidence": {
+    "title": 0.98,
+    "location": 0.95,
+    "team": 0.95,
+    "seniority": 0.92,
+    "salary": 0.4,
+    "description": 0.9,
+    "applyUrl": 0.97
+  },
+  "needsReview": ["salary"],
+  "provenance": { "sourceDocument": "senior-rust.pdf", "pages": [1] }
+}

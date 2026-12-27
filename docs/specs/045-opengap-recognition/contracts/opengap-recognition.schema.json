@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero.ever.co/schemas/045/opengap-recognition.schema.json",
+  "title": "ever.yml opengap: block (OpenGap standard recognition)",
+  "description": "Runtime-validated shape of the `opengap:` block a project adds to ever.yml to enable the OPT-IN compatibility plugin `@ever-zero/plugin-opengap` (feature 045-opengap-recognition). The plugin lets Ever Zero recognize and run agents authored to the EXTERNAL OpenGap open standard (git-native agent.yaml/SOUL.md/skills/memory/hooks/workflows/compliance; reference CLI/runtime GitAgent; MIT/Apache) AS-IS, with no file moving. Declarative YAML/JSON only (Principle 1 — never an ever.config.ts; agent.yaml is read as facts, never transcribed); all keys OPTIONAL with sane defaults; secrets referenced BY NAME only (Principle 9). Selecting the plugin in providers/extensions is what enables `opengap` recognition; this block tunes it. Opt-in: omit it (and the plugin) and nothing changes — the native .ever/ path stays the default. The plugin contributes convention knowledge to the native seams 036 (layout recognition), 037 (generation — code-shaped guests only), and 039 (risk tiers); it defines no second walker/codegen/gate and never vendors GitAgent's code.",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "opengap": {
+      "$ref": "#/$defs/openGapPluginConfig"
+    }
+  },
+  "$defs": {
+    "openGapPluginConfig": {
+      "type": "object",
+      "title": "opengap",
+      "description": "FR-001/FR-013: tuning for the opt-in OpenGap-standard recognition plugin. All keys optional. The default (runMode: native) needs NO external runtime, NO generated code, NO credential — it recognizes the standard and runs the agent on Ever Zero's native runtime (HARD RULE: code never required).",
+      "additionalProperties": false,
+      "properties": {
+        "runMode": {
+          "description": "FR-007/FR-011: how the recognized OpenGap agent runs. `native` (DEFAULT) runs it on Ever Zero's native runtime — no external runtime, no codegen, creds-free. `materialize` uses the generation layer (037) to produce typed code for a code-shaped GUEST runtime's slots (opt-in; a guest must also be selected; output is Untrusted until the policy gate clears it, cached, gitignored, never under .ever/ or the OpenGap files). `standard-cli` drives the agent through the OpenGap standard's PUBLIC CLI (env-gated, opt-in; never imports/forks its code).",
+          "type": "string",
+          "enum": ["native", "materialize", "standard-cli"],
+          "default": "native"
+        },
+        "compliance": {
+          "$ref": "#/$defs/compliance"
+        },
+        "secrets": {
+          "description": "FR-006 (Principle 9): credentials referenced BY NAME only, never inlined. Empty on the default native path; a `model` name is used only for the AI codegen leg (materialize), and a transport/token name only for `standard-cli`. Values are environment-variable NAMES, not secret values.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string",
+            "minLength": 1
+          },
+          "examples": [{ "model": "MODEL_API_KEY" }]
+        }
+      }
+    },
+    "compliance": {
+      "type": "object",
+      "title": "opengap.compliance",
+      "description": "FR-009: how the standard's compliance/ (its risk_tier) is enforced once recognized. The plugin MAPS risk_tier onto the native risk-tier engine (039) and honors the SEC framework only; every other named framework (finra/federal_reserve/cfpb/…) is reported `partial` (the mechanism stays extensible — add as a 047 package). The plugin defines NO tier, NO framework, and NO second gate (039 owns those).",
+      "additionalProperties": false,
+      "properties": {
+        "enforce": {
+          "description": "FR-009: mirrors the standard's `enforcement`. `advisory` (DEFAULT) warns on a recognized risk_tier / SEC obligation; `strict` lets the recognized risk_tier BLOCK through the existing 039 engine (tighten-only — it can never loosen Ever Zero's gate).",
+          "type": "string",
+          "enum": ["strict", "advisory"],
+          "default": "advisory"
+        }
+      }
+    }
+  },
+  "examples": [
+    {},
+    {
+      "opengap": {
+        "runMode": "native",
+        "compliance": { "enforce": "advisory" }
+      }
+    },
+    {
+      "opengap": {
+        "runMode": "native",
+        "compliance": { "enforce": "strict" }
+      }
+    },
+    {
+      "opengap": {
+        "runMode": "materialize",
+        "secrets": { "model": "MODEL_API_KEY" }
+      }
+    }
+  ],
+  "$comment": "OpenGap-standard support is OPT-IN machinery: omit the `opengap:` block (and the @ever-zero/plugin-opengap selection) and none of this activates — the native .ever/ path is the default (OSS-only defaults). Upholds Principle 1 (declarative YAML; agent.yaml read as facts and never transcribed; any generated code is a gitignored build artifact, never a fact, never under .ever/), Principle 5 (recognition reads OpenGap files as data; a recognized hook executes only behind the gate), Principle 6 (generated code born Untrusted until the policy gate + sandbox clear it), Principle 8 (an opt-in plugin behind the native seams — swap, never fork the core; the agent framework is swappable), Principle 9 (selected by token in ever.yml; secrets by name; least privilege — the default native path needs only filesystem read), Principle 10 (committed generated artifacts are reviewable/reversible). The plugin recognizes the external OpenGap open standard AS-IS (no file moving) using only its PUBLIC conventions/schemas/CLI — it NEVER vendors, forks, or imports GitAgent's code. Risk tiers + SEC only. Proposed — @ever-zero/plugin-opengap does not exist in the repo today."
+}

@@ -1,0 +1,36 @@
+{
+  "target": "runtime:a",
+  "artifacts": [
+    {
+      "path": "agent.ts",
+      "kind": "agent-entry",
+      "generatorHint": "deterministic",
+      "required": true,
+      "sourceFacts": [
+        { "source": "config", "key": "agent.model" },
+        { "source": "instructions", "key": "identity" }
+      ]
+    },
+    {
+      "path": "tools/search.ts",
+      "kind": "tool-module",
+      "generatorHint": "ai",
+      "required": true,
+      "sourceFacts": [{ "source": "tool", "key": "tools/search" }]
+    },
+    {
+      "path": "channels/inbox.ts",
+      "kind": "channel-module",
+      "generatorHint": "deterministic",
+      "required": false,
+      "sourceFacts": [{ "source": "config", "key": "agent.model" }]
+    },
+    {
+      "path": "skills/triage/SKILL.md",
+      "kind": "skill-copy",
+      "generatorHint": "copy",
+      "required": false,
+      "sourceFacts": [{ "source": "skill", "key": "triage" }]
+    }
+  ]
+}

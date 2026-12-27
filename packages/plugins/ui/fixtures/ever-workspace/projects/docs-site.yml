@@ -1,0 +1,9 @@
+name: docs-site
+dataRepo:
+  host: github
+  owner: acme
+  repo: docs
+setup:
+  seededFrom: template
+deploy:
+  target: cloudflare

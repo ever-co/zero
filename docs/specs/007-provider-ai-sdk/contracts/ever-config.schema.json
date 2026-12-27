@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero-docs.ever.co/schema/agent.provider-ai-sdk.json",
+  "title": "ever.yml — agent: block (provider-ai-sdk)",
+  "description": "Declarative selection + tuning for the default AgentProvider (AI SDK 6 + AI Gateway, hosted-first). Declarative YAML only — never code (Constitution Principle 1; Appendix L.1). The model is a FIELD of the Agent, not a separate unit (FR-014). Secrets are referenced BY NAME only — never a value (FR-009/NFR-005, Principle 9). Design refs: §34, Appendix L.2 Table 35.",
+  "type": "object",
+  "properties": {
+    "agent": {
+      "type": "object",
+      "description": "Selects the AgentProvider by token and configures it. Exactly one AgentProvider wins per environment (FR-010).",
+      "properties": {
+        "provider": {
+          "type": "string",
+          "const": "provider-ai-sdk",
+          "description": "The AgentProvider token selecting this default adapter. Swapping to another token replaces it with no core/plugin edit (FR-010, NFR-004)."
+        },
+        "model": {
+          "type": "object",
+          "description": "The gateway provider/model the Agent uses (FR-007). A declarative string field, changeable without editing adapter code. NOTE: the word 'model' here is a YAML key for a field of the Agent — package/token/capability NAMES still avoid 'model' (FR-014).",
+          "properties": {
+            "vendor": {
+              "type": "string",
+              "description": "Gateway provider string, e.g. 'anthropic', 'openai'. Routed by the AI Gateway (FR-006/FR-008)."
+            },
+            "name": {
+              "type": "string",
+              "description": "Gateway model string, e.g. 'claude-…'. Resolved per request through the gateway."
+            }
+          },
+          "required": ["vendor", "name"],
+          "additionalProperties": false
+        },
+        "routing": {
+          "type": "object",
+          "description": "Per-request routing + failover policy on top of the provider/model string (FR-008). Optional; when absent, the gateway's default policy applies.",
+          "properties": {
+            "fallbacks": {
+              "type": "array",
+              "description": "Ordered alternates tried when the primary is unavailable or errors (FR-008). On exhaustion the request fails explicitly (spec edge case).",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "vendor": { "type": "string" },
+                  "name": { "type": "string" }
+                },
+                "required": ["vendor", "name"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "secretRef": {
+          "type": "string",
+          "description": "NAME of the gateway credential, resolved through the secrets provider under least privilege (FR-009/NFR-005, Principle 9). MUST be a name only — a secret VALUE here is a constitution violation. As-built: the AI SDK's AI Gateway env var is `AI_GATEWAY_API_KEY`; `parseAgentConfig` rejects a value that looks like an inlined key (whitespace, an `sk-`/`gsk_`/`api_`-style prefix, or an over-long opaque token)."
+        },
+        "repair": {
+          "type": "object",
+          "description": "Bounded validate/repair policy for the structured Output (NFR-001). Invalid output is repaired or rejected, never passed through (FR-005). Optional; when omitted the adapter applies DEFAULT_REPAIR_POLICY ({ maxAttempts: 2, onExhaustion: 'reject' }, provisional — TODO(C2)).",
+          "properties": {
+            "maxAttempts": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "Max repair attempts before rejection. As-built `parseAgentConfig` requires a POSITIVE integer when present (a non-finite/negative value is clamped to a finite floor at runtime). [NEEDS CLARIFICATION: the design doc names 'validate/repair' but specifies no bound — default routed to Governance (C2).]"
+            },
+            "onExhaustion": {
+              "type": "string",
+              "const": "reject",
+              "description": "MUST reject on exhaustion — an invalid Output is NEVER passed through (FR-005). The only permitted value; defaulted to 'reject' when the block is omitted."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "required": ["provider", "secretRef"],
+      "additionalProperties": false,
+      "$comment": "'model' is NOT required at this layer pending [NEEDS CLARIFICATION: does the plugin ship a usable default provider/model string, or must the developer supply one before the first synthesis request? Doc fixes hosted-first + a configurable string but names no default model — spec Clarification 1]. As-built (IMPLEMENTED, creds-free MVP): the same 'agent:' block drives BOTH the real AI SDK path (credential present) and the deterministic OFFLINE path (no credential). On the offline path 'model' is used ONLY as a trace label ('<vendor>/<name> (offline)'), never to reach a real model, so a fresh checkout renders end-to-end with no credential (spec FR-024…FR-027, NFR-013); the credentialed-path default-MODEL governance question (C1) remains open."
+    }
+  },
+  "required": ["agent"],
+  "additionalProperties": true,
+  "examples": [
+    {
+      "agent": {
+        "provider": "provider-ai-sdk",
+        "model": { "vendor": "anthropic", "name": "claude-sonnet-4-5" },
+        "routing": { "fallbacks": [{ "vendor": "openai", "name": "gpt-5" }] },
+        "secretRef": "AI_GATEWAY_API_KEY",
+        "repair": { "maxAttempts": 2 }
+      }
+    }
+  ]
+}

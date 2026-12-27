@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero.ever.co/schemas/deploy-target.config.json",
+  "title": "ever.yml deploy selection block",
+  "description": "Declarative selection of the DeployTarget provider (exactly one wins per environment). Lives in ever.yml (never ever.config.ts). Secrets are referenced by NAME only and resolved through the secrets provider. Trace: §32 Table 15, §72.6, Appendix L.1/L.5, Constitution Principles 1 & 9, FR-002/FR-007/FR-014.",
+  "$comment": "AS-SHIPPED: this schema is accurate (cache.driver enum memory|fs|redis|cf-kv matches CacheDriverChoice; runtime enum matches DeployPreset; the bun-on-vercel allOf guard matches assertPresetAllowed). The deploy plugins enforce the equivalent rules in code today via guard.ts/wasm-fallback.ts; wiring THIS schema into ever.yml config validation is the follow-up tracked by tasks T045. The token id is 'ever.deploy' (DeployTargetRef in @ever-zero/plugin).",
+  "type": "object",
+  "properties": {
+    "deploy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target"],
+      "properties": {
+        "target": {
+          "description": "DeployTargetRef token — the host this environment ships to (§72.6 DeployTargetRef table). First-party MVP tokens are node/vercel/cloudflare; additional targets install later through the same seam (FR-015). An unknown token MUST surface a clear error, not fail silently (spec edge case).",
+          "type": "string",
+          "examples": ["node", "vercel", "cloudflare"]
+        },
+        "runtime": {
+          "description": "Optional Nitro deploy PRESET. Bun/Deno are reachable here without a deploy-bun/deploy-deno package (FR-007, §72.6). Develop on Node; ship on any (Appendix L.5).",
+          "type": "string",
+          "enum": ["node-server", "bun", "deno-server", "deno-deploy"],
+          "default": "node-server"
+        },
+        "cache": {
+          "description": "Orthogonal CacheProvider driver chosen per deploy (unstorage). Not owned by the DeployTarget; the two-layer exact+semantic cache stays portable (§72.6, §10, NFR-003).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "driver": {
+              "type": "string",
+              "enum": ["memory", "fs", "redis", "cf-kv"]
+            }
+          }
+        },
+        "secrets": {
+          "description": "NAMES of host secrets to resolve through the secrets provider (e.g. VERCEL_TOKEN, CF_API_TOKEN, CF_ZONE_ANALYTICS_TOKEN). Literal secret values are FORBIDDEN here (Constitution Principle 9, FR-014).",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]*$"
+          },
+          "uniqueItems": true
+        }
+      }
+    }
+  },
+  "allOf": [
+    {
+      "$comment": "Guard: the Nitro `bun` preset MUST NOT be used on the vercel target (Appendix L.5, NFR-008). Vercel uses its own path.",
+      "if": {
+        "properties": {
+          "deploy": {
+            "properties": { "target": { "const": "vercel" } },
+            "required": ["target"]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "deploy": {
+            "properties": {
+              "runtime": { "not": { "const": "bun" } }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "examples": [
+    { "deploy": { "target": "vercel", "cache": { "driver": "fs" }, "secrets": ["VERCEL_TOKEN"] } },
+    { "deploy": { "target": "cloudflare", "cache": { "driver": "cf-kv" }, "secrets": ["CF_API_TOKEN", "CF_ZONE_ANALYTICS_TOKEN"] } },
+    { "deploy": { "target": "node", "runtime": "bun", "cache": { "driver": "redis" } } }
+  ]
+}

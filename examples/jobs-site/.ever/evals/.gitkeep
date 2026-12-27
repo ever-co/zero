@@ -1,0 +1,3 @@
+# Golden snapshots for /jobs and a /jobs/:id projection live here (§24.5, FR-021). For a fixed
+# (intent, dataVersion, seed) the projection is reproducible and toMatchSnapshot()-stable. These
+# snapshots are also the eval gate any distilled Tier-2 template must pass before it is trusted (§14).

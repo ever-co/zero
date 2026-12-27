@@ -1,0 +1,14 @@
+{
+  "name": "@ever-zero/deploy-cloudflare",
+  "version": "0.0.0-fixture",
+  "type": "module",
+  "main": "./index.js",
+  "ever": {
+    "provides": ["ever.deploy"],
+    "needs": {
+      "network": ["api.cloudflare.com"],
+      "secrets": ["CF_API_TOKEN"],
+      "filesystem": [".ever/output/cloudflare"]
+    }
+  }
+}

@@ -1,0 +1,10 @@
+# A declarative tool (facts). Recognized as YAML; any sidecar code is bring-your-own, used as-is.
+name: search
+description: Search the knowledge base.
+parameters:
+  type: object
+  properties:
+    query:
+      type: string
+  required:
+    - query

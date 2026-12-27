@@ -1,0 +1,47 @@
+# examples/jobs-site/ever.yml — the headline example's global settings, as DATA (§13.1, §41F).
+#
+# This is an Ever Zero DATA REPO: facts, never code (Constitution Principle 1, FR-020). The file below is
+# the ONLY global config. Every provider the example relies on is selected BY TOKEN — no vendor is
+# hard-wired (FR-022, Constitution Principles 8 & 9). Swapping the model, host, cache, render engine,
+# deploy target, or document extractor is a config edit here, NOT a code change anywhere.
+#
+# v2 note: this is the self-updating jobs site (point `0` at a folder of jobs → a live site; drop a
+# file in → the card appears with no rebuild and no deploy; leave it running → it improves into a
+# reviewable, revertible commit). MCP projection and client islands are first-class in v2 — there is
+# no "client-side rejected" or "MCP deferred" stance here.
+
+site:
+  name: Acme Careers
+  brand:
+    voice: clear, candid, and concrete — describe the role, never oversell it
+    tone: professional, warm, no hype
+  routeBase: /jobs # the routed `jobs/` collection mounts here → /jobs (index) + /jobs/:id (detail)
+
+# --- Providers, selected BY TOKEN (not by vendor). The kernel resolves the winner at boot (§75.3).
+# Each value is a capability token a runtime-loaded plugin satisfies; change the token, not the repo.
+providers:
+  # The AgentProvider / model, per render tier (Tier-2 template-fill is the jobs-card hot path, §24.5).
+  agent:
+    tier0: model:prebake # baked Tier-0 output; no model call on the hot path (§8.1)
+    tier1: model:cached # exact/semantic cache serve (§10)
+    tier2: model:template-fill # constrained decoding into the JobsBoard/card kit (§24.5)
+    tier3: model:synthesis # novel-code synthesis (rare for a jobs board)
+  grounding: grounding:datarepo # grounds every job fact in the jobs/ collection (FR-018)
+  cache: cache:two-layer # the exact + semantic two-layer cache (§10)
+  git: git:local # the Git host token — versioned files, reviewable diffs (§24.4)
+  render: render:kit-html # the kit-html render engine lowers the IR to inert HTML
+  deploy: deploy:edge # the deploy target token (no vendor hard-wired)
+  # The document extractor — schema-first, confidence-gated PDF/prose → versioned files (§24.3).
+  extractor: extractor:schema-first
+
+# --- Render tiers + determinism. A fixed (intent, dataVersion, seed) is golden-snapshotable (FR-021).
+render:
+  seed: 1 # deterministic projection seed for the golden snapshots under .ever/evals/
+  structuredData: JobPosting # crawlable structured data on the canonical render (FR-019)
+
+# --- Self-improvement, opt-in and reviewable (Constitution Principle 10, §8.1, §14).
+selfImprovement:
+  prebake: true # hot /jobs/:id pages may bake to Tier-0, driven by the in-repo demand summary
+  distill: true # the repeated job-card shape may distil into a Tier-2 template
+  evalGated: true # any improvement must pass the golden-snapshot evals before it is trusted
+  # All improvement output lands in .ever/ as a reviewable, REVERTIBLE commit — never as app code.

@@ -1,0 +1,86 @@
+name: Release
+
+# Auto-publish on version bumps: on every push to main, build + test, verify all
+# scoped @ever-zero/* packages are PRIVATE, then `pnpm -r publish`. pnpm skips any package
+# whose version is already on the registry, so only packages whose version was bumped
+# in the merged commit actually publish.
+
+on:
+  push:
+    branches: [main]
+  # Allow a manual release run (e.g. after wiring the NPM_TOKEN secret, or to
+  # re-publish a bumped version) without waiting for the next push to main.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # Held until the `@ever-zero` npm scope is ready to publish to, so that the scoped packages and
+    # the unscoped `create-ever-zero` go out together. Set the repo variable EVER_ZERO_NPM_SCOPE_READY=true
+    # once NPM_TOKEN can publish to the scope; until then the job skips.
+    if: ${{ vars.EVER_ZERO_NPM_SCOPE_READY == 'true' }}
+    runs-on: ${{ vars.RUNNER_LINUX_X64_8 || 'ubuntu-latest' }}
+    # vitest sizes its worker pool from the HOST's cores while a
+    # container runner may be guaranteed only a few, so on a busy node the workers starve and unrelated
+    # tests time out. Cap the pool; turbo already runs one package at a time.
+    # The minimums too: vitest 2 starts its pool at (host cores - 1), which conflicts with a max of
+    # 4 ("minThreads and maxThreads must not conflict") wherever the cap reaches vitest directly, as in
+    # the E2E step below (turbo does not pass these variables on).
+    env:
+      VITEST_MAX_FORKS: "4"
+      VITEST_MAX_THREADS: "4"
+      VITEST_MIN_FORKS: "1"
+      VITEST_MIN_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node (with npm registry auth)
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26.12.1
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build (Turborepo; docs site excluded — it never publishes)
+        run: pnpm build
+
+      # Typecheck before publishing: CI (ci.yml) gates typecheck on PRs, but the release path
+      # publishes from main and previously ran only build + test. Add it here so a type
+      # regression cannot ship to the registry. Additive, minimal.
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Test
+        run: pnpm test
+
+      - name: Guard — every scoped @ever-zero/* package must publish PRIVATE
+        run: node scripts/assert-private.mjs
+
+      - name: Publish bumped versions (idempotent; already-published are skipped)
+        # A bare `pnpm -r publish` FAILS the run when any package's version is already on
+        # the registry ("Cannot publish over previously published version"). Our script
+        # skips already-published name@version and publishes only the bumped ones, so a
+        # no-bump push to main is a clean green no-op. Uses pnpm so workspace:* deps rewrite.
+        # The same hold as the job's `if:`, in the step too, for a runner that does not evaluate it.
+        run: |
+          if [ "${EVER_ZERO_NPM_SCOPE_READY}" != "true" ]; then
+            echo "skip: the @ever-zero npm scope is not ready (EVER_ZERO_NPM_SCOPE_READY is not true)"
+            exit 0
+          fi
+          node scripts/publish-bumped.mjs
+        env:
+          EVER_ZERO_NPM_SCOPE_READY: ${{ vars.EVER_ZERO_NPM_SCOPE_READY }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}

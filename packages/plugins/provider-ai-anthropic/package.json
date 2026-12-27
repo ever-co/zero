@@ -1,0 +1,68 @@
+{
+  "name": "@ever-zero/provider-ai-anthropic",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/provider-ai-anthropic"
+  },
+  "version": "0.1.3",
+  "description": "Opt-in direct-SDK AgentProvider plugin for a direct Anthropic billing relationship (gateway-bypass). Env-gated ANTHROPIC_API_KEY, never the default; emits per-request cost.usd on the agent.generate span so the host can meter. The model is one config field of the Agent, never the contract.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "ever": {
+    "name": "@ever-zero/provider-ai-anthropic",
+    "provides": [
+      "@ever-zero/core:agent-provider"
+    ],
+    "needs": {
+      "net": [
+        "api.anthropic.com"
+      ],
+      "secrets": [
+        "ANTHROPIC_API_KEY"
+      ]
+    }
+  },
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*",
+    "@ever-zero/provider-ai-sdk": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "ai": "^6.0.354",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

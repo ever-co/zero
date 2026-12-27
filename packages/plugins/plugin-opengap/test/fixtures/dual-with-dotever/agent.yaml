@@ -1,0 +1,6 @@
+# Fixture (045): an OpenGap repo that ALSO has a .ever/ directory (dual recognition). 036 semantics
+# decide precedence (.ever/ wins where exclusive; dual where both present). The plugin recognizes the
+# OpenGap side AS-IS; it never moves either tree.
+name: dual-agent
+version: 0.2.0
+description: A repo with both the OpenGap convention and a native .ever/ directory.

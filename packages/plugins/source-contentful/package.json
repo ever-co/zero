@@ -1,0 +1,70 @@
+{
+  "name": "@ever-zero/source-contentful",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/source-contentful"
+  },
+  "version": "0.1.1",
+  "description": "Contentful headless-CMS DataSource (spec 008): import external entries into the data repo as facts (Markdown+front-matter / YAML / JSON, [[links]]) and re-sync a single entry on a verified change webhook. Facts only, never code (FR-013/FR-015). Vendor SDK is an optional peer.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "ever": {
+    "provides": [
+      "ever.datasource"
+    ],
+    "needs": {
+      "secrets": [
+        "CONTENTFUL_TOKEN"
+      ]
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*",
+    "@ever-zero/source-core": "workspace:*"
+  },
+  "peerDependencies": {
+    "contentful": "^11.0.0"
+  },
+  "peerDependenciesMeta": {
+    "contentful": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

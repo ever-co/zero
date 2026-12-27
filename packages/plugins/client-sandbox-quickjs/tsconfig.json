@@ -1,0 +1,16 @@
+{
+  "//": "@ever-zero/plugin-client-sandbox-quickjs TS config. Extends the monorepo base (depth 3: packages/plugins/* -> ../../../tsconfig.base.json), strict. @ever-zero/core + @ever-zero/plugin are TYPES-only peer/dev deps; `quickjs-emscripten` is a real dependency (the WASM vendor) imported for its types + runtime. No DOM lib: the host runs the WASM module, it does not touch the browser DOM (the guest realm has no DOM either — that is the point, FR-009).",
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "strict": true
+  },
+  "include": [
+    "src"
+  ],
+  "exclude": [
+    "dist",
+    "node_modules"
+  ]
+}

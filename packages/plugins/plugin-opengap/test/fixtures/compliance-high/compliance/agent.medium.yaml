@@ -1,0 +1,10 @@
+# The `medium`-VARIANT risk_tier (paper says `medium`; the schema says `standard`). Drives the pure
+# `toRiskTier` normalization test: `medium` -> `standard`. Not the primary agent.yaml.
+name: compliance-medium-agent
+version: 0.3.0
+description: A variant declaring the paper's `medium` risk_tier (normalized to `standard`).
+compliance:
+  risk_tier: medium
+  frameworks:
+    - sec
+  enforcement: advisory

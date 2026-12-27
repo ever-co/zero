@@ -1,0 +1,66 @@
+{
+  "name": "e2e",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "apps/e2e"
+  },
+  "private": true,
+  "version": "0.0.0",
+  "description": "Ever Zero CLI-trajectory eval harness (apps/e2e) + the OpenTelemetry observability hook. Feature 017-eval-harnesses.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --testTimeout=30000 --hookTimeout=60000",
+    "eval:gate": "vitest run --testTimeout=30000 --hookTimeout=60000 trajectory render-eval-harness render-eval-golden cli-handoff harness-improvements e-f42-migration-parity"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/kernel": "workspace:*",
+    "@ever-zero/kit-html": "workspace:*",
+    "@ever-zero/plugin": "workspace:*",
+    "@ever-zero/plugin-grounding-data-repo": "workspace:*",
+    "@ever-zero/plugin-opengap": "workspace:*",
+    "@ever-zero/plugin-runtime-eve": "workspace:*",
+    "@ever-zero/plugin-runtime-flue": "workspace:*",
+    "@ever-zero/plugin-self-building": "workspace:*",
+    "@ever-zero/plugin-ui": "workspace:*",
+    "@ever-zero/provider-ai-sdk": "workspace:*",
+    "@ever-zero/llms-txt": "workspace:*",
+    "@ever-zero/proto-graphql": "workspace:*",
+    "@ever-zero/proto-mcp": "workspace:*",
+    "@ever-zero/proto-mcp-apps": "workspace:*",
+    "@ever-zero/proto-rest": "workspace:*",
+    "@ever-zero/runtime": "workspace:*",
+    "@ever-zero/shadow": "workspace:*",
+    "@ever-zero/traffic-prerender": "workspace:*",
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@ever-zero/deploy-cloudflare": "workspace:*",
+    "@ever-zero/deploy-node": "workspace:*",
+    "@ever-zero/provider-ai-openrouter": "workspace:*",
+    "@ever-zero/render-mobile": "workspace:*",
+    "@ever-zero/render-react": "workspace:*",
+    "create-ever-zero": "workspace:*",
+    "ever-zero-cli": "workspace:*",
+    "@types/node": "^26.6.12",
+    "@types/react": "^18.3.33",
+    "@types/react-dom": "^18.3.7",
+    "ink": "^5.2.1",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

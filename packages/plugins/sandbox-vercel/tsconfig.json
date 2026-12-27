@@ -1,0 +1,16 @@
+{
+  "//": "@ever-zero/plugin-sandbox-vercel TS config. Extends the monorepo base (depth 3: packages/plugins/* -> ../../../tsconfig.base.json), strict. @ever-zero/core + @ever-zero/plugin are TYPES-only peer/dev deps; `@vercel/sandbox` is a real dependency (the Firecracker microVM vendor) imported for its types + runtime. No DOM lib (server-side host).",
+  "extends": "../../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "strict": true
+  },
+  "include": [
+    "src"
+  ],
+  "exclude": [
+    "dist",
+    "node_modules"
+  ]
+}

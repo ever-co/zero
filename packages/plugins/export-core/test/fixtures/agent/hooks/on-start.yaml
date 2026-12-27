@@ -1,0 +1,2 @@
+event: on-start
+run: echo "started"

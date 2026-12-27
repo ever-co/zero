@@ -1,0 +1,14 @@
+import { serve } from './dist/server/serve.js';
+import { fileURLToPath } from 'node:url';
+const root = fileURLToPath(new URL('./fixtures/ever-workspace', import.meta.url));
+const workspace = { root, configPath: root + '/ever.yml', projectsDir: root + '/projects', stateDir: root + '/.ever' };
+const spawner = { spawn: (o) => { const ls = new Set(); setTimeout(() => { for (const l of ls) l(new TextEncoder().encode('EVER-CONSOLE-READY')); }, 10); return { projectName: o.projectName, pid: 1, status: () => 'live', write() {}, onData(l) { ls.add(l); return () => ls.delete(l); }, onStatus() { return () => {}; }, resize() {}, kill() {} }; } };
+const dash = await serve({ workspace, spawner, consoleCommand: { command: 'echo', args: () => [] } });
+const token = new URL(dash.url).searchParams.get('t');
+const ws = new WebSocket(`ws://127.0.0.1:${dash.port}/console/acme-careers?t=${token}`);
+ws.binaryType = 'arraybuffer';
+ws.addEventListener('open', () => console.log('OPEN'));
+ws.addEventListener('message', (ev) => console.log('MESSAGE', new TextDecoder().decode(new Uint8Array(ev.data))));
+ws.addEventListener('error', (ev) => console.log('ERROR message=', ev.message, 'errCode=', ev.error && ev.error.code, 'errMsg=', ev.error && ev.error.message));
+ws.addEventListener('close', (ev) => console.log('CLOSE code=', ev.code, 'reason=', JSON.stringify(ev.reason)));
+setTimeout(async () => { await dash.stop(); process.exit(0); }, 1200);

@@ -1,0 +1,10 @@
+# A named --profile overlay over ever.yml (declarative, never executable — Principle 1).
+# Secrets are referenced BY NAME (Principle 9), never inlined.
+agent: ever-provider-local
+environments:
+  preview:
+    model: ever-provider-local
+    env:
+      DATABASE_URL: "@db-url-staging"
+link:
+  target: staging-target

@@ -1,0 +1,7 @@
+name: search
+description: Search the corpus for relevant facts.
+input:
+  query: string
+output:
+  hits: string[]
+impl: ./search.ts

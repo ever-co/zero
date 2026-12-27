@@ -1,0 +1,13 @@
+name: acme-careers
+dataRepo:
+  host: github
+  owner: acme
+  repo: acme-careers
+setup:
+  seededFrom: import
+  notes: Imported from the public careers site; warm, candidate-first tone.
+render:
+  renderer: solid
+deploy:
+  target: vercel
+  domain: careers.acme.example

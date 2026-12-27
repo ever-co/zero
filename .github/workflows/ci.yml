@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  # CI should never search parent directories for a developer’s configuration.
+  EVER_TEST_CONFIG_DIR: ""
+
+jobs:
+  verify:
+    runs-on: ${{ github.event_name == 'push' && vars.RUNNER_LINUX_X64_8 || 'ubuntu-latest' }}
+    # vitest sizes its worker pool from the HOST's cores while a
+    # container runner may be guaranteed only a few, so on a busy node the workers starve and unrelated
+    # tests time out. Cap the pool; turbo already runs one package at a time.
+    # The minimums too: vitest 2 starts its pool at (host cores - 1), which conflicts with a max of
+    # 4 ("minThreads and maxThreads must not conflict") wherever the cap reaches vitest directly, as in
+    # the E2E step below (turbo does not pass these variables on).
+    env:
+      VITEST_MAX_FORKS: "4"
+      VITEST_MAX_THREADS: "4"
+      VITEST_MIN_FORKS: "1"
+      VITEST_MIN_THREADS: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26.12.1
+          cache: pnpm
+
+      - name: Check test configuration isolation
+        run: node --test scripts/test-config-dir.mjs
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build (emit dist for every package; Turborepo orders by ^build)
+        run: pnpm build
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      # Negative-type gate: fails if the // @ts-expect-error fixtures stop erroring (e.g. the 041
+      # instruction preamble becoming reachable as StructuredPrompt.grounding). Locks in
+      # instruction-≠-grounding and the no-parallel-handler boundary (041 T031; FR-013/FR-014).
+      - name: Typecheck (negative-type fixtures)
+        run: pnpm typecheck:negative
+
+      - name: Test
+        run: pnpm test
+
+      # Explicit e2e gate: the apps/e2e suite (package `e2e`) otherwise only rides the
+      # monorepo-wide `pnpm test` glob with no dedicated step, so a broken or missing e2e
+      # wiring could be silently lost. Run it by filter AFTER build so a regression fails CI
+      # loudly and visibly as its own step. Deps are already built above, so this is fast.
+      - name: E2E (apps/e2e suite — explicit gate)
+        run: pnpm --filter e2e test
+
+      - name: Build docs site (Docusaurus)
+        run: pnpm build:docs
+
+      # TODO: a Windows matrix leg (runs-on: windows-latest) is desirable — Windows is the
+      # primary dev environment, and the codebase aims to stay cross-platform (see CLAUDE.md).
+      # Not added yet to avoid introducing CI flakiness; revisit once the suite is confirmed
+      # stable on Windows runners.

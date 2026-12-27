@@ -1,0 +1,4 @@
+# A subagent recognized as a nested manifest.
+name: researcher
+version: 0.1.0
+description: A delegated research subagent.

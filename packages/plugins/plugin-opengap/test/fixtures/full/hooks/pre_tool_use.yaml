@@ -1,0 +1,5 @@
+# A hook recognized as DATA. The script (if any) executes ONLY behind the policy gate + sandbox;
+# recognizing the hook never runs it.
+event: pre_tool_use
+disposition: allow
+fail_open: false

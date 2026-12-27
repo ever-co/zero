@@ -1,0 +1,76 @@
+{
+  "name": "@ever-zero/shadow",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/shadow"
+  },
+  "version": "0.1.5",
+  "description": "Ever Zero shadow-mode plugin (feature 014, token `shadow`): the runtime-installed reverse-proxy front + observe/learn/shadow-render/parity/cut-over loop that adopts a live origin from its request/response traffic alone. Byte-faithful pass-through on the hot path (FR-002/AS-1); PII/secret strip + visitor-class bucketing BEFORE any persist (FR-015); mutations never replayed (FR-013). Corpus + parity time-series persist through unstorage, NEVER the data repo (NFR-002). The Agent is reached only through the injected AgentProvider token (NFR-008); the render path only through the RenderEngine token (NFR-003).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "ever": {
+    "name": "@ever-zero/shadow",
+    "token": "shadow",
+    "provides": [
+      "ReverseProxyFront",
+      "Observer",
+      "PrivacyGate",
+      "Learner",
+      "ShadowRenderer",
+      "ParityScorer",
+      "CutoverController"
+    ],
+    "needs": {
+      "net": [],
+      "secrets": [],
+      "storage": "unstorage"
+    }
+  },
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*",
+    "h3": "^1.15.11",
+    "nitropack": "^2.14.0",
+    "unstorage": "^1.17.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*",
+    "@ever-zero/runtime": "workspace:*",
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

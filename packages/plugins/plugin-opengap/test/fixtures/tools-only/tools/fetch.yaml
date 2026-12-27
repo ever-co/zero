@@ -1,0 +1,10 @@
+# A declarative tool with a sidecar implementation (fetch.py). Recognized as facts.
+name: fetch
+description: Fetch a URL.
+parameters:
+  type: object
+  properties:
+    url:
+      type: string
+  required:
+    - url

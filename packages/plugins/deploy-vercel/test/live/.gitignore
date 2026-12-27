@@ -1,0 +1,5 @@
+# Transient on-disk tmp dir written by revalidate-function.live.test.ts (it writes the
+# emitted revalidate .mjs then dynamic-import()s it). Rooted under test/ so Vite's
+# server.fs.allow permits the import under --coverage; removed in afterAll, but ignored
+# here so an interrupted run never leaves a tracked file.
+.tmp-reval-fn/

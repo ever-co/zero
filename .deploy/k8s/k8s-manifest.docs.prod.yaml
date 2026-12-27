@@ -1,0 +1,111 @@
+# Ever Zero framework documentation site — zero-docs.ever.co
+#
+# Serves the static Docusaurus build (apps/docs rendering the root docs/ folder)
+# via nginx on a DigitalOcean Kubernetes cluster (nginx ingress).
+#
+# LEGACY: the DigitalOcean path is retired (its workflows are gated by the
+# DO_ENABLED repository variable). The live site is built in-cluster by
+# .github/workflows/k8s-build-docs.yml into ghcr.io/ever-co/ever-zero-docs and
+# deployed with GitOps.
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ever-zero-docs
+  labels:
+    app: ever-zero-docs
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      app: ever-zero-docs
+  template:
+    metadata:
+      labels:
+        app: ever-zero-docs
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: ever-zero-docs
+                topologyKey: kubernetes.io/hostname
+      imagePullSecrets:
+        - name: registry-ever
+      containers:
+        - name: ever-zero-docs
+          image: registry.digitalocean.com/ever/ever-zero-docs:latest
+          imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+          ports:
+            - containerPort: 80
+              protocol: TCP
+          resources:
+            requests:
+              memory: "32Mi"
+              cpu: "10m"
+            limits:
+              memory: "128Mi"
+              cpu: "250m"
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 3
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+---
+kind: Service
+apiVersion: v1
+metadata:
+  name: ever-zero-docs
+spec:
+  selector:
+    app: ever-zero-docs
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: 80
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: ever-zero-docs-ing
+  namespace: default
+  annotations:
+    # TLS terminates at the Cloudflare edge. The origin answers plain HTTP (and
+    # HTTPS with the controller default cert, which Cloudflare "Full" accepts).
+    # No ssl-redirect at the origin — with Cloudflare "Flexible" it would loop.
+    nginx.ingress.kubernetes.io/ssl-redirect: "false"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: zero-docs.ever.co
+      http:
+        paths:
+          - backend:
+              service:
+                name: ever-zero-docs
+                port:
+                  number: 80
+            path: /
+            pathType: Prefix

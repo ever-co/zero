@@ -1,0 +1,68 @@
+{
+  "name": "@ever-zero/plugin-logs",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/logs"
+  },
+  "version": "0.1.2",
+  "description": "Ever Zero logs (050-logs) — the queryable, provenance-rich log surface for a project: the dependency-free local ever.output/logs.jsonl store (a QueryableSpanExporter, DEFAULT-ON when no observability.exporter token is set; 'none' opts out), the ObservabilityPoint sink that narrows the runtime's step events to typed LogEvents (masking token-shaped values), the LogsProvider (query/tail) resolved under ever.logs, the 'log' relay frame codec for live tail, and the /logs DashboardPage contributed through the 048 UiSurfacePoint. Additive only — no existing seam is narrowed; no platform/hosted/vendor dependency (the production store swaps in behind the QueryableSpanExporter seam).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "ever": {
+    "provides": [
+      "ever.logs"
+    ],
+    "contributes": [
+      "ever.observability",
+      "ever.command",
+      "ever.ui-surface"
+    ],
+    "needs": {
+      "filesystem": [
+        "ever.output"
+      ],
+      "secrets": []
+    },
+    "category": "logs",
+    "kind": "provider",
+    "selectionKey": "logs"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*",
+    "@ever-zero/plugin-ui": "workspace:*"
+  },
+  "devDependencies": {
+    "@ever-zero/runtime": "workspace:*",
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted"
+  }
+}

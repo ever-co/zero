@@ -1,0 +1,92 @@
+{
+  "name": "@ever-zero/plugin-runtime-flue",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/plugin-runtime-flue"
+  },
+  "version": "0.1.2",
+  "private": true,
+  "description": "OPT-IN integration plugin: run a code-free Ever Zero data repo on the external OSS Flue agent-harness (withastro/flue, Apache-2.0, on pi-ai) via Flue's PUBLIC surface only. A Flue agent IS a TS module, so the integration is data->Flue-code transpile via the 037 generation layer, provided behind @ever-zero/core's AgentRuntimeRef (035). In-process by default (deploy/sdk opt-in); never a default, never vendored/forked (044-plugin-runtime-flue).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "ever": {
+    "name": "@ever-zero/plugin-runtime-flue",
+    "provides": [
+      "@ever-zero/core:agent-runtime"
+    ],
+    "needs": {
+      "network": [],
+      "secrets": [
+        "ANTHROPIC_API_KEY"
+      ],
+      "filesystem": [
+        {
+          "path": "ever.output/flue/**",
+          "mode": "rw"
+        },
+        {
+          "path": ".ever/**",
+          "mode": "ro"
+        },
+        {
+          "path": "ever.yml",
+          "mode": "ro"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*"
+  },
+  "peerDependencies": {
+    "@flue/runtime": "*"
+  },
+  "peerDependenciesMeta": {
+    "@flue/runtime": {
+      "optional": true
+    }
+  },
+  "optionalDependencies": {
+    "@flue/sdk": "^2.3.1"
+  },
+  "devDependencies": {
+    "@ever-zero/runtime": "workspace:*",
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}

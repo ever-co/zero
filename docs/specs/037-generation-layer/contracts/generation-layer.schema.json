@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://zero.ever.co/schemas/037/generation-layer.schema.json",
+  "title": "Ever Zero generation / materialization config (ever.yml)",
+  "description": "Runtime-validated shape of the generation-layer keys a project may add to ever.yml (feature 037-generation-layer). Declarative YAML only (Principle 1); all keys OPTIONAL with sane defaults; secrets referenced BY NAME (Principle 9). When `runtime` is omitted the project is native and NO code is generated (the code-never-required HARD RULE). When a code-shaped target is selected, the engine materializes its required artifacts on demand: deterministic templating where a 1:1 map exists, constrained AI generation where not, byte-copy for portable skills; output is eval-gated and `Untrusted` until the policy gate clears it; cached by (target, dataVersion, seed); cache-only by default with opt-in commit; regenerated on fact change.",
+  "type": "object",
+  "additionalProperties": true,
+  "properties": {
+    "runtime": {
+      "description": "FR-001 / FR-013: selects a code-shaped guest runtime target BY NAME (generic id; no product names). Generation runs ONLY when this is set to a non-native target; omit (or set native) for the OSS-default, code-free path. Accepts either a bare target name (sugar) or the structured form with `codegen`.",
+      "oneOf": [
+        {
+          "type": "string",
+          "minLength": 1,
+          "description": "Sugar: a target name, e.g. \"a\". Expands to the granular providers (agent/materialize/channel) for that runtime."
+        },
+        {
+          "type": "object",
+          "description": "Structured runtime block (carries `codegen`).",
+          "additionalProperties": true,
+          "properties": {
+            "target": {
+              "type": "string",
+              "minLength": 1,
+              "description": "FR-001: the selected code-shaped target id (generic)."
+            },
+            "codegen": {
+              "$ref": "#/$defs/runtimeCodegen"
+            }
+          }
+        }
+      ]
+    },
+    "materialize": {
+      "$ref": "#/$defs/materialize"
+    },
+    "secrets": {
+      "description": "FR-014 (Principle 9): credentials referenced BY NAME only, never inlined. The model credential for the AI codegen path is typically `model`. Values are environment-variable NAMES, not secret values.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 1
+      },
+      "examples": [{ "model": "MODEL_API_KEY" }]
+    }
+  },
+  "$defs": {
+    "runtimeCodegen": {
+      "type": "object",
+      "title": "runtime.codegen",
+      "description": "FR-010: configures where generated artifacts are written.",
+      "additionalProperties": false,
+      "properties": {
+        "outDir": {
+          "description": "FR-010: the generated-artifact output folder — an ever.output/-class, GITIGNORED build cache; MUST NOT be under .ever/ (which is the fact namespace, Principle 1). Default is a gitignored build-cache dir (proposed: .ever-build).",
+          "type": "string",
+          "minLength": 1,
+          "default": ".ever-build",
+          "not": {
+            "pattern": "^\\.ever/"
+          }
+        }
+      }
+    },
+    "materialize": {
+      "type": "object",
+      "title": "materialize",
+      "description": "FR-005..FR-009: governs eval-gate strictness, caching, commit policy, and regeneration. All keys optional; the defaults are the OSS-safe, code-free-by-default behavior.",
+      "additionalProperties": false,
+      "properties": {
+        "commit": {
+          "description": "FR-007: commit policy. false (DEFAULT) = cache-only, artifacts live in the gitignored build cache, nothing enters git. true = write the artifact into the tree as a CLEARLY-MARKED generated artifact, reviewable like a lockfile (Principle 10), never the source of truth (Principle 1); committing additionally requires the golden eval (see eval.golden).",
+          "type": "boolean",
+          "default": false
+        },
+        "seed": {
+          "description": "FR-006: the generation seed. Part of the cache key (target, dataVersion, seed). Pin it to freeze a committed artifact and make AI-path output reproducible (Principle 3).",
+          "type": "integer",
+          "minimum": 0
+        },
+        "eval": {
+          "$ref": "#/$defs/evalConfig"
+        },
+        "regenerate": {
+          "description": "FR-008: regeneration trigger. on-fact-change (DEFAULT) regenerates exactly the artifacts whose per-artifact dataVersion moved; manual regenerates only on an explicit build.",
+          "type": "string",
+          "enum": ["on-fact-change", "manual"],
+          "default": "on-fact-change"
+        },
+        "maxRetries": {
+          "description": "FR-009: bounded AI-retry budget. On an eval-gate reject the engine retries the AI path with the validator's verbatim error fed back as grounding, up to this many times, then falls back to a gated deterministic skeleton or surfaces a hard error. Never an unbounded loop; a failing artifact is never shipped.",
+          "type": "integer",
+          "minimum": 0,
+          "default": 2
+        }
+      }
+    },
+    "evalConfig": {
+      "type": "object",
+      "title": "materialize.eval",
+      "description": "FR-005: the layered, ordered eval gate. L1 typecheck and L2 the runtime's own validator ALWAYS block; L3 golden eval is required before commit (raised by risk tier). The override surface can only RAISE the floor — it cannot disable L1/L2 (additive/never-remove).",
+      "additionalProperties": false,
+      "properties": {
+        "typecheck": {
+          "description": "FR-005: L1 typecheck. ALWAYS blocking — the only accepted value is \"always\"; it cannot be silently disabled.",
+          "type": "string",
+          "const": "always",
+          "default": "always"
+        },
+        "runtimeValidate": {
+          "description": "FR-005: L2 — the runtime's OWN validator, invoked through its public CLI surface only (Ever Zero never reimplements a runtime's validity rules; modularity-first). ALWAYS blocking — the only accepted value is \"always\".",
+          "type": "string",
+          "const": "always",
+          "default": "always"
+        },
+        "golden": {
+          "description": "FR-005: L3 golden eval against recognized calibration cases. off = never; on-commit (DEFAULT) = required before a commit lands; always = run every materialization (a stricter override). Risk tier may raise on-commit to always.",
+          "type": "string",
+          "enum": ["off", "on-commit", "always"],
+          "default": "on-commit"
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "brand": { "voice": "friendly, concise" }
+    },
+    {
+      "runtime": "a",
+      "materialize": {
+        "commit": false,
+        "seed": 7,
+        "eval": {
+          "typecheck": "always",
+          "runtimeValidate": "always",
+          "golden": "on-commit"
+        },
+        "regenerate": "on-fact-change",
+        "maxRetries": 2
+      },
+      "secrets": { "model": "MODEL_API_KEY" }
+    },
+    {
+      "runtime": { "target": "a", "codegen": { "outDir": ".ever-build" } },
+      "materialize": { "commit": true, "seed": 7, "eval": { "golden": "always" } },
+      "secrets": { "model": "MODEL_API_KEY" }
+    }
+  ],
+  "$comment": "Generation is opt-in machinery: omit `runtime` and none of this activates (code never required; OSS-only defaults). Upholds Principle 1 (declarative YAML; generated code is a gitignored build artifact, never a fact, never under .ever/), Principle 3 (seed pins reproducible output), Principle 4 (cache key (target, dataVersion, seed); hot path never regenerates), Principle 6 (Untrusted until the policy gate clears the eval-passed artifact), Principle 8 (one swappable MaterializationProviderRef seam), Principle 9 (secrets by name), Principle 10 (committed artifacts are marked, reviewable, reversible). Native, generic phrasing only — no guest runtime is named."
+}

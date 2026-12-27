@@ -1,0 +1,85 @@
+{
+  "name": "@ever-zero/render-react",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/render-react"
+  },
+  "version": "0.1.2",
+  "description": "OPT-IN React renderer for Ever Zero's `output: app` sub-mode `rsc` (spec 004 + 018). Lowers the ONE IR (UIPlan) to React over the SAME catalog vocabulary as the inert kit-html default, then emits a DETERMINISTIC, indexable HTML string via react-dom/server renderToStaticMarkup (no hydration markers), carrying the SAME data-ever-* identity + island hook attributes as the kit-html site lowering. Fills kit-html's existing RendererPlugin contract — no core/kernel change. React SSR works today; full React Server Components are deferred to v2 (maturity: experimental). react/react-dom are OPTIONAL peer dependencies loaded lazily only when lower() runs, so the default `0` boot stays inert-HTML/Solid (OSS-only default).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "ever": {
+    "name": "@ever-zero/render-react",
+    "provides": [],
+    "contributes": [
+      "ever.renderkit"
+    ],
+    "needs": {
+      "net": [],
+      "secrets": []
+    }
+  },
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.react.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@ever-zero/kit-html": "workspace:*",
+    "@ever-zero/plugin": "workspace:*"
+  },
+  "peerDependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin-ui": "workspace:*",
+    "react": "^18.0.0 || ^19.0.0",
+    "react-dom": "^18.0.0 || ^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@ever-zero/plugin-ui": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin-ui": "workspace:*",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}
