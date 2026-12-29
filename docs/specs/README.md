@@ -134,6 +134,8 @@ Two swappable execution backends so a project/deployment can choose its compute.
 | [059-agent-operations](059-agent-operations/spec.md) | Durable conversations and agent operations | framework | [Acceptance tasks](059-agent-operations/tasks.md) | In progress |
 | [060-agent-delegation](060-agent-delegation/spec.md) | Scoped agent delegation | framework | [Acceptance tasks](060-agent-delegation/tasks.md) | Implemented |
 | [061-portable-queues](061-portable-queues/spec.md) | Portable job queues | framework | [Acceptance tasks](061-portable-queues/tasks.md) | Implemented |
+| [062-rust-agent](062-rust-agent/spec.md) | Rust agent runtime | framework | [Acceptance tasks](062-rust-agent/tasks.md) | Implemented |
+| [063-turn-composition](063-turn-composition/spec.md) | Private tool discovery and turn composition | framework | [Acceptance tasks](063-turn-composition/tasks.md) | Implemented |
 
 ## Suggested build order
 

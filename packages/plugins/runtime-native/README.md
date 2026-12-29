@@ -297,3 +297,7 @@ Use `conversation.attachments.send(message, files, options)` when the selected r
 Use `await conversation.inspect()` to restore visible turns, attachment descriptors and pending IDs. Use `transcript(after)` for the native incremental view. A clear drops the input and descriptors. Both the upload and the view belong on authenticated private routes.
 
 A policy can also request `sign-in` for a named connection or `budget` with a positive `maxTokens` under the session ceiling. A `continue` answer requires both `validate` and an independent `verifyPrerequisite` check. A `deny` answer cancels that turn. Use a host-enforced grant and a separate spending meter. See [the policy contract](../../../docs/specs/059-agent-operations/conversation-input.md).
+
+### Selecting resources for one turn
+
+Pass `composition` to `makeNativeRuntime` to select the model, instructions, skills, private memory and a searchable catalog after admission. The host decides which tools can be discovered. It checks each use again against validated arguments. With a catalog the inference adapter sees only `catalog_search` and `catalog_call` for this path. See the [host example and limits](../../../docs/specs/063-turn-composition/guide.md).

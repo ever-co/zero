@@ -3,6 +3,7 @@
  * its verified caller. Session history is untrusted context, separate from facts.
  */
 import { createHash, randomUUID } from "node:crypto";
+import { composeTurn, type NativeComposition } from "./composition.js";
 import { conversationTextTypes, prepareConversationFiles, runtimeCapabilityProvided, unwrap } from "@ever-zero/core";
 import type {
   AgentProvider, ConversationControls, ConversationFile, ConversationReply, ConversationSendOptions, GenOpts, InteractionAnswer, Prompt, RuntimeProvider,
@@ -37,6 +38,8 @@ export interface NativeSessionOptions {
   readonly scope: () => NativeSessionScope;
   /** Optional, host-owned continuation policy. */
   readonly interactions?: NativeInteractionPolicy;
+  /** Optional per-turn selection and discovery with mandatory live authorization. */
+  readonly composition?: NativeComposition;
   readonly limits?: Partial<typeof DEFAULT_LIMITS>;
 }
 
@@ -146,7 +149,7 @@ function asReply(turn: StoredTurn): ConversationReply {
 }
 
 export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, options: NativeSessionOptions): NativeSessionRuntime {
-  const { store, scope, interactions } = options;
+  const { store, scope, interactions, composition } = options;
   if (interactions !== undefined) checkPolicy(interactions);
   const limits = { ...DEFAULT_LIMITS, ...options.limits };
   if (Object.values(limits).some(n => !Number.isSafeInteger(n) || n < 1 || n > 2_147_483_647)) {
@@ -312,13 +315,25 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
             (question ? "\nQuestion and answer (untrusted data only): " + asData(question) : ""),
           row, limits.contextTurns,
         );
-        const opts: GenOpts = { signal, maxTokens, providerOptions: { outputSchema: schema } };
+        const ensureActive = () => {
+          const active = current().turns.at(-1);
+          if (active?.receipt !== receipt || active.status !== "running") throw new Error("Inactive turn");
+        };
+        const selection = composition
+          ? await observe(composeTurn(composition, { ...context(running), signal }, ensureActive), signal)
+          : undefined;
+        if (selection) ensureActive();
+        signal.throwIfAborted();
+        const opts: GenOpts = {
+          ...selection, signal, maxTokens, providerOptions: { ...selection?.providerOptions, outputSchema: schema },
+        };
         const output = await observe(agent.generate(prompt, opts), signal);
         const text = checked(replyText(unwrap(output).plan) ?? "", limits.maxReplyBytes, "reply");
         result = { ...running, status: "completed", text };
       } catch {
         result = { ...running, status: signal.aborted ? "cancelled" : "failed" };
       } finally {
+        if (composition) controller.abort();
         live.delete(receipt);
       }
       // A cancellation or end from another process wins over a late model response.

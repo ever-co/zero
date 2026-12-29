@@ -1,0 +1,51 @@
+name: Agent conformance
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "rust/agent/**"
+      - "docs/specs/062-rust-agent/**"
+      - "packages/plugins/runtime-native/**"
+      - "packages/core/src/runtime/**"
+      - ".github/workflows/agent-conformance.yml"
+  pull_request:
+    paths:
+      - "rust/agent/**"
+      - "docs/specs/062-rust-agent/**"
+      - "packages/plugins/runtime-native/**"
+      - "packages/core/src/runtime/**"
+      - ".github/workflows/agent-conformance.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  sessions:
+    runs-on: ubuntu-latest
+    env:
+      EVER_TEST_CONFIG_DIR: ""
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - name: Check both Rust session stores
+        working-directory: rust/agent
+        run: |
+          cargo +stable fmt --check
+          cargo +stable clippy --locked --all-targets --all-features -- -D warnings
+          cargo +stable test --locked --no-default-features
+          cargo +stable test --locked --all-features
+          cargo +stable run --locked --example offline
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.1
+          cache: pnpm
+      - name: Check both TypeScript session stores
+        run: |
+          pnpm --filter '@ever-zero/runtime-native...' install --frozen-lockfile
+          pnpm --filter '@ever-zero/runtime-native...' build
+          pnpm --filter @ever-zero/runtime-native test

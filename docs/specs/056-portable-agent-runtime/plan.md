@@ -23,7 +23,7 @@ See the [capability map](./capabilities.md) for provider ownership and failure c
 4. **Operate across restarts.** Implement 059. Persist session cursors, approvals, scheduled occurrences and run ownership. Exercise a crash during an external effect and resume on a different worker. Never redirect a pending approval to another principal.
 5. **Application platform.** Extend the public site example into an authenticated, tenant-isolated application with server actions, forms, uploads, navigation, streaming and incremental revalidation. Test accessibility, no-script navigation, empty states, errors, cache invalidation, cost and cold-start behavior on two deployment targets.
 
-Stages can overlap when their contracts have independent tests. Track implementation in the [runtime](./tasks.md), [integrations](../057-optional-integrations/tasks.md), [web](../058-portable-web/tasks.md), [operations](../059-agent-operations/tasks.md) [delegation](../060-agent-delegation/tasks.md) and [queue](../061-portable-queues/tasks.md) task lists. A release must distinguish an available adapter, an installed integration and a verified live service.
+Stages can overlap when their contracts have independent tests. Track implementation in the [runtime](./tasks.md), [integrations](../057-optional-integrations/tasks.md), [web](../058-portable-web/tasks.md), [operations](../059-agent-operations/tasks.md), [delegation](../060-agent-delegation/tasks.md), [queue](../061-portable-queues/tasks.md), [Rust conversation](../062-rust-agent/tasks.md) and [turn composition](../063-turn-composition/tasks.md) task lists. A release must distinguish an available adapter, an installed integration and a verified live service.
 
 ## Constitution check
 

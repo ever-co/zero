@@ -402,3 +402,58 @@ it("binds two real SDK turns to their own scoped recall, even with one shared ag
     await provider.close();
   }
 });
+
+// 063 FR-001–004. A native conversation runs the composed tools through a real SDK loop.
+describe("native private catalog over an inference adapter", () => {
+  it("searches, invokes a validated tool and returns a committed text reply", async () => {
+    const { makeNativeRuntime, memorySessionStore } = await import("@ever-zero/runtime-native");
+    const { gate, seen } = recordingGate();
+    const modelInputs: string[] = [];
+    let step = 0;
+    fake.model = new MockLanguageModelV3({
+      doGenerate: async options => {
+        modelInputs.push(JSON.stringify(options.prompt));
+        const op = [
+          { toolName: "catalog_search", input: { query: "distance" } },
+          { toolName: "catalog_call", input: { name: "atlas.distance", input: { trail: "river" } } },
+        ][step++];
+        if (op) return {
+          content: [{ type: "tool-call" as const, toolCallId: "c" + step, toolName: op.toolName, input: JSON.stringify(op.input) }],
+          finishReason: TOOL_CALLS, usage: usage(), warnings: [],
+        };
+        return {
+          content: [{ type: "text" as const, text: JSON.stringify({ type: "text", props: { text: "Three miles" } }) }],
+          finishReason: STOP, usage: usage(), warnings: [],
+        };
+      },
+    });
+    const agent = new AiSdkAgent({
+      config: fakeConfig(),
+      secret: fakeSecret("AI_GATEWAY_API_KEY", "fixture-key"),
+      startSpan: spanOpener({} as never), gate,
+    });
+    const execute = vi.fn(() => ({ distance: "3.0 miles" }));
+    const runtime = makeNativeRuntime(agent, {
+      store: memorySessionStore(),
+      scope: () => ({ application: "site", tenant: "north", principal: "guest" }),
+      composition: {
+        select: () => ({ catalog: [{
+          namespace: "atlas", usage: "Pass trail as a string",
+          tool: {
+            name: "distance", source: "wired", inputSchema: z.strictObject({ trail: z.literal("river") }), execute,
+          },
+        }] }),
+        authorize: (_ctx, grant) => grant.name === "atlas.distance",
+      },
+    });
+    const session = await runtime.sessions.openSession({ kind: "in-process" });
+    const result = await session.conversation.send("How long is the River Trail?");
+    expect(result).toMatchObject({ status: "completed", text: "Three miles" });
+    expect(execute).toHaveBeenCalledExactlyOnceWith({ trail: "river" });
+    expect(modelInputs[0]).not.toContain("atlas.distance");
+    expect(modelInputs[1]).toContain("atlas.distance");
+    expect(modelInputs[2]).toContain("3.0 miles");
+    expect(seen).toContainEqual({ kind: "tool", tool: "catalog_search" });
+    expect(seen).toContainEqual({ kind: "tool", tool: "catalog_call" });
+  });
+});
