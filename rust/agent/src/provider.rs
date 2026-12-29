@@ -14,6 +14,16 @@ pub struct GenerationFailed;
 
 pub trait AgentProvider: Send + Sync {
     fn generate(&self, turn: Turn<'_>) -> Result<String, GenerationFailed>;
+
+    /// Opt in by reporting complete replacement previews of display text only.
+    /// Stop on callback failure. Settlement still requires a successful return.
+    fn generate_with_progress(
+        &self,
+        turn: Turn<'_>,
+        _preview: &mut dyn FnMut(&str) -> Result<(), GenerationFailed>,
+    ) -> Result<String, GenerationFailed> {
+        self.generate(turn)
+    }
 }
 
 impl<F> AgentProvider for F

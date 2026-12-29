@@ -28,6 +28,7 @@ it("records only known fields from controls and reports session totals only on i
   const wrapped = traceConversation({
     ...controls,
     attachments: { mediaTypes: ["text/plain"], async send() { return reply; } },
+    async progress() { return { cursor: privateValue, preview: privateValue, toolCalls: 9, status: "running" }; },
     async recover() { return undefined; },
     async inspect() {
       return { ended: false, turns: [], usage: {
@@ -47,6 +48,7 @@ it("records only known fields from controls and reports session totals only on i
   expect(accepted).toHaveBeenCalledWith(privateValue);
   await wrapped.respond([{ interactionId: privateValue, text: privateValue }]);
   await expect(wrapped.cancel(privateValue)).rejects.toBe(failure);
+  expect((await wrapped.progress!(privateValue, { after: privateValue }))?.preview).toBe(privateValue);
   expect(await wrapped.recover!(privateValue)).toBeUndefined();
   expect(await wrapped.attachments?.send(privateValue, [{
     filename: privateValue, mediaType: "text/plain", data: new TextEncoder().encode(privateValue),
@@ -59,6 +61,7 @@ it("records only known fields from controls and reports session totals only on i
     ["conversation.send"], ["outcome", "completed"],
     ["conversation.respond"], ["outcome", "awaiting-input"],
     ["conversation.cancel"], ["outcome", "error"],
+    ["conversation.progress"], ["outcome", "ok"],
     ["conversation.recover"], ["outcome", "missing"],
     ["conversation.sendFiles"], ["outcome", "completed"],
     ["conversation.inspect"], ["outcome", "ok"],
@@ -67,7 +70,7 @@ it("records only known fields from controls and reports session totals only on i
     ["conversation.compact"], ["outcome", "ok"],
     ["conversation.prewarm"], ["outcome", "ok"],
   ]);
-  expect(end.mock.calls).toEqual(Array.from({ length: 9 }, () => []));
+  expect(end.mock.calls).toEqual(Array.from({ length: 10 }, () => []));
   expect(recordException).not.toHaveBeenCalled();
 });
 

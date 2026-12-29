@@ -6,6 +6,8 @@
 - [x] T004 Add auth, redaction, tracing, storage and upgrade drills.
 - [x] T005 Run one scenario across two providers, both languages and both public and private representations.
 
+- [x] T006 Exercise [private progress reads](./progress.md) with a new handle, overlapping journal, detach, stale writer and durable restart.
+
 ## Verification boundaries
 
 - T001 covers the shared conversational contract, [private file input](./conversation-input.md), session inspection and two runtime paths. Capability checks remain mandatory for optional controls.

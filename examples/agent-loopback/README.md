@@ -19,3 +19,5 @@ The conversation sends an inline text note. A fresh handle reads back its file d
 Use `pnpm --filter @ever-zero-example/agent-loopback exec tsx src/export.ts` from the repository root to print a public file table. Pass an absolute path to the Rust host's file table as an argument to compare the exported UTF-8 contents instead. See [public site files](../../docs/specs/058-portable-web/static-files.md).
 
 The agent also asks a question through an optional workflow tool. The example restores it on a fresh handle, rejects a second reader's inspection and answer, then continues with the owner's answer. The prompt disappears from the settled view.
+
+A slow answer exercises [progress recovery](../../docs/specs/059-agent-operations/progress.md) on fresh, authenticated service handles. The scenario disconnects the initial reader, denies a different principal and checks the selected conversation after clearing it.

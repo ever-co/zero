@@ -73,6 +73,51 @@ async function verifyReader() {
   console.log("Received a structured plan from an isolated render.");
 }
 
+async function verifyProgress() {
+  const session = await runtime.sessions.openSession(handle);
+  let record!: (receipt: string) => void;
+  const accepted = new Promise<string>(resolve => { record = resolve; });
+  const disconnect = new AbortController();
+  const response = session.conversation!.send("slow-library", {
+    idempotencyKey: "slow-once", onAccepted: record, signal: disconnect.signal,
+  });
+  const receipt = await Promise.race([accepted, response.then(() => { throw new Error("Missing admission"); })]);
+  const signal = AbortSignal.timeout(30_000);
+  let after: string | undefined;
+  let observed = false;
+  for (;;) {
+    const resumed = await runtime.sessions.resumeSession(handle, session.id);
+    const controls = resumed.conversation!;
+    const update = await controls.progress!(receipt, { after, signal });
+    if (update) {
+      after = update.cursor;
+      if (update.status === "completed") {
+        assert.equal(update.preview, undefined);
+        assert.equal((await controls.recover!(receipt))?.text, "Reading room open.");
+        break;
+      }
+      if (update.preview) {
+        assert.equal(update.status, "running");
+        assert("Reading room open.".startsWith(update.preview));
+        if (!observed) {
+          disconnect.abort();
+          await assert.rejects(response, { name: "AbortError" });
+          await reader.run("guest", () => assert.rejects(controls.progress!(receipt, { after, signal })));
+        }
+        observed = true;
+      }
+    }
+    await new Promise(resolve => setTimeout(resolve, 180));
+  }
+  assert(observed, "expected provisional text from a reattached reader");
+  assert.equal((await session.conversation!.inspect!()).turns.length, 1);
+  await session.conversation!.clear!();
+  assert.equal((await session.conversation!.progress!(receipt))?.status, "missing");
+  assert.equal(await session.conversation!.recover!(receipt), undefined);
+  await runtime.sessions.closeSession(session);
+  console.log("Read provisional text and recovered one answer across fresh private handles.");
+}
+
 async function verifyQuestion() {
   const original = await runtime.sessions.openSession(handle);
   const paused = await original.conversation!.send("choose-library", { policy: "queue" });
@@ -100,6 +145,7 @@ async function verifyQuestion() {
 }
 
 try {
+  await reader.run("reader", verifyProgress);
   await reader.run("reader", verifyQuestion);
   await reader.run("reader", verifyReader);
   await scenario(runtime.sessions, handle);

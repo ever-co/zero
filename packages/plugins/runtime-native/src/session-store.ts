@@ -15,6 +15,8 @@ export interface NativeTurn {
 }
 
 export interface StoredTurn extends NativeTurn {
+  /** Replaceable display data, only on the active generation. */
+  readonly progress?: { readonly preview?: string; readonly toolCalls: number };
   readonly keyHash?: string;
   readonly files?: readonly ConversationFileInfo[];
   readonly fileHash?: string;

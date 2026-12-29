@@ -64,6 +64,27 @@ export interface ConversationSendOptions {
   readonly policy?: "queue" | "steer";
 }
 
+/** 059 FR-001. A complete replacement for a private progress view, never a reply. */
+export interface ConversationProgress {
+  readonly cursor: string;
+  readonly status: ConversationReply["status"] | "queued" | "running" | "missing";
+  readonly preview?: string;
+  readonly toolCalls: number;
+}
+
+/** 059 FR-001. The adapter supplies a digest of its binding and receipt after authorization. */
+export function progressCursor(binding: string, revision: number, after?: string): string | undefined {
+  const valid = (n: number) => Number.isSafeInteger(n) && n >= 0;
+  if (!/^[a-f0-9]{64}$/.test(binding) || !valid(revision)) throw new Error("Invalid progress position");
+  const prefix = "p1." + binding + ".";
+  if (after !== undefined) {
+    const n = typeof after === "string" && after.length <= 84 ? Number(after.slice(prefix.length)) : NaN;
+    if (!valid(n) || n > revision || after !== prefix + n) throw new Error("Invalid progress cursor");
+    if (n === revision) return;
+  }
+  return prefix + revision;
+}
+
 export interface ConversationControls {
   /** Stop observing with signal. To stop the actual turn, cancel it by ID. */
   send(message: string, options?: ConversationSendOptions): Promise<ConversationReply>;
@@ -76,6 +97,8 @@ export interface ConversationControls {
   inspect?(signal?: AbortSignal): Promise<ConversationSnapshot>;
   respond(answers: readonly InteractionAnswer[], signal?: AbortSignal): Promise<ConversationReply>;
   cancel(turnId: string): Promise<void>;
+  /** Read without sending. An unchanged cursor yields undefined. */
+  progress?(receipt: string, options?: { after?: string; signal?: AbortSignal }): Promise<ConversationProgress | undefined>;
   /** Read an already completed interactive reply. Never resubmits work. */
   recover?(receipt: string, signal?: AbortSignal): Promise<ConversationReply | undefined>;
   compact?(): Promise<void>;

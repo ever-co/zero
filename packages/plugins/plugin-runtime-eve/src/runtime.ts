@@ -524,6 +524,12 @@ export class EveRuntimeProvider implements EveRuntime {
           check();
           return view;
         } }),
+        ...(controls.progress && { progress: async (...args) => {
+          check();
+          const progress = await controls.progress!(...args);
+          check();
+          return progress;
+        } }),
         ...(controls.recover && { recover: async (id: string, signal?: AbortSignal) => {
           check();
           return controls.recover!(id, signal);

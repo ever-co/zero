@@ -36,6 +36,111 @@ function deferred() {
 }
 
 describe.each(["memory", "sqlite"])("native sessions with %s", driver => {
+  it("resumes a detached display from a second host without reissuing inference", async () => {
+    using dir = mkdtempDisposableSync(join(tmpdir(), "zero-progress-"));
+    const open = () => sqliteSessionStore(join(dir.path, "db"));
+    const store = driver === "memory" ? memorySessionStore() : await open();
+    const started = deferred(), change = deferred(), changed = deferred(), settle = deferred();
+    const stop = new AbortController();
+    let principal = owner;
+    let calls = 0;
+    const partial = (text: string) => ({
+      kind: "partial" as const, patch: { partialPlan: { type: "text", props: { text } } },
+    });
+    const first = makeNativeRuntime({
+      async generate() { throw new Error("unexpected generation"); },
+      async *stream() {
+        calls++;
+        yield { kind: "partial", patch: { toolResult: { result: "private" } } };
+        yield { kind: "tool-call", name: "private" };
+        yield partial("Read");
+        yield partial("Read");
+        yield partial("x".repeat(16_385));
+        started.release();
+        await change.wait;
+        yield partial("Reading");
+        changed.release();
+        await settle.wait;
+        yield { kind: "final", output: answer("Complete") };
+      },
+    }, { scope, store, streamReplies: true });
+    const original = await first.sessions.openSession(handle);
+    const saved: string[] = [];
+    const key = { idempotencyKey: "once" };
+    const pending = original.conversation.send("hello", {
+      ...key, signal: stop.signal, onAccepted(id) { saved.push(id); },
+    });
+    await started.wait;
+    stop.abort();
+    await expect(pending).rejects.toThrow();
+    const receipt = saved[0]!;
+    const before = await original.conversation.progress!(receipt);
+    expect(before).toMatchObject({ status: "running", preview: "Read", toolCalls: 1 });
+    expect(JSON.stringify(before)).not.toContain("private");
+    const fresh = driver === "memory" ? store : await open();
+    try {
+      const second = makeNativeRuntime(agent(), { store: fresh, scope: () => principal });
+      const { conversation: next } = await second.sessions.resumeSession(handle, original.id);
+      const after = before!.cursor;
+      expect(await next.progress!(receipt, { after })).toBeUndefined();
+      expect(await next.recover!(receipt)).toBeUndefined();
+      expect(JSON.stringify(await next.inspect!())).not.toContain("Read");
+      await expect(next.progress!(receipt, { signal: stop.signal })).rejects.toThrow();
+      await expect(next.progress!("else", { after })).rejects.toThrow("cursor");
+      await expect(next.progress!(receipt, { after: after + "00" })).rejects.toThrow("cursor");
+      principal = { ...owner, principal: "another" };
+      await expect(next.progress!(receipt, { after })).rejects.toThrow("unavailable");
+      principal = owner;
+      change.release();
+      await changed.wait;
+      const updated = await next.progress!(receipt, { after });
+      expect(updated?.preview).toBe("Reading");
+      settle.release();
+      expect((await original.conversation.send("hello", key)).text).toBe("Complete");
+      const done = await next.progress!(receipt, { after: updated!.cursor });
+      expect(done?.status).toBe("completed");
+      expect(done?.preview).toBeUndefined();
+      expect((await next.recover!(receipt))?.text).toBe("Complete");
+      await next.clear();
+      expect((await next.progress!(receipt))?.status).toBe("missing");
+      expect(calls).toBe(1);
+    } finally {
+      change.release(); settle.release();
+      if (fresh !== store) fresh.close();
+      store.close();
+    }
+  });
+
+  it.each(["cancel", "missing final", "extra final"])("drops the preview on %s", async outcome => {
+    using dir = mkdtempDisposableSync(join(tmpdir(), "zero-abort-"));
+    const store = driver === "memory" ? memorySessionStore() : await sqliteSessionStore(join(dir.path, "db"));
+    const started = deferred(), settle = deferred();
+    const runtime = makeNativeRuntime({
+      ...agent(),
+      async *stream() {
+        yield { kind: "partial", patch: { partialPlan: { type: "text", props: { text: "partial" } } } };
+        started.release();
+        await settle.wait;
+        if (outcome !== "missing final") {
+          yield { kind: "final", output: answer("late") };
+          yield { kind: "final", output: answer("extra") };
+        }
+      },
+    }, { scope, store, streamReplies: true });
+    try {
+      const { conversation: controls } = await runtime.sessions.openSession(handle);
+      const result = controls.send("hello");
+      await started.wait;
+      const receipt = controls.transcript().activeTurnId!;
+      expect((await controls.progress!(receipt))?.preview).toBe("partial");
+      if (outcome === "cancel") await controls.cancel(receipt);
+      settle.release();
+      expect((await result).status).toBe(outcome === "cancel" ? "cancelled" : "failed");
+      expect((await controls.progress!(receipt))?.preview).toBeUndefined();
+      expect(await controls.recover!(receipt)).toBeUndefined();
+    } finally { settle.release(); store.close(); }
+  });
+
   it("snapshots text files, binds replay to bytes and omits the body from future context", async () => {
     using dir = mkdtempDisposableSync(join(tmpdir(), "zero-files-"));
     const store = driver === "memory" ? memorySessionStore() : await sqliteSessionStore(join(dir.path, "db"));

@@ -343,3 +343,5 @@ An optional `Session.conversation` belongs to the same caller and lifetime as `S
 ### Restoring pending input
 
 `ConversationSnapshot` keeps pending IDs and can also include bounded `prompts` for the current reader. Treat text as untrusted. Only the authenticated host can authorize a response. See [the interaction contract](../../docs/specs/059-agent-operations/conversation-input.md).
+
+The optional [progress read](../../docs/specs/059-agent-operations/progress.md) on conversation controls returns a replacement preview scoped to one admitted delivery. A final answer still requires recovery or a settled send.

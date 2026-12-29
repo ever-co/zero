@@ -3,9 +3,10 @@
  * public SDK. Its types stay private to the adapter and emit no runtime imports.
  */
 import {
-  conversationTextTypes, prepareConversationFiles, describeInteraction, type InteractionPrompt,
+  progressCursor, conversationTextTypes, prepareConversationFiles, describeInteraction, type InteractionPrompt,
   type ConversationControls, type ConversationReply, type ConversationSendOptions,
 } from "@ever-zero/core";
+import { createHash } from "node:crypto";
 import { createTurnConsumer, type TurnConsumer, type TurnReceipt } from "@ever-zero/runtime";
 import type { EveEvent, EveSession, EveStreamOptions } from "./eve-client.js";
 
@@ -66,10 +67,10 @@ async function observe(session: SessionHandle, signal?: AbortSignal) {
       .filter((text): text is string => typeof text === "string");
     return parts.length ? parts.join("\n") : undefined;
   }
-  return { events, view, reply, ended: events.session(view).status === "ended" };
+  return { events, view, reply, snapshot, ended: events.session(view).status === "ended" };
 }
 
-function controls(session: SessionHandle): ConversationControls {
+function controls(session: SessionHandle, tenantId: string): ConversationControls {
   async function submit(
     message: Parameters<SessionHandle["send"]>[0],
     options: ConversationSendOptions = {},
@@ -124,7 +125,7 @@ function controls(session: SessionHandle): ConversationControls {
       }
       return {
         ended, usage: { inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd },
-        turns: events.turns(view).map(({ turnId, outcome }) => {
+        turns: events.conversation(view).map(({ turnId, outcome }) => {
           const batch = deliveries.get(turnId) ?? [];
           const ids = pending.get(turnId) ?? [];
           const parts = batch.flatMap(item => item.parts ?? []);
@@ -144,12 +145,53 @@ function controls(session: SessionHandle): ConversationControls {
         }),
       };
     },
+    async progress(receipt, { after, signal } = {}) {
+      if (typeof receipt !== "string" || !receipt.trim() || receipt.length > 512) throw new Error("Missing delivery receipt.");
+      const { events, view, snapshot, ended } = await observe(session, signal);
+      const binding = createHash("sha256").update(JSON.stringify([tenantId, session.id, receipt])).digest("hex");
+      const cursor = progressCursor(binding, snapshot.session.streamIndex, after);
+      if (!cursor) return;
+      const base = { cursor, toolCalls: 0 };
+      const record = events.delivery(view, receipt);
+      if (!record || record.deliveryId !== receipt) return { ...base, status: "missing" };
+      const turnId = record.turnId;
+      const turn = turnId && events.conversation(view).find(item => item.turnId === turnId);
+      if (turnId && !turn) return { ...base, status: "missing" };
+      if (record.status === "settled") {
+        if (record.outcome === "handled" && turn && turn.outcome === "completed") return { ...base, status: "completed" };
+        if (record.outcome === "awaiting-input") return { ...base, status: "awaiting-input" };
+        if (turn && turn.outcome === "cancelled") return { ...base, status: "cancelled" };
+        return { ...base, status: "failed" };
+      }
+      if (ended) return { ...base, status: "failed" };
+      if (!turnId || !turn) return { ...base, status: "queued" };
+      if (turn.status !== "running" || events.deliveries(view).some(d => d.turnId === turnId && d.deliveryId !== receipt)) {
+        return { ...base, status: "running" };
+      }
+      // Preview observations lack a turn ID. Establish exclusive root ownership
+      // from the original events before showing even a single character.
+      const roots = new Set<string>();
+      const excluded = new Set<string>();
+      for (const event of snapshot.events) {
+        if (event.type !== "content.delta" && event.type !== "content.completed") continue;
+        const { partId, kind } = event.data;
+        if (event.type === "content.completed" || event.scope?.turnId !== turnId ||
+            event.scope.taskId || event.scope.changeId || (kind && kind !== "text")) excluded.add(partId);
+        else if (kind === "text") roots.add(partId);
+      }
+      const parts = events.contentPreviews(view).filter(p => p.kind === "text" && roots.has(p.partId) && !excluded.has(p.partId));
+      const text = parts.at(-1)?.text;
+      const toolCalls = events.calls(view, { turnId, kind: "tool" })
+        .filter(c => !c.hidden && !c.taskId && !c.parentCallId).length;
+      const preview = text && !/[\ud800-\udfff]/u.test(text) && Buffer.byteLength(text) <= 16_384 ? text : undefined;
+      return { cursor, status: "running", preview, toolCalls };
+    },
     async recover(receipt, signal) {
       if (!receipt?.trim()) throw new Error("Missing delivery receipt.");
       const { events, view, reply, ended } = await observe(session, signal);
       const record = events.delivery(view, receipt);
       if (record?.status !== "settled" || record.outcome !== "handled" || !record.turnId ||
-          events.turn(view, record.turnId)?.outcome !== "completed") return;
+          events.conversation(view).find(t => t.turnId === record.turnId)?.outcome !== "completed") return;
       const text = reply(record.turnId);
       if (text !== undefined) return { receipt, status: "completed", interactions: [], text, ended };
     },
@@ -255,7 +297,7 @@ export function adaptSession(session: SessionHandle, tenantId: string): EveSessi
   return {
     id: session.id,
     stream: (opts) => render(session, opts, tenantId),
-    controls: controls(session),
+    controls: controls(session, tenantId),
     async end() {
       // Read from the pre-submission cursor. A one-shot control read can run
       // before the local worker journals the accepted end.

@@ -1,5 +1,5 @@
 use crate::store::{State, StoredTurn};
-use crate::{AgentProvider, SessionRecord, SessionStore, Turn};
+use crate::{AgentProvider, GenerationFailed, SessionRecord, SessionStore, Turn};
 use sha2::{Digest, Sha256};
 use std::fmt;
 use uuid::Uuid;
@@ -20,6 +20,7 @@ pub enum Error {
     Concurrent,
     Storage,
     Journal,
+    Cursor,
 }
 
 impl fmt::Display for Error {
@@ -33,6 +34,7 @@ impl fmt::Display for Error {
             Self::Limit => "session turn limit reached",
             Self::Concurrent => "concurrent session update",
             Self::Storage => "session storage unavailable",
+            Self::Cursor => "invalid progress cursor",
             Self::Journal => "receipt journal failed after admission",
         })
     }
@@ -86,6 +88,22 @@ impl Scope {
 pub enum Status {
     Completed,
     Failed,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ProgressStatus {
+    Running,
+    Completed,
+    Failed,
+    Missing,
+}
+
+/// A replacement view, never a committed reply. Keep the cursor private.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Progress {
+    pub cursor: String,
+    pub status: ProgressStatus,
+    pub preview: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -231,16 +249,45 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             receipt: receipt.clone(),
             message: message.to_owned(),
             state: State::Running,
+            preview: None,
         });
         self.save(&address, &mut row)?;
         let recorded = accepted(&receipt);
         // No database lock spans the call. A second worker sees the reservation.
-        let result = self.provider.generate(Turn {
-            message,
-            receipt: &receipt,
-            history: &history,
-        });
+        let mut writes = 0;
+        let mut lost = None;
+        let result = self.provider.generate_with_progress(
+            Turn {
+                message,
+                receipt: &receipt,
+                history: &history,
+            },
+            &mut |text| {
+                if lost.is_some() {
+                    return Err(GenerationFailed);
+                }
+                if writes >= 256 || checked(text, REPLY_BYTES).is_err() {
+                    return Ok(());
+                }
+                let active = row.turns.last_mut().ok_or(GenerationFailed)?;
+                if active.preview.as_deref() == Some(text) {
+                    return Ok(());
+                }
+                active.preview = Some(text.to_owned());
+                self.save(&address, &mut row).map_err(|error| {
+                    lost = Some(error);
+                    GenerationFailed
+                })?;
+                writes += 1;
+                Ok(())
+            },
+        );
+        // A failed CAS must fence all later writes, even if the provider ignored it.
+        if let Some(error) = lost {
+            return Err(error);
+        }
         let turn = row.turns.last_mut().ok_or(Error::Storage)?;
+        turn.preview = None;
         turn.state = match result {
             Ok(text) if checked(&text, REPLY_BYTES).is_ok() => State::Completed(text),
             _ => State::Failed,
@@ -261,6 +308,56 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             turns: row.turns.iter().filter_map(StoredTurn::visible).collect(),
             active_receipt,
         })
+    }
+
+    /// Reauthorize before comparing the caller's last view. Never invoke a provider.
+    pub fn progress(
+        &self,
+        scope: &Scope,
+        session: &str,
+        receipt: &str,
+        after: Option<&str>,
+    ) -> Result<Option<Progress>, Error> {
+        checked(receipt, 512)?;
+        let address = scope.key(session)?;
+        let row = self.current(&address)?;
+        let binding = Sha256::new()
+            .chain_update(address)
+            .chain_update(receipt)
+            .finalize();
+        use std::fmt::Write;
+        let mut prefix = String::from("p1.");
+        for byte in binding {
+            write!(prefix, "{byte:02x}").map_err(|_| Error::Storage)?;
+        }
+        prefix.push('.');
+        if let Some(after) = after {
+            let previous = after
+                .strip_prefix(&prefix)
+                .and_then(|n| n.parse::<u64>().ok())
+                .ok_or(Error::Cursor)?;
+            if previous > row.revision || after != format!("{prefix}{previous}") {
+                return Err(Error::Cursor);
+            }
+            if previous == row.revision {
+                return Ok(None);
+            }
+        }
+        let turn = row.turns.iter().find(|t| t.receipt == receipt);
+        let (status, preview) = match turn.map(|t| &t.state) {
+            Some(State::Running) => (
+                ProgressStatus::Running,
+                turn.and_then(|t| t.preview.clone()),
+            ),
+            Some(State::Completed(_)) => (ProgressStatus::Completed, None),
+            Some(State::Failed) => (ProgressStatus::Failed, None),
+            Some(State::Forgotten) | None => (ProgressStatus::Missing, None),
+        };
+        Ok(Some(Progress {
+            cursor: format!("{prefix}{}", row.revision),
+            status,
+            preview,
+        }))
     }
 
     /// Read only a retained, completed reply from this exact session.
@@ -286,6 +383,7 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
         }
         for turn in &mut row.turns {
             turn.message = String::new();
+            turn.preview = None;
             turn.state = State::Forgotten;
         }
         self.save(&address, &mut row)

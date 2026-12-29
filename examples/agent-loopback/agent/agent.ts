@@ -30,6 +30,19 @@ const model = new MockLanguageModelV4({
       };
     }
     const question = JSON.stringify(options.prompt.findLast(m => m.role === "user")?.content ?? "");
+    if (question.includes("slow-library")) {
+      return {
+        stream: simulateReadableStream({ chunkDelayInMs: 750, chunks: [
+          { type: "stream-start", warnings: [] },
+          { type: "text-start", id: "p" },
+          { type: "text-delta", id: "p", delta: "Reading" },
+          { type: "text-delta", id: "p", delta: " room" },
+          { type: "text-delta", id: "p", delta: " open." },
+          { type: "text-end", id: "p" },
+          { type: "finish", finishReason, usage },
+        ] }),
+      };
+    }
     const choose = question.includes("choose-library");
     const result = options.prompt.findLast(m => m.role === "tool");
     if (choose && !result) {

@@ -4,7 +4,7 @@
  */
 import { createHash, randomUUID } from "node:crypto";
 import { composeTurn, type NativeComposition } from "./composition.js";
-import { describeInteraction, conversationTextTypes, prepareConversationFiles, runtimeCapabilityProvided, unwrap } from "@ever-zero/core";
+import { progressCursor, describeInteraction, conversationTextTypes, prepareConversationFiles, runtimeCapabilityProvided, unwrap } from "@ever-zero/core";
 import type {
   AgentProvider, ConversationControls, ConversationFile, ConversationReply, ConversationSendOptions, GenOpts, InteractionAnswer, Prompt, RuntimeProvider,
   Session, SessionFacet, StandardSchema,
@@ -40,6 +40,8 @@ export interface NativeSessionOptions {
   readonly interactions?: NativeInteractionPolicy;
   /** Optional per-turn selection and discovery with mandatory live authorization. */
   readonly composition?: NativeComposition;
+  /** Use AgentProvider.stream and persist bounded display snapshots during generation. */
+  readonly streamReplies?: boolean;
   readonly limits?: Partial<typeof DEFAULT_LIMITS>;
 }
 
@@ -139,7 +141,7 @@ function unfinished(turn?: StoredTurn): boolean {
 }
 
 function cancelled(turn: StoredTurn): StoredTurn {
-  return { ...turn, inputFiles: undefined, pending: undefined, status: "cancelled" };
+  return { ...turn, progress: undefined, inputFiles: undefined, pending: undefined, status: "cancelled" };
 }
 
 function visiblePrompts({ id, request }: NativeInteraction) {
@@ -159,7 +161,7 @@ function asReply(turn: StoredTurn): ConversationReply {
 }
 
 export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, options: NativeSessionOptions): NativeSessionRuntime {
-  const { store, scope, interactions, composition } = options;
+  const { store, scope, interactions, composition, streamReplies } = options;
   if (interactions !== undefined) checkPolicy(interactions);
   const limits = { ...DEFAULT_LIMITS, ...options.limits };
   if (Object.values(limits).some(n => !Number.isSafeInteger(n) || n < 1 || n > 2_147_483_647)) {
@@ -308,6 +310,37 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
       return generate(row, running, last.inputFiles, question, maxTokens);
     }
 
+    // Persist replacement text only. Never persist patches, tool arguments or model reasoning.
+    async function streamed(receipt: string, prompt: Prompt, opts: GenOpts, signal: AbortSignal) {
+      let final: Awaited<ReturnType<AgentProvider["generate"]>> | undefined;
+      let writes = 0;
+      for await (const delta of agent.stream(prompt, opts)) {
+        signal.throwIfAborted();
+        const row = current();
+        const turn = row.turns.at(-1);
+        if (turn?.receipt !== receipt || turn.status !== "running" || final) throw new Error("Inactive stream");
+        if (delta.kind === "final") {
+          final = delta.output;
+          continue;
+        }
+        if (writes >= 256) continue;
+        const prior = turn.progress ?? { toolCalls: 0 };
+        let progress: StoredTurn["progress"];
+        if (delta.kind === "tool-call") {
+          progress = { ...prior, toolCalls: prior.toolCalls + 1 };
+        } else if (delta.kind === "partial") {
+          const preview = replyText((delta.patch as { partialPlan?: unknown } | null)?.partialPlan);
+          if (!preview || preview === prior.preview || /[\ud800-\udfff]/u.test(preview) ||
+              Buffer.byteLength(preview) > Math.min(limits.maxReplyBytes, 16_384)) continue;
+          progress = { ...prior, preview };
+        } else throw new Error("Unknown stream event");
+        replaceLast(row, { ...turn, progress });
+        writes++;
+      }
+      if (!final) throw new Error("Missing final output");
+      return final;
+    }
+
     async function generate(
       row: SessionRecord, running: StoredTurn, inputFiles?: readonly string[], question?: unknown,
       maxTokens = limits.maxTokens,
@@ -337,7 +370,9 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
         const opts: GenOpts = {
           ...selection, signal, maxTokens, providerOptions: { ...selection?.providerOptions, outputSchema: schema },
         };
-        const output = await observe(agent.generate(prompt, opts), signal);
+        const output = await observe(streamReplies
+          ? streamed(receipt, prompt, opts, signal)
+          : agent.generate(prompt, opts), signal);
         const text = checked(replyText(unwrap(output).plan) ?? "", limits.maxReplyBytes, "reply");
         result = { ...running, status: "completed", text };
       } catch {
@@ -409,6 +444,16 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
             ...(t.pending && t.pending.policyId === interactions?.id ? { prompts: visiblePrompts(t.pending.interaction) } : {}),
           })),
         };
+      },
+      async progress(receipt, { after, signal } = {}) {
+        signal?.throwIfAborted();
+        checked(receipt, 512, "receipt");
+        const row = current();
+        const cursor = progressCursor(digest(JSON.stringify([owner, id, receipt])), row.version, after);
+        if (!cursor) return;
+        const turn = row.turns.find(t => t.receipt === receipt && !t.forgotten);
+        const live = turn?.status === "running" ? turn.progress : undefined;
+        return { cursor, status: turn?.status ?? "missing", preview: live?.preview, toolCalls: live?.toolCalls ?? 0 };
       },
       async recover(receipt, signal) {
         signal?.throwIfAborted();

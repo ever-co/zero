@@ -9,7 +9,9 @@ mod sqlite;
 mod store;
 
 pub use provider::{AgentProvider, ExtractiveAgent, GenerationFailed, Turn};
-pub use runtime::{Error, Inspection, Reply, Runtime, Scope, Status, TranscriptTurn};
+pub use runtime::{
+    Error, Inspection, Progress, ProgressStatus, Reply, Runtime, Scope, Status, TranscriptTurn,
+};
 #[cfg(feature = "sqlite")]
 pub use sqlite::SqliteStore;
 pub use store::{MemoryStore, SessionRecord, SessionStore};

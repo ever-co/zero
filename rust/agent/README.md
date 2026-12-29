@@ -16,3 +16,5 @@ See [host usage](../../docs/specs/062-rust-agent/usage.md) for private storage,
 receipt recovery and admission semantics. The [shared cases](../../docs/specs/062-rust-agent/conversation-v1.json)
 also exercise TypeScript conversations. Web request policy remains independently
 available in [the Rust web crate](../web/README.md).
+
+For [private progress](../../docs/specs/059-agent-operations/progress.md) implement `AgentProvider::generate_with_progress` and publish plain text snapshots. Read `Runtime::progress` with the last cursor or `None`. Continue to use `recover` for the final reply.

@@ -3,6 +3,7 @@
  * client is never used for user traffic. Bind user scope before creating a
  * session, and resolve a new credential for each actual SDK request.
  */
+import { createHash } from "node:crypto";
 import type { EveClientApi } from "./eve-client.js";
 import { loadEveClient } from "./eve-client.js";
 
@@ -60,7 +61,7 @@ export function callerClient(baseUrl: string, auth: EveCallerAuth, probe: EveCli
       };
       let sessionId = id;
       const client = await loadEveClient({
-        baseUrl, tenantId: scope.tenant,
+        baseUrl, tenantId: createHash("sha256").update(JSON.stringify([baseUrl, scope])).digest("hex"),
         async fetch(input, init) {
           const reject = () => Response.json({ code: "forbidden", error: "Access denied" }, { status: 403 });
           const target = new URL(input instanceof Request ? input.url : String(input));

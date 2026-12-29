@@ -12,7 +12,7 @@ Choose the host first. Use a static publisher when the answer comes entirely fro
 | Retry a text turn and recover an answer | Native memory or SQLite, plus service receipt lookup | Memory or optional SQLite | [Shared session vectors](../062-rust-agent/spec.md) and [recovery](../059-agent-operations/recovery.md) |
 | Submit an application action | Admission, body validation, replay, optional durable ledger and invalidation | Admission policy, host-owned parsing and session replay in the example | [Action contract](../058-portable-web/actions.md) and [worker restart](../059-agent-operations/durable-ledger.md) |
 | Pause and resume | Native questions and approvals, host verification of prerequisites, service interaction answers | Host integration required | [Conversation controls](../059-agent-operations/conversation-input.md) |
-| Process live output | Service delivery consumer and shared stream policy | Stream policy for a host-supplied transport | [Turn stream](../058-portable-web/turn-stream.md) |
+| Process live output | Native and service progress, structured delivery guard | Stored previews and a stream policy for host transports | [Progress](../059-agent-operations/progress.md) and [turn stream](../058-portable-web/turn-stream.md) |
 | Connect tools and data | Per-turn resources, scoped recall, granted MCP tools and selected API reads | Host integration required | [Composition](../063-turn-composition/guide.md), [recall](../064-scoped-recall/spec.md), [connections](../065-api-connections/guide.md) |
 | Dispatch and coordinate | Leased schedules, queues, workflows and child dispatch | Host integration required | [Delegation](../060-agent-delegation/spec.md) and [job delivery](../061-portable-queues/spec.md) |
 | Operate and observe | Redacted spans, scoped receipt inspection and a session format upgrade drill | Session inspection and scoped stores | [Operational checks](../059-agent-operations/telemetry.md) |
@@ -23,7 +23,7 @@ Use the [integration directory](../057-optional-integrations/guide.md) to choose
 
 ### 1. Continue safely after an interruption
 
-- [ ] **C01. Reconnect during a turn.** Expose a private cursor for provisional text and progress. Resume after an overlapping replay, a disconnected client and a worker restart. Never show another delivery's text. A stored terminal answer already has a separate recovery API.
+- [x] **C01. Reconnect during a turn.** [Private progress reads](../059-agent-operations/progress.md) replace the previous display on a new authorized handle. The loopback service exercises a real disconnect. Rust and TypeScript cover reopened SQLite stores. Reconciliation of abandoned work remains a separate operation.
 - [x] **C02. Discover and answer pending input after restart.** Restore bounded [prompt descriptions](../059-agent-operations/conversation-input.md) through a new service handle or a reopened native store. The host still verifies account and budget prerequisites. A foreign caller loses access to both inspection and response.
 - [ ] **C03. Preserve intent during concurrent work.** Advertise queue, steer, detach, interrupt and withdrawal separately. Check a running tool, an open prompt and a queued turn from another caller. Never convert an unsupported policy silently.
 - [ ] **C04. Offer Rust continuations and action receipts.** Use the TypeScript fixtures for attachment limits, policy version changes and crash recovery. Keep provider storage, runtime language and deployment choice independent.
