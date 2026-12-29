@@ -2,12 +2,17 @@
 //! All generated responses are untrusted text.
 #![forbid(unsafe_code)]
 
+mod interaction;
 mod provider;
 mod runtime;
 #[cfg(feature = "sqlite")]
 mod sqlite;
 mod store;
 
+pub use interaction::{
+    Answer, Choice, Continuation, InputKind, InputRequest, Interaction, InteractionContext,
+    InteractionPolicy,
+};
 pub use provider::{AgentProvider, ExtractiveAgent, GenerationFailed, Turn};
 pub use runtime::{
     Error, Inspection, Progress, ProgressStatus, Reply, Runtime, Scope, Status, TranscriptTurn,

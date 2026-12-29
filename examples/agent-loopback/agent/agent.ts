@@ -30,9 +30,9 @@ const model = new MockLanguageModelV4({
       };
     }
     const question = JSON.stringify(options.prompt.findLast(m => m.role === "user")?.content ?? "");
-    if (question.includes("slow-library")) {
+    if (question.includes("slow-library") && !question.includes("steer-library")) {
       return {
-        stream: simulateReadableStream({ chunkDelayInMs: 750, chunks: [
+        stream: simulateReadableStream({ initialDelayInMs: 2500, chunkDelayInMs: 750, chunks: [
           { type: "stream-start", warnings: [] },
           { type: "text-start", id: "p" },
           { type: "text-delta", id: "p", delta: "Reading" },
@@ -57,7 +57,8 @@ const model = new MockLanguageModelV4({
         ] }),
       };
     }
-    const reply = choose && JSON.stringify(result ?? "").includes("Central") ? "Central selected."
+    const reply = question.includes("steer-library") ? "Revised request."
+      : choose && JSON.stringify(result ?? "").includes("Central") ? "Central selected."
       : question.includes("reading room") ? "The reading room opens at nine."
       : question.includes("garden") ? "The garden closes at sunset." : "local-ready";
     return {

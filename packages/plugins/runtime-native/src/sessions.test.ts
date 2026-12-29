@@ -474,3 +474,60 @@ it("upgrades an untagged SQLite session on an authorized write and refuses a fut
     expect(JSON.parse(String(row.get("desk")?.record))).toMatchObject({ format: 1, version: 6 });
   } finally { check.close(); }
 });
+
+it("rechecks the queued caller and drops withdrawn submissions before model admission", async () => {
+  const started = deferred(), release = deferred();
+  let active = owner;
+  const accepted = vi.fn();
+  const generate = vi.fn(async (_prompt: Prompt) => {
+    started.release();
+    await release.wait;
+    return answer("done");
+  });
+  const runtime = makeNativeRuntime(agent(generate), { store: memorySessionStore(), scope: () => active });
+  const { conversation } = await runtime.sessions.openSession(handle);
+  expect(conversation.behavior).toEqual({
+    queue: "local", steer: false, defaultPolicy: "queue", detach: true, interrupt: "turn", withdrawal: false,
+  });
+  expect(conversation.withdraw).toBeUndefined();
+  const first = conversation.send("first");
+  await started.wait;
+  const stop = new AbortController();
+  const abandoned = conversation.send("abandoned", { policy: "queue", signal: stop.signal, onAccepted: accepted });
+  stop.abort();
+  await expect(abandoned).rejects.toMatchObject({ name: "AbortError" });
+  const queued = conversation.send("queued", { policy: "queue", onAccepted: accepted });
+  // Switch identity after admission of the first call, before dispatch of the next.
+  active = { ...owner, principal: "different" };
+  await expect(conversation.cancel("untrusted")).rejects.toThrow("unavailable");
+  release.release();
+  await expect(first).rejects.toThrow("unavailable");
+  await expect(queued).rejects.toThrow("unavailable");
+  expect(accepted).not.toHaveBeenCalled();
+  expect(generate).toHaveBeenCalledOnce();
+  active = owner;
+  expect(conversation.transcript().turns.map(t => t.message)).toEqual(["first"]);
+});
+
+it("an aborted submission never runs when the original caller is still authorized", async () => {
+  const started = deferred(), release = deferred();
+  const generate = vi.fn(async (_prompt: Prompt) => {
+    started.release();
+    await release.wait;
+    return answer("done");
+  });
+  const { conversation } = await makeNativeRuntime(agent(generate), {
+    store: memorySessionStore(), scope,
+  }).sessions.openSession(handle);
+  const first = conversation.send("first");
+  await started.wait;
+  const controller = new AbortController();
+  const skipped = conversation.send("second", { signal: controller.signal });
+  const third = conversation.send("third");
+  controller.abort();
+  await expect(skipped).rejects.toMatchObject({ name: "AbortError" });
+  release.release();
+  await Promise.all([first, third]);
+  expect(conversation.transcript().turns.map(t => t.message)).toEqual(["first", "third"]);
+  expect(generate).toHaveBeenCalledTimes(2);
+});

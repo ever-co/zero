@@ -1,5 +1,7 @@
+use crate::interaction::{Policy, now_ms};
 use crate::store::{State, StoredTurn};
 use crate::{AgentProvider, GenerationFailed, SessionRecord, SessionStore, Turn};
+use crate::{Answer, Continuation, InputKind, Interaction, InteractionContext, InteractionPolicy};
 use sha2::{Digest, Sha256};
 use std::fmt;
 use uuid::Uuid;
@@ -21,6 +23,8 @@ pub enum Error {
     Storage,
     Journal,
     Cursor,
+    Stale,
+    Rejected,
 }
 
 impl fmt::Display for Error {
@@ -34,6 +38,8 @@ impl fmt::Display for Error {
             Self::Limit => "session turn limit reached",
             Self::Concurrent => "concurrent session update",
             Self::Storage => "session storage unavailable",
+            Self::Stale => "stale interaction or turn",
+            Self::Rejected => "interaction rejected by host",
             Self::Cursor => "invalid progress cursor",
             Self::Journal => "receipt journal failed after admission",
         })
@@ -41,7 +47,7 @@ impl fmt::Display for Error {
 }
 impl std::error::Error for Error {}
 
-fn checked(value: &str, max_bytes: usize) -> Result<(), Error> {
+pub(crate) fn checked(value: &str, max_bytes: usize) -> Result<(), Error> {
     if value.len() > max_bytes || value.trim().is_empty() {
         return Err(Error::Invalid);
     }
@@ -68,6 +74,16 @@ impl Scope {
         })
     }
 
+    pub fn application(&self) -> &str {
+        &self.application
+    }
+    pub fn tenant(&self) -> &str {
+        &self.tenant
+    }
+    pub fn principal(&self) -> &str {
+        &self.principal
+    }
+
     fn key(&self, session: &str) -> Result<[u8; 32], Error> {
         checked(session, 256)?;
         let mut hash = Sha256::new();
@@ -86,6 +102,8 @@ impl Scope {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Status {
+    AwaitingInput,
+    Cancelled,
     Completed,
     Failed,
 }
@@ -93,6 +111,8 @@ pub enum Status {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ProgressStatus {
     Running,
+    AwaitingInput,
+    Cancelled,
     Completed,
     Failed,
     Missing,
@@ -130,6 +150,8 @@ pub struct Inspection {
 impl StoredTurn {
     fn reply(&self) -> Option<Reply> {
         let (status, text) = match &self.state {
+            State::Waiting(_) => (Status::AwaitingInput, None),
+            State::Cancelled => (Status::Cancelled, None),
             State::Running | State::Forgotten => return None,
             State::Completed(text) => (Status::Completed, Some(text.clone())),
             State::Failed => (Status::Failed, None),
@@ -142,6 +164,9 @@ impl StoredTurn {
     }
 
     fn visible(&self) -> Option<TranscriptTurn> {
+        if matches!(self.state, State::Waiting(_)) {
+            return None;
+        }
         self.reply().map(|reply| TranscriptTurn {
             message: self.message.clone(),
             reply,
@@ -153,7 +178,7 @@ impl SessionRecord {
     fn active(&self) -> Option<&StoredTurn> {
         self.turns
             .last()
-            .filter(|turn| matches!(turn.state, State::Running))
+            .filter(|turn| matches!(turn.state, State::Running | State::Waiting(_)))
     }
 }
 
@@ -161,18 +186,51 @@ impl SessionRecord {
 pub struct Runtime<P, S> {
     provider: P,
     store: S,
+    policy: Option<Policy>,
 }
 
 impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
     pub fn new(provider: P, store: S) -> Self {
-        Self { provider, store }
+        Self {
+            provider,
+            store,
+            policy: None,
+        }
+    }
+
+    /// Versions are host-owned. A changed policy cannot inherit an open approval.
+    pub fn with_interactions(
+        mut self,
+        version: &str,
+        ttl_ms: u64,
+        checks: impl InteractionPolicy + 'static,
+    ) -> Result<Self, Error> {
+        checked(version, 256)?;
+        if ttl_ms == 0 || ttl_ms > i32::MAX as u64 {
+            return Err(Error::Invalid);
+        }
+        self.policy = Some(Policy {
+            version: version.to_owned(),
+            ttl_ms,
+            checks: Box::new(checks),
+        });
+        Ok(self)
     }
 
     fn current(&self, key: &[u8; 32]) -> Result<SessionRecord, Error> {
-        self.store
+        let mut row = self
+            .store
             .load(key)?
             .filter(|row| !row.ended)
-            .ok_or(Error::Unavailable)
+            .ok_or(Error::Unavailable)?;
+        if let Some(turn) = row.turns.last_mut()
+            && let State::Waiting(pending) = &turn.state
+            && pending.interaction.expires_at_ms <= now_ms()?
+        {
+            turn.state = State::Cancelled;
+            self.save(key, &mut row)?;
+        }
+        Ok(row)
     }
 
     fn save(&self, key: &[u8; 32], row: &mut SessionRecord) -> Result<(), Error> {
@@ -233,6 +291,167 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             return Err(Error::Limit);
         }
 
+        let receipt = Uuid::new_v4().to_string();
+        let mut state = State::Running;
+        if let Some(policy) = &self.policy
+            && let Some(pending) = policy.issue(&InteractionContext {
+                scope,
+                session,
+                receipt: &receipt,
+                message,
+            })?
+        {
+            if matches!(pending.interaction.request.kind, InputKind::Budget { .. })
+                && !self.provider.enforces_token_limit()
+            {
+                return Err(Error::Rejected);
+            }
+            state = State::Waiting(pending);
+        }
+        row.turns.push(StoredTurn {
+            key,
+            receipt: receipt.clone(),
+            message: message.to_owned(),
+            state,
+            answer: None,
+            preview: None,
+        });
+        self.save(&address, &mut row)?;
+        let recorded = accepted(&receipt);
+        if let Some(reply) = row.turns.last().and_then(StoredTurn::reply) {
+            return if recorded {
+                Ok(reply)
+            } else {
+                Err(Error::Journal)
+            };
+        }
+        self.generate(address, row, None, recorded)
+    }
+
+    /// The caller can inspect a prompt only under the policy that issued it.
+    pub fn pending(&self, scope: &Scope, session: &str) -> Result<Option<Interaction>, Error> {
+        let row = self.current(&scope.key(session)?)?;
+        Ok(match row.active().map(|t| &t.state) {
+            Some(State::Waiting(p))
+                if self
+                    .policy
+                    .as_ref()
+                    .is_some_and(|p2| p2.version == p.version) =>
+            {
+                Some(p.interaction.clone())
+            }
+            _ => None,
+        })
+    }
+
+    pub fn withdraw(&self, scope: &Scope, session: &str, id: &str) -> Result<(), Error> {
+        let address = scope.key(session)?;
+        let mut row = self.current(&address)?;
+        let active = row.turns.last_mut().ok_or(Error::Stale)?;
+        let State::Waiting(p) = &active.state else {
+            return Err(Error::Stale);
+        };
+        if p.interaction.id != id
+            || !self
+                .policy
+                .as_ref()
+                .is_some_and(|p2| p2.version == p.version)
+        {
+            return Err(Error::Stale);
+        }
+        active.state = State::Cancelled;
+        self.save(&address, &mut row)
+    }
+
+    /// Interrupt only this receipt. Reconcile any already dispatched external effects separately.
+    pub fn cancel(&self, scope: &Scope, session: &str, receipt: &str) -> Result<(), Error> {
+        let address = scope.key(session)?;
+        let mut row = self.current(&address)?;
+        if row.active().is_none_or(|t| t.receipt != receipt) {
+            return Err(Error::Stale);
+        }
+        let turn = row.turns.last_mut().ok_or(Error::Stale)?;
+        turn.state = State::Cancelled;
+        turn.preview = None;
+        self.save(&address, &mut row)
+    }
+
+    pub fn respond(
+        &self,
+        scope: &Scope,
+        session: &str,
+        id: &str,
+        answer: Answer<'_>,
+    ) -> Result<Reply, Error> {
+        let fingerprint = answer.fingerprint(id)?;
+        let address = scope.key(session)?;
+        let mut row = self.current(&address)?;
+        let last = row.turns.last_mut().ok_or(Error::Stale)?;
+        if last.answer == Some(fingerprint) {
+            return last.reply().ok_or(Error::Busy);
+        }
+        let policy = self.policy.as_ref().ok_or(Error::Stale)?;
+        let State::Waiting(p) = &last.state else {
+            return Err(Error::Stale);
+        };
+        let prompt = &p.interaction;
+        if prompt.id != id || p.version != policy.version || prompt.receipt != last.receipt {
+            return Err(Error::Stale);
+        }
+        let ctx = InteractionContext {
+            scope,
+            session,
+            receipt: &last.receipt,
+            message: &last.message,
+        };
+        let next = answer.resolve(&prompt.request)?;
+        if next.is_some() {
+            if !policy.checks.validate(&ctx, prompt, &answer) {
+                return Err(Error::Rejected);
+            }
+            if matches!(
+                prompt.request.kind,
+                InputKind::SignIn { .. } | InputKind::Budget { .. }
+            ) {
+                if self.current(&address)?.revision != row.revision {
+                    return Err(Error::Stale);
+                }
+                if (matches!(prompt.request.kind, InputKind::Budget { .. })
+                    && !self.provider.enforces_token_limit())
+                    || !policy.checks.verify_prerequisite(&ctx, prompt)
+                {
+                    return Err(Error::Rejected);
+                }
+            }
+        }
+        if self.current(&address)?.revision != row.revision {
+            return Err(Error::Stale);
+        }
+        last.answer = Some(fingerprint);
+        if next.is_none() {
+            last.state = State::Cancelled;
+            let reply = last.reply().ok_or(Error::Storage)?;
+            self.save(&address, &mut row)?;
+            return Ok(reply);
+        }
+        last.state = State::Running;
+        self.save(&address, &mut row)?;
+        self.generate(address, row, next, true)
+    }
+
+    fn generate(
+        &self,
+        address: [u8; 32],
+        mut row: SessionRecord,
+        continuation: Option<Continuation>,
+        recorded: bool,
+    ) -> Result<Reply, Error> {
+        let turn = row.active().ok_or(Error::Stale)?;
+        let receipt = turn.receipt.clone();
+        let message = turn.message.clone();
+        if self.current(&address)?.revision != row.revision {
+            return Err(Error::Concurrent);
+        }
         let mut history: Vec<_> = row
             .turns
             .iter()
@@ -243,22 +462,13 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             .collect();
         history.reverse();
 
-        let receipt = Uuid::new_v4().to_string();
-        row.turns.push(StoredTurn {
-            key,
-            receipt: receipt.clone(),
-            message: message.to_owned(),
-            state: State::Running,
-            preview: None,
-        });
-        self.save(&address, &mut row)?;
-        let recorded = accepted(&receipt);
         // No database lock spans the call. A second worker sees the reservation.
         let mut writes = 0;
         let mut lost = None;
         let result = self.provider.generate_with_progress(
             Turn {
-                message,
+                message: &message,
+                continuation: continuation.as_ref(),
                 receipt: &receipt,
                 history: &history,
             },
@@ -345,6 +555,8 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
         }
         let turn = row.turns.iter().find(|t| t.receipt == receipt);
         let (status, preview) = match turn.map(|t| &t.state) {
+            Some(State::Waiting(_)) => (ProgressStatus::AwaitingInput, None),
+            Some(State::Cancelled) => (ProgressStatus::Cancelled, None),
             Some(State::Running) => (
                 ProgressStatus::Running,
                 turn.and_then(|t| t.preview.clone()),
@@ -384,6 +596,7 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
         for turn in &mut row.turns {
             turn.message = String::new();
             turn.preview = None;
+            turn.answer = None;
             turn.state = State::Forgotten;
         }
         self.save(&address, &mut row)

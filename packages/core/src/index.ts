@@ -782,7 +782,7 @@ export {
 export const VERSION = "0.0.0";
 
 export type {
-  ConversationControls, ConversationProgress, ConversationReply, ConversationSnapshot, ConversationSendOptions,
+  ConversationBehavior, ConversationControls, ConversationProgress, ConversationReply, ConversationSnapshot, ConversationSendOptions,
   ConversationFile, ConversationFileInfo, InteractionAnswer,
 } from "./runtime/conversation.js";
 export { progressCursor } from "./runtime/conversation.js";

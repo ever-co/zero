@@ -309,3 +309,5 @@ The SQLite store reads untagged records and writes format 1 at the next successf
 Pending requests can expose a prompt and choices in the reader's private inspection result when the original policy is still bound. Use the current interaction ID. Prompt visibility never replaces authorization, approval checks or account verification.
 
 Enable `streamReplies: true` to persist [private progress](../../../docs/specs/059-agent-operations/progress.md) during a conversation. Use a provider that streams replacement text plans and a single final output. A second worker may read by receipt from the same SQLite database. No extra inference runs on reconnect.
+
+Read `conversation.behavior` before offering [concurrent actions](../../../docs/specs/059-agent-operations/concurrency.md). With an interaction policy, `withdraw(id)` targets one pending prompt. An aborted queued send is skipped before admission. Already admitted work remains recoverable.

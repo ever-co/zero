@@ -328,3 +328,34 @@ describe("native human continuation", () => {
     } finally { first.close(); second.close(); }
   });
 });
+
+it("withdraws only the current authorized prompt and fences a pending approval check", async () => {
+  using dir = mkdtempDisposableSync(join(tmpdir(), "zero-withdraw-"));
+  const file = join(dir.path, "db");
+  const one = await sqliteSessionStore(file), two = await sqliteSessionStore(file);
+  const entered = gate(), release = gate();
+  let actor = owner;
+  try {
+    const policy = { ...approval, async validate() { entered.allow(true); return release.waiting; } };
+    const host = setup(one, policy);
+    const session = await host.sessions.openSession(handle);
+    const first = await session.conversation.send("please");
+    const id = first.interactions[0]!.id;
+    const pending = session.conversation.respond([{ interactionId: id, optionId: "approve" }]);
+    await entered.waiting;
+    const { conversation } = await setup(two, policy, () => actor).sessions.resumeSession(handle, session.id);
+    expect(conversation.behavior?.withdrawal).toBe("interaction");
+    actor = { ...owner, tenant: "other" };
+    await expect(conversation.withdraw!(id)).rejects.toThrow("unavailable");
+    actor = owner;
+    await conversation.withdraw!(id);
+    release.allow(true);
+    await expect(pending).rejects.toThrow("Stale");
+    expect((await conversation.progress!(first.receipt))?.status).toBe("cancelled");
+    const second = await conversation.send("another");
+    await expect(conversation.withdraw!(id)).rejects.toThrow("Stale");
+    await expect(conversation.respond([{ interactionId: id, optionId: "approve" }])).rejects.toThrow("Stale");
+    expect(conversation.transcript().activeTurnId).toBe(second.receipt);
+    expect(host.generate).not.toHaveBeenCalled();
+  } finally { release.allow(false); one.close(); two.close(); }
+});

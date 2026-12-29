@@ -44,6 +44,8 @@ fn reply_status(reply: Reply, step: &Step, aliases: &mut HashMap<String, String>
     match reply.status {
         Status::Completed => "completed",
         Status::Failed => "failed",
+        Status::Cancelled => "cancelled",
+        Status::AwaitingInput => "awaiting-input",
     }
 }
 

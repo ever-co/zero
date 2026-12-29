@@ -45,3 +45,5 @@ The optional Eve provider exposes `conversation.attachments` and `conversation.i
 Call `inspect()` on the reader's newly attached session. Check `turn.prompts` for active questions and supported choices. Answer with the current interaction ID and one text value or option ID. Callback addresses and sign-in codes stay out of the projected prompt. The [private input contract](../../../docs/specs/059-agent-operations/conversation-input.md) describes the limits.
 
 Use [private progress](../../../docs/specs/059-agent-operations/progress.md) on a fresh session handle to restore a provisional display. The adapter limits inspection and recovery to the selected conversation. Configure the caller binding consistently across workers.
+
+[Concurrent delivery](../../../docs/specs/059-agent-operations/concurrency.md) uses the service's steering policy by default. Choose `policy: "queue"` to wait for an ordinary turn. Cancellation is turn-wide. Inspect receipts to see whether a follow-up joined a running turn.

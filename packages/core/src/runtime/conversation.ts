@@ -85,7 +85,20 @@ export function progressCursor(binding: string, revision: number, after?: string
   return prefix + revision;
 }
 
+/** 059 FR-001/002. Advertise the actual reach of each independent action. */
+export interface ConversationBehavior {
+  readonly queue: "local" | "provider" | false;
+  readonly steer: boolean;
+  readonly defaultPolicy: "queue" | "steer";
+  readonly detach: boolean;
+  readonly interrupt: "turn" | false;
+  readonly withdrawal: "interaction" | "turn" | false;
+}
+
 export interface ConversationControls {
+  readonly behavior?: ConversationBehavior;
+  /** Withdraw only a named open prompt. Never translate this into a new message. */
+  withdraw?(interactionId: string): Promise<void>;
   /** Stop observing with signal. To stop the actual turn, cancel it by ID. */
   send(message: string, options?: ConversationSendOptions): Promise<ConversationReply>;
   /** Feature-detect file support and inspect mediaTypes before offering an upload. */

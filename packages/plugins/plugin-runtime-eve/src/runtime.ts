@@ -511,6 +511,8 @@ export class EveRuntimeProvider implements EveRuntime {
       durable: true,
       facet: createEveRequestFacet(check, handle),
       ...(controls ? { conversation: {
+        ...(controls.behavior && { behavior: controls.behavior }),
+        ...(controls.withdraw && { withdraw: async (id: string) => { check(); await controls.withdraw!(id); } }),
         send: async (...args) => { check(); return controls.send(...args); },
         respond: async (...args) => { check(); return controls.respond(...args); },
         cancel: async (...args) => { check(); return controls.cancel(...args); },

@@ -416,14 +416,32 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
       if (queue.depth >= limits.maxQueued) throw new Error("Session queue full");
       queues.set(queueKey, queue);
       queue.depth++;
-      const { onAccepted } = opts;
-      const work = queue.tail.then(() => deliver(message, keyHash, onAccepted, attachments));
+      const { onAccepted, signal } = opts;
+      const work = queue.tail.then(() => {
+        // A detached reader leaves already admitted work intact. An aborted
+        // request still waiting for its first reservation has no work to retain.
+        signal?.throwIfAborted();
+        return deliver(message, keyHash, onAccepted, attachments);
+      });
       const release = () => { if (--queue.depth === 0) queues.delete(queueKey); };
       queue.tail = work.then(release, release);
-      return observe(work, opts.signal);
+      return observe(work, signal);
     }
 
     const conversation: NativeConversation = {
+      behavior: Object.freeze({
+        queue: "local", steer: false, defaultPolicy: "queue", detach: true,
+        interrupt: "turn", withdrawal: interactions ? "interaction" : false,
+      } as const),
+      ...(interactions && { withdraw: async (interactionId: string) => {
+        const row = current();
+        const active = row.turns.at(-1);
+        if (!interactionId || active?.status !== "awaiting-input" ||
+            active.pending?.policyId !== interactions.id || active.pending.interaction.id !== interactionId) {
+          throw new Error("Stale or unknown interaction");
+        }
+        replaceLast(row, cancelled(active));
+      } }),
       send: (message, options) => enqueue(message, options),
       attachments: {
         mediaTypes: conversationTextTypes,

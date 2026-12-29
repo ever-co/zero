@@ -73,6 +73,36 @@ async function verifyReader() {
   console.log("Received a structured plan from an isolated render.");
 }
 
+async function verifySteering() {
+  const session = await runtime.sessions.openSession(handle);
+  const controls = session.conversation!;
+  assert(controls.behavior?.steer);
+  assert.equal(controls.behavior.withdrawal, "turn");
+  const signal = AbortSignal.timeout(35_000);
+  let receipt: string | undefined;
+  const first = controls.send("slow-library", {
+    signal, policy: "queue", onAccepted(id) { receipt = id; },
+  });
+  const reply = await Promise.race([
+    first.then(() => { throw new Error("Missing running turn"); }),
+    (async () => {
+      while (!receipt || (await controls.progress!(receipt, { signal }))?.status !== "running") {
+        signal.throwIfAborted();
+        await new Promise(resolve => setTimeout(resolve, 120));
+      }
+      return receipt;
+    })(),
+  ]);
+  const revised = await controls.send("steer-library", { signal, policy: "steer" });
+  assert.equal((await first).receipt, reply);
+  assert.equal(revised.text, "Revised request.");
+  const view = await controls.inspect!();
+  assert.equal(view.turns.length, 1);
+  assert.deepEqual(view.turns[0]!.receipts, [reply, revised.receipt]);
+  await runtime.sessions.closeSession(session);
+  console.log("Steered an active service turn and verified both receipts.");
+}
+
 async function verifyProgress() {
   const session = await runtime.sessions.openSession(handle);
   let record!: (receipt: string) => void;
@@ -145,6 +175,7 @@ async function verifyQuestion() {
 }
 
 try {
+  await reader.run("reader", verifySteering);
   await reader.run("reader", verifyProgress);
   await reader.run("reader", verifyQuestion);
   await reader.run("reader", verifyReader);

@@ -18,11 +18,13 @@ See the [public site and private reading desk](./site.md) for a running applicat
 | FR-005 Retention | `clear` drops visible content and keeps key reservations and cursor positions. `close` removes conversation data and leaves a tombstone. An earlier writer cannot restore closed content. |
 | FR-006 Storage | `SessionStore` offers versioned conditional writes. The memory store follows process lifetime. An optional SQLite store uses a private host-owned file and coordinates independent connections. |
 | FR-007 Portability | Rust and TypeScript consume the same [conversation vectors](./conversation-v1.json). Storage formats and provider implementations remain independent. |
+| FR-008 Progress | A [preview](../059-agent-operations/progress.md) is scoped to one delivery. It is absent from history and disappears at settlement. |
+| FR-009 Continuation | A host may require an approval, bounded question, named account check or allowance before generation. The [continuation](./continuations.md) survives a restart and consumes one answer under the issuing policy version. |
 
 ## Boundaries
 
-This contract covers synchronous text delivery. Streaming, interactive controls,
-schedules, tools and HTTP authorization remain separate capabilities. Hosts must
+This contract covers synchronous text delivery with optional progress and pending input.
+Schedules, tool execution and HTTP authorization remain separate capabilities. Hosts must
 enforce identity, quotas, deadlines, confidentiality, retention and authorization
 for external effects. Recovery never repeats a provider call. If a worker exits
 mid-turn, inspect the active receipt and reconcile any effects before ending that

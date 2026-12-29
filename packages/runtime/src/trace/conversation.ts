@@ -61,6 +61,8 @@ export function traceConversation(controls: ConversationControls, telemetry?: Te
 
   const files = controls.attachments;
   return {
+    ...(controls.behavior && { behavior: controls.behavior }),
+    ...(controls.withdraw && { withdraw: id => run("withdraw", () => controls.withdraw!(id)) }),
     send: (...args) => run("send", () => controls.send(...args), delivery),
     respond: (...args) => run("respond", () => controls.respond(...args), delivery),
     cancel: id => run("cancel", () => controls.cancel(id)),

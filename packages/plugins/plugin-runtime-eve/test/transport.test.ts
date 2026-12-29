@@ -261,3 +261,20 @@ describe("installed service transport", () => {
     await runtime.teardown(h);
   });
 });
+
+it("advertises steering, preserves the default policy and rejects unknown intent before submission", async () => {
+  const { runtime, ctx, calls } = scenario("interactive");
+  const handle = await runtime.boot(ctx);
+  try {
+    const session = await runtime.sessions.openSession(handle);
+    const controls = session.conversation!;
+    expect(controls.behavior).toEqual({
+      queue: "provider", steer: true, defaultPolicy: "steer", detach: true, interrupt: "turn", withdrawal: "turn",
+    });
+    expect(controls.withdraw).toBeUndefined();
+    await expect(controls.send("reject", { policy: "replace" as "queue" })).rejects.toThrow("policy");
+    expect(calls.some(c => c.body.message)).toBe(false);
+    await controls.send("accepted");
+    expect(calls.find(c => c.body.message)?.body.turnPolicy).toBe("steer");
+  } finally { await runtime.teardown(handle); }
+});

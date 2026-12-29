@@ -5,6 +5,8 @@ use std::collections::BTreeSet;
 pub struct Turn<'a> {
     pub message: &'a str,
     pub receipt: &'a str,
+    /// Optional untrusted answer and host-approved ceiling for this turn only.
+    pub continuation: Option<&'a crate::Continuation>,
     /// Up to eight completed, retained prior exchanges, oldest first.
     pub history: &'a [TranscriptTurn],
 }
@@ -14,6 +16,11 @@ pub struct GenerationFailed;
 
 pub trait AgentProvider: Send + Sync {
     fn generate(&self, turn: Turn<'_>) -> Result<String, GenerationFailed>;
+
+    /// Budget continuations are rejected unless the provider enforces the ceiling.
+    fn enforces_token_limit(&self) -> bool {
+        false
+    }
 
     /// Opt in by reporting complete replacement previews of display text only.
     /// Stop on callback failure. Settlement still requires a successful return.

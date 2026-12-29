@@ -75,15 +75,21 @@ function controls(session: SessionHandle, tenantId: string): ConversationControl
     message: Parameters<SessionHandle["send"]>[0],
     options: ConversationSendOptions = {},
   ) {
+    const policy = options.policy;
+    if (policy !== undefined && policy !== "queue" && policy !== "steer") throw new Error("Unknown delivery policy.");
     const receipt = await session.send(message, {
       signal: options.signal,
       idempotencyKey: options.idempotencyKey,
-      turnPolicy: options.policy,
+      turnPolicy: policy ?? "steer",
     });
     await options.onAccepted?.(receipt.deliveryId);
     return readReply(receipt, options.signal);
   }
   return {
+    behavior: Object.freeze({
+      queue: "provider", steer: true, defaultPolicy: "steer", detach: true,
+      interrupt: "turn", withdrawal: "turn",
+    } as const),
     send: submit,
     attachments: {
       mediaTypes,

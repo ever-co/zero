@@ -21,3 +21,5 @@ Use `pnpm --filter @ever-zero-example/agent-loopback exec tsx src/export.ts` fro
 The agent also asks a question through an optional workflow tool. The example restores it on a fresh handle, rejects a second reader's inspection and answer, then continues with the owner's answer. The prompt disappears from the settled view.
 
 A slow answer exercises [progress recovery](../../docs/specs/059-agent-operations/progress.md) on fresh, authenticated service handles. The scenario disconnects the initial reader, denies a different principal and checks the selected conversation after clearing it.
+
+The [steering check](../../docs/specs/059-agent-operations/concurrency.md) sends a revision during generation before the first text appears. It asserts the selected conversation contains both receipts on one turn. Run one copy of this service per local port.

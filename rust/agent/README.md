@@ -18,3 +18,5 @@ also exercise TypeScript conversations. Web request policy remains independently
 available in [the Rust web crate](../web/README.md).
 
 For [private progress](../../docs/specs/059-agent-operations/progress.md) implement `AgentProvider::generate_with_progress` and publish plain text snapshots. Read `Runtime::progress` with the last cursor or `None`. Continue to use `recover` for the final reply.
+
+Use [native continuations](../../docs/specs/062-rust-agent/continuations.md) for private questions and approvals. `Runtime::with_interactions` requires a policy version and deadline. `pending`, `respond`, `withdraw` and `cancel` each require authenticated scope. A provider must explicitly support token ceilings before the host may request a budget.

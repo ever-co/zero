@@ -27,10 +27,14 @@ pub(crate) struct StoredTurn {
     pub state: State,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preview: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub answer: Option<[u8; 32]>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]
 pub(crate) enum State {
+    Waiting(Box<crate::interaction::Pending>),
+    Cancelled,
     Running,
     Completed(String),
     Failed,
