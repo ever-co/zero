@@ -1,16 +1,20 @@
 //! Canonical document paths and layout order for the host (§11, spec 058 FR-005).
+use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
 
-#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+#[derive(Debug, Copy, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Access {
     Public,
     Private,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DocumentRoute {
     pub pattern: String,
     pub access: Access,
+    #[serde(default)]
     pub layouts: Vec<String>,
 }
 

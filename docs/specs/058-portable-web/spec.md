@@ -7,6 +7,9 @@ A publisher serves HTML and structured agent data at a stable URL. A private app
 - FR-003. Connect the policy to a working host path. Demonstrate public and private requests with the same route and data. A private response must bypass public cache reads and writes. Respect Vary and return no body on HEAD.
 - FR-004. Evolve toward host-owned server actions. Enforce identity, CSRF, explicit action grants, schema checks, idempotency, invalidation and audit before accepting a mutation. Generated markup cannot register handlers.
 - FR-005. Add nested routing, typed parameters, redirects, not-found/error boundaries, metadata, form enhancement, stream cancellation, asset handling, incremental regeneration and deployment adapters in independent conformance cases.
+- FR-006. Run the document application in Rust as an HTTP handler and a public static exporter.
+  Compare the rendered bytes with the TypeScript runtime and HTML kit for a bounded, inert
+  subset of [the existing render plan](../004-render-ir/data-model.md).
 
 ## Web contract v1
 
@@ -59,5 +62,25 @@ See [Document applications](./documents.md) for a working host configuration and
    existing tier-zero route and audience tables. Rejection, private responses, redirects,
    missing representations or failed rendering must stop the export without returning a
    partially publishable artifact. Export never writes to the data repo.
+
+## Document responses v1
+
+1. Reuse the compiled route table and web policy. Resolve and negotiate before reading content.
+   The host authenticates the request and explicitly grants a private match before loading
+   a plan. Isolate credentials, session identities, private paths and errors.
+2. Keep the existing UIPlan shape and HTML kit component vocabulary. Accept only complete
+   plans with a supported catalog, known components and plain text props. Reject unknown
+   fields, unsupported components, invalid layouts and excessive depth, nodes or text.
+   Never interpret plan contents as code, markup, handlers or resource URLs.
+3. Compose the declared layouts once. Return inert HTML, canonical JSON or a Markdown
+   outline from the validated tree. Escape text and attributes. Send no body on HEAD.
+   Return stable error codes without leaking rejected content or host diagnostics.
+4. Preflight all static targets before loading plans. Use an anonymous public context,
+   load once per unique path and produce all three representations from the same plan.
+   A failed projection or load aborts the artifact. Match the TypeScript export fields,
+   route ordering, surface names and content types.
+5. Exercise the host over loopback HTTP. Compare TypeScript and Rust responses and
+   artifacts against shared fixtures, including non-ASCII text, nested layouts and
+   markup-like input, plus denied, malformed and failed requests.
 
 [Turn stream contract](./turn-stream.md) · [Delivery plan](../056-portable-agent-runtime/plan.md) · [Acceptance tasks](./tasks.md)

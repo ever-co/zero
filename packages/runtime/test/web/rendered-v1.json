@@ -1,0 +1,40 @@
+{
+  "plan": {
+    "catalogId": "ever-zero.web",
+    "catalogVersion": "1.0.0",
+    "root": {
+      "component": "Article",
+      "props": { "text": "Résumé & \"notes\" <draft>" },
+      "children": [
+        { "component": "Paragraph", "props": { "text": "O'Brien\n</p> <script>alert(1)</script>" }, "children": [] },
+        { "component": "Text", "props": { "text": "東京 🚲" }, "children": [] }
+      ]
+    }
+  },
+  "routes": [
+    { "pattern": "/", "access": "public", "layouts": [] },
+    { "pattern": "/articles/:slug", "access": "public", "layouts": ["Main", "Section"] },
+    { "pattern": "/workspace/:team", "access": "private", "layouts": ["Main", "Section"] },
+    { "pattern": "/broken", "access": "public", "layouts": ["Main", "Missing"] }
+  ],
+  "export": ["/articles/%C3%A9", "/", "/articles/%C3%A9"],
+  "cases": [
+    { "name": "plain", "method": "GET", "path": "/", "status": 200, "media": "text/html", "public": true },
+    { "name": "nested", "method": "GET", "path": "/articles/%C3%A9", "status": 200, "media": "text/html", "public": true },
+    { "name": "canonical", "method": "GET", "path": "/articles/%C3%A9", "accept": "application/json", "status": 200, "media": "application/json", "public": true },
+    { "name": "outline", "method": "GET", "path": "/", "accept": "text/*;q=0.1, text/markdown", "status": 200, "media": "text/markdown", "public": true },
+    { "name": "head", "method": "HEAD", "path": "/", "accept": "application/json", "status": 200, "media": "application/json", "public": true },
+    { "name": "cookie", "method": "GET", "path": "/", "credential": "cookie", "status": 200, "media": "text/html" },
+    { "name": "authorization", "method": "GET", "path": "/", "credential": "authorization", "accept": "text/markdown", "status": 200, "media": "text/markdown" },
+    { "name": "guest denied", "method": "GET", "path": "/workspace/blue", "status": 403 },
+    { "name": "wrong team", "method": "GET", "path": "/workspace/blue", "actor": "red", "status": 403 },
+    { "name": "authorized", "method": "GET", "path": "/workspace/blue", "actor": "blue", "status": 200, "media": "text/html" },
+    { "name": "private head", "method": "HEAD", "path": "/workspace/blue", "actor": "blue", "status": 200, "media": "text/html" },
+    { "name": "invalid", "method": "GET", "path": "/articles/%2F", "status": 400 },
+    { "name": "missing", "method": "GET", "path": "/not-mounted", "status": 404 },
+    { "name": "method", "method": "POST", "path": "/workspace/blue", "status": 405 },
+    { "name": "unacceptable", "method": "GET", "path": "/workspace/blue", "accept": "text/csv", "status": 406 },
+    { "name": "invalid layout", "method": "GET", "path": "/broken", "status": 500, "media": "application/json" },
+    { "name": "error head", "method": "HEAD", "path": "/broken", "status": 500, "media": "application/json" }
+  ]
+}
