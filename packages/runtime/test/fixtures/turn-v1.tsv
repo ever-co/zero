@@ -1,0 +1,27 @@
+case	after	frames	progress	outcome
+ok	-	0:text:hello 2:tool:lookup 8:text:世界 9:result:data 10:completed	text:hello,tool:lookup,text:世界	completed:data
+pause	-	0:tool:book 1:paused:i1	tool:book	paused:i1
+cancelled	-	0:text:hi 1:cancelled	text:hi	cancelled
+failed-after-result	-	0:result:secret 1:failed	-	failed
+cancel-after-result	-	0:result:secret 1:cancelled	-	cancelled
+pause-after-result	-	0:result:secret 1:paused:i2	-	paused:i2
+incomplete	-	0:result:secret	-	error:incomplete
+empty	-	-	-	error:incomplete
+no-result	-	0:text:partial 1:completed	text:partial	error:missing-result
+duplicate-result	-	0:result:a 1:result:b 2:completed	-	error:duplicate-result
+twice	-	0:result:a 1:completed 2:completed	-	error:after-settlement
+after-failure	-	0:failed 1:result:a 2:completed	-	error:after-settlement
+wrong-tenant	-	0:result:a 1:completed::tenant	-	error:wrong-scope
+wrong-session	-	0:tool:secret:session	-	error:wrong-scope
+wrong-turn	-	0:text:secret:turn	-	error:wrong-scope
+wrong-delivery	-	0:text:ok 1:result:stale:delivery 2:completed	text:ok	error:wrong-scope
+version	-	0:text:hi:version	-	error:invalid-receipt
+replayed-result	-	4:tool:run 4:result:data	tool:run	error:stale-frame
+reordered	-	7:result:data 6:completed	-	error:stale-frame
+progress-after-result	-	1:result:data 2:text:leak	-	error:invalid-frame
+invalid-tool	-	0:tool:	-	error:invalid-frame
+invalid-pause	-	0:paused:	-	error:invalid-frame
+restart	8	9:result:new 10:completed	-	completed:new
+resume-replay	8	8:result:old 9:completed	-	error:stale-frame
+max-sequence	-	9007199254740991:cancelled	-	cancelled
+unsafe-integer	-	9007199254740992:cancelled	-	error:stale-frame

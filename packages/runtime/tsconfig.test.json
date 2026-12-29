@@ -8,6 +8,7 @@
   "include": [
     "src",
     "test/web-policy.test.ts",
+    "test/turn.test.ts",
     "test/channels-setup.test.ts",
     "test/channels-*.test.ts",
     "test/channels-*.test-d.ts",

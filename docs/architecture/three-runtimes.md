@@ -10,7 +10,8 @@ description: "The TypeScript runtime and Rust document dispatcher share web poli
 
 TypeScript implements the request pipeline. Rust implements the first [web contract](../specs/058-portable-web/spec.md)
 in `rust/web`, including content negotiation, method rejection and the choice between shared and
-isolated document handlers. Both hosts run the same policy fixtures. Rust rendering, agent
+isolated document handlers. Both hosts also check [turn delivery](../specs/058-portable-web/turn-stream.md)
+against a scoped receipt before releasing a result. Both contracts use shared fixtures. Rust rendering, agent
 providers and a complete application host are still planned. Python is deferred.
 
 ## Long-term architecture

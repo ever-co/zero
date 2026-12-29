@@ -26,6 +26,10 @@ export const VERSION = "0.0.0";
 export { createRuntime } from "./runtime.js";
 export { decideWebRequest } from "./web/policy.js";
 export type { WebRequest, WebDecision, WebRoutes } from "./web/policy.js";
+export { createTurnConsumer, TurnProtocolError } from "./turn.js";
+export type {
+  TurnConsumer, TurnFrame, TurnProgress, TurnProtocolCode, TurnReceipt, TurnSettlement,
+} from "./turn.js";
 export type { Runtime, RuntimeConfig, RenderResult, WarmResult, WarmOptions } from "./runtime.js";
 // --- The 030 progressive-instant-home build-state port (FR-003): config.buildState resolves a route's
 //     build state so a still-building route serves a skeleton on a cache miss (opt-in). ---
