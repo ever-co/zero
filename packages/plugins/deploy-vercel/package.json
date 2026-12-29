@@ -46,7 +46,8 @@
     "@ever-zero/core": "workspace:*",
     "@ever-zero/plugin": "workspace:*",
     "@ever-zero/runtime": "workspace:*",
-    "nitropack": "^2.14.0"
+    "nitropack": "^2.14.0",
+    "vercel-functions-sdk": "npm:@vercel/functions@4.0.8"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

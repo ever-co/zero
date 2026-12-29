@@ -10,7 +10,8 @@ description = "Portable request policy and document dispatch for Ever Zero"
 default = []
 conversation = ["dep:ever-zero-agent"]
 transfer = ["sqlite", "dep:ever-zero-agent"]
-sqlite = ["dep:rusqlite", "dep:sha2", "dep:uuid"]
+page = ["dep:sha2"]
+sqlite = ["dep:rusqlite", "page", "dep:uuid"]
 
 [dependencies]
 ever-zero-agent = { path = "../agent", optional = true }

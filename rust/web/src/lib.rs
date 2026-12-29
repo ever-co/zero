@@ -11,6 +11,8 @@ pub mod conversation;
 pub mod forms;
 #[cfg(feature = "sqlite")]
 pub mod ledger;
+#[cfg(feature = "page")]
+pub mod page;
 pub mod plan;
 pub mod routes;
 pub mod site;

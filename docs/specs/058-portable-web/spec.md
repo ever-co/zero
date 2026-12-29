@@ -90,3 +90,7 @@ See [Document applications](./documents.md) for a working host configuration and
 [Turn stream contract](./turn-stream.md) · [Delivery plan](../056-portable-agent-runtime/plan.md) · [Acceptance tasks](./tasks.md)
 
 The [trail guide](./application.md) exercises the TypeScript application host. The [reading desk](../062-rust-agent/site.md) uses the Rust web and conversation crates.
+
+## Public regeneration v1
+
+The [page cache contract](./page-cache.md) covers admission (FR-013), conditional publication (FR-014), shared storage (FR-015) and optional edge delivery (FR-016).

@@ -1168,6 +1168,9 @@ importers:
       nitropack:
         specifier: ^2.14.0
         version: 2.14.0(@parcel/watcher@2.6.0)(@vercel/blob@3.0.1)(@vercel/functions@3.13.0(@aws-sdk/credential-provider-web-identity@3.973.3)(ws@8.23.4))(acorn@8.19.2)(bare-buffer@3.7.4)(better-sqlite3@12.11.1)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(better-sqlite3@12.11.1)(sql.js@1.14.1))(ioredis@5.11.0)(rolldown@1.6.0)(srvx@1.0.11)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(webpack@5.114.4(esbuild@0.28.2))
+      vercel-functions-sdk:
+        specifier: npm:@vercel/functions@4.0.8
+        version: '@vercel/functions@4.0.8(@aws-sdk/credential-provider-web-identity@3.973.3)(ws@8.23.4)'
     devDependencies:
       '@types/node':
         specifier: ^26.6.12
@@ -7113,6 +7116,18 @@ packages:
   '@vercel/functions@3.13.0':
     resolution: {integrity: sha512-Hp0vWFhFGyOPQxtbXFeFIaE1YfY3VBgUD8M5rANGlNF6+E1JuED3nzir56mSWccyTbI8xXOSkp78WTHd3Ds3gg==}
     engines: {node: '>= 20'}
+    peerDependencies:
+      '@aws-sdk/credential-provider-web-identity': '*'
+      ws: '>=8'
+    peerDependenciesMeta:
+      '@aws-sdk/credential-provider-web-identity':
+        optional: true
+      ws:
+        optional: true
+
+  '@vercel/functions@4.0.8':
+    resolution: {integrity: sha512-RsywMiyBhqSvBKWfxjUL6V+jiwWknMReBg6+rQQQU3zEsG8jEzDbHWGc5ZV5zQsCUDpqjhQa+FdoUI3A6k9Azw==}
+    engines: {node: '>= 22'}
     peerDependencies:
       '@aws-sdk/credential-provider-web-identity': '*'
       ws: '>=8'
@@ -19542,6 +19557,13 @@ snapshots:
   '@vercel/functions@3.13.0(@aws-sdk/credential-provider-web-identity@3.973.3)(ws@8.23.4)':
     dependencies:
       '@vercel/oidc': 5.1.0
+    optionalDependencies:
+      '@aws-sdk/credential-provider-web-identity': 3.973.3
+      ws: 8.23.4
+
+  '@vercel/functions@4.0.8(@aws-sdk/credential-provider-web-identity@3.973.3)(ws@8.23.4)':
+    dependencies:
+      '@vercel/oidc': 6.0.8
     optionalDependencies:
       '@aws-sdk/credential-provider-web-identity': 3.973.3
       ws: 8.23.4

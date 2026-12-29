@@ -24,3 +24,7 @@
 - [x] T008 Exercise [script-independent forms](./forms.md) through both application hosts.
 
 - [x] T009 Deliver [private uploads](./uploads.md) through the browser, TypeScript and Rust hosts, and an explicitly enabled conversation provider.
+
+- [x] T010 Implement [conditional page publication](./page-cache.md) and shared admission fixtures. Test two processes, interrupted work and withdrawal in both languages.
+- [x] T011 Bind optional cache headers and retryable tag purges to versioned public files.
+- [ ] T012 Verify cache hits, credential bypass, preview routing and purge propagation on two isolated live deployments.

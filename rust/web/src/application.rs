@@ -222,7 +222,7 @@ impl<S: DocumentSource> DocumentApplication<S> {
     }
 }
 
-fn request_policy<B>(
+pub(crate) fn request_policy<B>(
     request: &Request<B>,
     authenticated: bool,
     private_route: bool,
@@ -248,7 +248,7 @@ fn request_policy<B>(
     }))
 }
 
-fn portable_path(path: &str) -> bool {
+pub(crate) fn portable_path(path: &str) -> bool {
     if path == "/" {
         return true;
     }
@@ -282,7 +282,7 @@ fn rejection(status: u16) -> Response<String> {
         .expect("fixed rejection headers")
 }
 
-fn response(decision: WebDecision, body: String) -> Response<String> {
+pub(crate) fn response(decision: WebDecision, body: String) -> Response<String> {
     let mut builder = Response::builder().status(decision.status);
     for (name, value) in decision.headers() {
         if name != "content-type" {

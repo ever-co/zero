@@ -24,6 +24,9 @@ export const VERSION = "0.0.0";
 
 // --- Public surface (runtime-api.ts contract) ---
 export { createRuntime } from "./runtime.js";
+export { createMemoryPageStore, openPublicPage, pageTag } from "./web/page.js";
+export type { PageAddress, PageContent, PageEdge, PageRecord, PageStore, PublicPageSource } from "./web/page.js";
+export { createSqlitePageStore } from "./web/sqlite-page.js";
 export { decideWebRequest } from "./web/policy.js";
 export { createDocumentApplication, planStaticDocuments } from "./web/application.js";
 export type { DocumentApplicationOptions, DocumentArtifact } from "./web/application.js";

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { project } from "../../../plugins/kit-html/src/engine/project.js";
 import type { UINode, UIPlan } from "../../../plugins/kit-html/src/ir/ir-types.js";
-import { createDocumentApplication, type DocumentArtifact, type DocumentRoute, type DocumentSite } from "../../src/index.js";
+import { createMemoryPageStore, openPublicPage, createDocumentApplication, type DocumentArtifact, type DocumentRoute, type DocumentSite } from "../../src/index.js";
 import { frameHtml } from "../../src/web/site.js";
 import { makeFakeAgent, makeFakeGrounding, makeProviders, planFor } from "../fakes.js";
 
@@ -182,4 +182,18 @@ describe("site-v1", () => {
     expect((await reader.read()).done).toBe(false);
     await expect(reader.read()).rejects.toThrow("fragment failed");
   });
+});
+
+it("serves three formats from one exported public application without repeated grounding", async () => {
+  const { app, onRetrieve } = application();
+  const addr = { application: "library", tenant: "blue", release: "r1", path: "/" };
+  const page = await openPublicPage(app, addr, createMemoryPageStore());
+  const files = await app.exportStaticFiles(["/"]);
+  expect((await page.refresh()).status).toBe("committed");
+  onRetrieve.mockClear();
+  for (const [accept, file] of [["text/html", "index.html"], ["application/json", "index.json"], ["text/markdown", "index.md"]] as const) {
+    const req = new Request("https://library.test/", { headers: { accept } });
+    expect(await (await page.serve(req, "public"))?.text()).toBe(files[file]);
+  }
+  expect(onRetrieve).not.toHaveBeenCalled();
 });

@@ -8,6 +8,8 @@ on:
       - "docs/specs/058-portable-web/**"
       - "rust/agent/**"
       - "packages/runtime/**"
+      - "packages/plugins/deploy-vercel/**"
+      - "packages/plugins/deploy-cloudflare/**"
       - "packages/plugins/kit-html/**"
       - ".github/workflows/web-conformance.yml"
   pull_request:
@@ -16,6 +18,8 @@ on:
       - "docs/specs/058-portable-web/**"
       - "rust/agent/**"
       - "packages/runtime/**"
+      - "packages/plugins/deploy-vercel/**"
+      - "packages/plugins/deploy-cloudflare/**"
       - "packages/plugins/kit-html/**"
       - ".github/workflows/web-conformance.yml"
 
@@ -48,10 +52,11 @@ jobs:
           cache: pnpm
       - name: Check TypeScript host and shared policy vectors
         run: |
-          pnpm --filter '@ever-zero/runtime...' --filter '@ever-zero/kit-html...' --filter ever-zero-monorepo install --frozen-lockfile
+          pnpm --filter '@ever-zero/runtime...' --filter '@ever-zero/kit-html...' --filter '@ever-zero/deploy-vercel...' --filter '@ever-zero/deploy-cloudflare...' --filter ever-zero-monorepo install --frozen-lockfile
           pnpm --filter '@ever-zero/runtime...' build
-          pnpm --filter @ever-zero/runtime exec vitest run test/web-policy.test.ts test/uploads.test.ts test/turn.test.ts test/actions.test.ts test/actions/sqlite-ledger.test.ts test/actions/transfer.test.ts test/documents.test.ts test/web/rendered.test.ts
+          pnpm --filter @ever-zero/runtime exec vitest run test/web-policy.test.ts test/uploads.test.ts test/turn.test.ts test/actions.test.ts test/actions/sqlite-ledger.test.ts test/actions/transfer.test.ts test/documents.test.ts test/web/rendered.test.ts test/web/page.test.ts
+          pnpm --filter @ever-zero/deploy-vercel --filter @ever-zero/deploy-cloudflare exec vitest run src/page-edge.test.ts
 
-      - name: Replay private receipts across TypeScript and Rust workers
+      - name: Exchange public pages and private receipts across TypeScript and Rust workers
         working-directory: rust/web
-        run: cargo +stable test --locked --all-features --test ledger --test transfer -- --ignored
+        run: cargo +stable test --locked --all-features --test ledger --test transfer --test page -- --ignored

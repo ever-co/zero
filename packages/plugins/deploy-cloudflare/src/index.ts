@@ -195,3 +195,5 @@ const plugin = definePlugin({
 });
 
 export default plugin;
+
+export { createCloudflarePageEdge, type CloudflarePageEdgeOptions } from "./page-edge.js";

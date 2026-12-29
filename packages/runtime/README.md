@@ -342,3 +342,5 @@ For full HTML documents, pass `site` to `createDocumentApplication`. The [site c
 Use `createConversationEndpoint` for [private browser conversations](../../docs/specs/067-conversation-clients/guide.md). In addition to the message action, the host mounts separately authorized read, cancel and response handlers. A private admission chain keeps recovery scoped to one operation.
 
 Enable [private file input](../../docs/specs/058-portable-web/uploads.md) on a conversation action with `uploads`. Set an explicit byte ceiling, media types and content verifier. The reader needs both the action and its `.upload` grant. Keep the existing JSON route for text alone.
+
+Use [conditional publication](../../docs/specs/058-portable-web/page-cache.md) for a public route. `openPublicPage` serves an entire HTML, JSON and Markdown revision from a memory, SQLite or host-supplied store. Call `refresh` from a publisher with a consistent source snapshot. Keep authenticated and preview requests on the dynamic handler.

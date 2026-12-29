@@ -69,3 +69,5 @@ Under `sqlite`, construct a `changes::Change` from host-validated inputs, a fixe
 See [the wire format](../../docs/specs/065-api-connections/portable-writes.md). To exercise the two-process test, build the TypeScript runtime and REST plugin, then run `cargo test --locked --all-features --manifest-path rust/web/Cargo.toml --test changes -- --ignored`.
 
 The optional `conversation` feature supports [private multipart submissions](../../docs/specs/058-portable-web/uploads.md) with `parse_conversation_form` and `ConversationAction::submit_form`. The host checks the session and token, binds the retry key and supplies a verifier for the file contents.
+
+Enable `page` for [conditional public page publication](../../docs/specs/058-portable-web/page-cache.md) with `page::PublicPage`. Enable `sqlite` for the interoperable local store. An optional `PageEdge` controls deployment headers and tag purges.

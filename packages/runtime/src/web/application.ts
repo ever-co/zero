@@ -79,7 +79,7 @@ export function createDocumentApplication<const Path extends string>(
   return Object.assign(application, { resolve: table.resolve, exportStatic, exportStaticFiles });
 }
 
-function portablePath(path: string) {
+export function portablePath(path: string) {
   return path === "/" || (path.length <= 1024 && path.startsWith("/") &&
     path.slice(1).split("/").every(part =>
       /^[a-z0-9][a-z0-9_-]{0,63}$/.test(part) &&
