@@ -37,6 +37,10 @@ export type {
   NativeConversation, NativeSession, NativeSessionScope, NativeSessionOptions, NativeSessionRuntime,
 } from "./sessions.js";
 
+export type {
+  NativeInteraction, NativeInteractionContext, NativeInteractionPolicy, NativeInteractionRequest, StoredInteraction,
+} from "./interactions.js";
+
 export { nativeCadence, type NativeCadence } from "./cadence.js";
 export { sqliteScheduleProvider, withNativeSchedules } from "./scheduler.js";
 export type {

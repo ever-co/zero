@@ -4,9 +4,11 @@
  * reservation visible to the next host, which must never silently repeat the call.
  */
 
+import type { StoredInteraction } from "./interactions.js";
+
 export interface NativeTurn {
   readonly receipt: string;
-  readonly status: "running" | "completed" | "cancelled" | "failed";
+  readonly status: "running" | "awaiting-input" | "completed" | "cancelled" | "failed";
   readonly message: string;
   readonly text?: string;
 }
@@ -14,6 +16,8 @@ export interface NativeTurn {
 export interface StoredTurn extends NativeTurn {
   readonly keyHash?: string;
   readonly forgotten?: boolean;
+  readonly pending?: StoredInteraction;
+  readonly answerHash?: string;
 }
 
 export interface SessionRecord {
@@ -60,7 +64,8 @@ export async function sqliteSessionStore(filename: string): Promise<NativeSessio
   const { DatabaseSync } = await import("node:sqlite");
   const db = new DatabaseSync(filename);
   try {
-    db.exec(`CREATE TABLE IF NOT EXISTS ever_zero_sessions (
+    db.exec(`PRAGMA busy_timeout = 5000;
+    CREATE TABLE IF NOT EXISTS ever_zero_sessions (
       scope TEXT NOT NULL, id TEXT NOT NULL, version INTEGER NOT NULL, record TEXT NOT NULL,
       PRIMARY KEY (scope, id)
     ) STRICT, WITHOUT ROWID`);
