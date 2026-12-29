@@ -57,6 +57,8 @@ export interface EveClientOptions {
   /** The bearer header(s) `eve/client` presents; values resolved BY NAME upstream (P9). */
   readonly authHeaders?: Record<string, string>;
   readonly fetch?: typeof fetch;
+  /** Trusted caller scope. When omitted, receipts stay local to this client instance. */
+  readonly tenantId?: string;
 }
 
 /**
@@ -96,7 +98,7 @@ function methodOf(obj: unknown, name: string): ((...args: unknown[]) => unknown)
 }
 
 /** Adapt a real Eve `Client` instance (typed `unknown`) to the narrow {@link EveClientApi}. */
-function adaptClient(raw: unknown): EveClientApi {
+function adaptClient(raw: unknown, tenantId: string): EveClientApi {
   return {
     async createSession(id?: string, signal?: AbortSignal): Promise<EveSession> {
       const current = raw as import("eve/client").Client;
@@ -104,7 +106,7 @@ function adaptClient(raw: unknown): EveClientApi {
         const session = id === undefined
           ? (await current.sessions.create({ signal })).session
           : current.sessions.attach(id);
-        return adaptSession(session);
+        return adaptSession(session, tenantId);
       }
       // Preserve the injectable pre-delivery client contract.
       const create = methodOf(raw, "createSession") ?? methodOf(raw, "session");
@@ -147,8 +149,7 @@ function adaptClient(raw: unknown): EveClientApi {
 
 /**
  * Lazy-load the real Eve client via `await import("eve/client")` and adapt it to {@link EveClientApi}.
- * The dynamic import keeps Eve an OPTIONAL peer (the package compiles + the creds-free suite runs
- * GREEN without Eve installed; every test injects a FAKE instead). On failure it surfaces a typed,
+ * The optional peer is required only by the selected provider. On failure it surfaces a typed,
  * actionable {@link EveClientUnavailableError} (NFR-006) — never a generic crash, never an Eve shim.
  */
 export async function loadEveClient(options: EveClientOptions): Promise<EveClientApi> {
@@ -179,5 +180,5 @@ export async function loadEveClient(options: EveClientOptions): Promise<EveClien
     ...(options.fetch ? { fetch: options.fetch } : {}),
     ...(options.authHeaders === undefined ? {} : { headers: options.authHeaders }),
   });
-  return adaptClient(raw);
+  return adaptClient(raw, options.tenantId ?? crypto.randomUUID());
 }

@@ -3,9 +3,9 @@
  * public SDK. Its types stay private to the adapter and emit no runtime imports.
  */
 import type { ConversationControls, ConversationReply } from "@ever-zero/core";
-import type { EveEvent, EveSession, EveStreamOptions } from "./eve-client.js";
+import { createTurnConsumer, type TurnConsumer, type TurnReceipt } from "@ever-zero/runtime";
+import type { EveEvent, EveSession, EveStreamOptions, SessionHandle } from "./eve-client.js";
 
-import type { SessionHandle } from "./eve-client.js";
 type Receipt = Awaited<ReturnType<SessionHandle["send"]>>;
 
 const outputSchema = {
@@ -71,7 +71,7 @@ function controls(session: SessionHandle): ConversationControls {
 
 /** A read spans whole commits and can include other work. Match both receipt and turn.
  * Only committed reply parts survive retries, forks and aborted model attempts. */
-async function* render(session: SessionHandle, opts: EveStreamOptions): AsyncIterable<EveEvent> {
+async function* render(session: SessionHandle, opts: EveStreamOptions, tenantId: string): AsyncIterable<EveEvent> {
   const { signal, context } = opts;
   const delivery = await session.send(opts.message, {
     signal,
@@ -81,18 +81,27 @@ async function* render(session: SessionHandle, opts: EveStreamOptions): AsyncIte
   });
   const results = new Map<string, unknown>();
   const textParts = new Set<string>();
-  let turn: string | undefined;
+  // Sequence numbers describe normalized frames. The SDK owns the wire cursor.
+  let receipt: TurnReceipt | undefined;
+  let consumer: TurnConsumer<unknown> | undefined;
+  let sequence = 0;
   let handled = false;
   let reply: readonly string[] | undefined;
   for await (const event of delivery.stream({ signal })) {
     if (signal?.aborted) return;
     if (event.type === "delivery.consumed" && event.data.deliveryId === delivery.deliveryId) {
-      turn = event.data.turnId;
+      if (receipt) throw new Error("Duplicate delivery admission.");
+      receipt = {
+        version: 1, tenantId, sessionId: session.id,
+        turnId: event.data.turnId, deliveryId: delivery.deliveryId,
+      };
+      consumer = createTurnConsumer(receipt);
     }
     if (event.type === "delivery.settled" && event.data.deliveryId === delivery.deliveryId) {
-      handled = event.data.outcome === "handled" && !!turn && event.data.turnId === turn;
+      handled = event.data.outcome === "handled" && !!receipt && event.data.turnId === receipt.turnId;
     }
-    if (!turn) continue;
+    if (!receipt || !consumer) continue;
+    const turn = receipt.turnId;
     if (event.type === "turn.settled" && event.data.turnId === turn) {
       if (event.data.outcome === "completed") reply = event.data.reply;
       continue;
@@ -102,31 +111,39 @@ async function* render(session: SessionHandle, opts: EveStreamOptions): AsyncIte
       case "content.delta":
         if (event.data.kind === "text") textParts.add(event.data.partId);
         if (textParts.has(event.data.partId)) {
-          yield { type: "partial", data: { patch: { text: event.data.delta } } };
+          const progress = consumer.push({ receipt, sequence: sequence++, kind: "text", text: event.data.delta });
+          if (progress?.kind === "text") yield { type: "partial", data: { patch: { text: progress.text } } };
         }
         break;
       case "call.requested":
         if (event.data.capability.kind === "tool" && !event.data.capability.hidden) {
-          yield { type: "tool-call", data: { name: event.data.capability.name } };
+          const progress = consumer.push({ receipt, sequence: sequence++, kind: "tool", name: event.data.capability.name });
+          if (progress?.kind === "tool") yield { type: "tool-call", data: { name: progress.name } };
         }
         break;
       case "content.completed":
         if (event.data.kind === "result" && event.data.phase === "reply" && !event.data.interrupted) {
+          if (results.has(event.data.partId)) throw new Error("Duplicate reply part.");
           results.set(event.data.partId, event.data.value);
         }
         break;
     }
   }
   if (signal?.aborted) return;
-  const part = reply?.findLast((id) => results.has(id));
-  if (!handled || !part) throw new Error("The agent did not settle with a structured reply.");
-  yield { type: "result", data: results.get(part) };
+  const parts = reply?.filter((id) => results.has(id));
+  if (!handled || !receipt || !consumer || parts?.length !== 1) {
+    throw new Error("The agent did not settle with a structured reply.");
+  }
+  consumer.push({ receipt, sequence: sequence++, kind: "result", value: results.get(parts[0]!) });
+  consumer.push({ receipt, sequence, kind: "completed" });
+  const result = consumer.finish();
+  if (result.kind === "completed") yield { type: "result", data: result.value };
 }
 
-export function adaptSession(session: SessionHandle): EveSession {
+export function adaptSession(session: SessionHandle, tenantId: string): EveSession {
   return {
     id: session.id,
-    stream: (opts) => render(session, opts),
+    stream: (opts) => render(session, opts, tenantId),
     controls: controls(session),
     async end() { await applyControl(await session.end()); },
   };
