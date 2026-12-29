@@ -26,6 +26,8 @@ export interface StoredTurn extends NativeTurn {
 }
 
 export interface SessionRecord {
+  /** Storage encoding, independent of the optimistic concurrency counter. */
+  readonly format?: 1;
   readonly version: number;
   readonly expiresAt: number;
   readonly ended: boolean;
@@ -85,14 +87,17 @@ export async function sqliteSessionStore(filename: string): Promise<NativeSessio
         const row = get.get(scope, id);
         if (!row) return undefined;
         const data = JSON.parse(String(row.record)) as SessionRecord;
-        if (row.version !== data.version || !Number.isSafeInteger(data.expiresAt) ||
+        if (!data || (data.format !== undefined && data.format !== 1) ||
+            row.version !== data.version || !Number.isSafeInteger(data.expiresAt) ||
             typeof data.ended !== "boolean" || !Array.isArray(data.turns)) {
           throw new Error("Invalid session record");
         }
         return data;
       },
       compareAndSet(scope, id, expected, next) {
-        const serialized = JSON.stringify(next);
+        if (next.format !== undefined && next.format !== 1) throw new Error("Unsupported session format");
+        // Preserve the original revision on read. Upgrade untagged rows only on an authorized write.
+        const serialized = JSON.stringify({ ...next, format: 1 });
         const result = expected === 0
           ? insert.run(scope, id, next.version, serialized)
           : replace.run(next.version, serialized, scope, id, expected);

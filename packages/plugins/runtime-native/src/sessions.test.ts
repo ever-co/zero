@@ -304,3 +304,63 @@ it("keeps an admitted reply after the caller loses its receipt write", async () 
   expect(await session.conversation.recover!(receipt)).toBeUndefined();
   expect(generate).toHaveBeenCalledOnce();
 });
+
+// 059 FR-006. Pin the pre-format encoding independently of the current writer.
+it("upgrades an untagged SQLite session on an authorized write and refuses a future format", async () => {
+  using dir = mkdtempDisposableSync(join(tmpdir(), "zero-upgrade-"));
+  const file = join(dir.path, "previous.db");
+  const { DatabaseSync } = await import("node:sqlite");
+  const { createHash } = await import("node:crypto");
+  const key = createHash("sha256").update('["app","org","caller"]').digest("hex");
+  const expiresAt = Date.now() + 120_000;
+  const previous = {
+    version: 4, ended: false, expiresAt, turns: [
+      { receipt: "saved", message: "first", status: "completed", text: "retained" },
+      { receipt: "waiting", message: "second", status: "awaiting-input",
+        pending: { policyId: "gate", interaction: { id: "input", turnId: "waiting",
+          request: { kind: "approval", prompt: "Proceed?", expiresAt } } } },
+    ],
+  };
+  const old = new DatabaseSync(file);
+  old.exec(`CREATE TABLE ever_zero_sessions (
+    scope TEXT NOT NULL, id TEXT NOT NULL, version INTEGER NOT NULL, record TEXT NOT NULL,
+    PRIMARY KEY (scope, id)
+  ) STRICT, WITHOUT ROWID`);
+  const seed = old.prepare("INSERT INTO ever_zero_sessions VALUES (?, ?, 4, ?)");
+  seed.run(key, "desk", JSON.stringify(previous));
+  const unknown = JSON.stringify({ ...previous, format: 999 });
+  seed.run(key, "future", unknown);
+  old.close();
+
+  const store = await sqliteSessionStore(file);
+  const generate = vi.fn(async () => answer("approved"));
+  const validate = vi.fn(() => true);
+  const worker = (id: string, principal = owner.principal) => makeNativeRuntime(agent(generate), {
+    store, scope: () => ({ ...owner, principal }),
+    interactions: { id, ttlMs: 120_000, request: () => null, validate },
+  });
+  const approve = [{ interactionId: "input", optionId: "approve" }];
+  const current = worker("gate");
+  try {
+    await expect(current.sessions.resumeSession(handle, "future")).rejects.toThrow("Invalid session record");
+    await expect(worker("gate", "other").sessions.resumeSession(handle, "desk")).rejects.toThrow("unavailable");
+    const wrong = await worker("new-policy").sessions.resumeSession(handle, "desk");
+    await expect(wrong.conversation.respond(approve)).rejects.toThrow("Stale");
+    const desk = await current.sessions.resumeSession(handle, "desk");
+    expect(await desk.conversation.recover!("saved")).toMatchObject({ text: "retained" });
+    expect(generate).not.toHaveBeenCalled();
+    expect(validate).not.toHaveBeenCalled();
+    expect(store.load(key, "desk")).toEqual(previous);
+    const approved = await desk.conversation.respond(approve);
+    expect(approved).toMatchObject({ text: "approved", receipt: "waiting" });
+    expect(await desk.conversation.respond(approve)).toEqual(approved);
+    expect(validate).toHaveBeenCalledOnce();
+    expect(generate).toHaveBeenCalledOnce();
+  } finally { store.close(); }
+  const check = new DatabaseSync(file, { readOnly: true });
+  try {
+    const row = check.prepare("SELECT record FROM ever_zero_sessions WHERE id = ?");
+    expect(row.get("future")?.record).toEqual(unknown);
+    expect(JSON.parse(String(row.get("desk")?.record))).toMatchObject({ format: 1, version: 6 });
+  } finally { check.close(); }
+});

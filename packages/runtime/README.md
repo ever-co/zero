@@ -322,3 +322,7 @@ Design refs (in-source): §7, §8, §10, §11, §13.1, §15, §55, §75.3 of the
 ### Surviving an action worker restart
 
 Use `await createSqliteActionLedger({ filename })` for one protected database shared by local workers. Both `createConversationAction` and `createServerAction` accept it. Authenticate every retry. A crash during a mutation leaves a reservation for explicit reconciliation. A failed cache invalidation is separately retryable. See [retention and reconciliation](../../docs/specs/059-agent-operations/durable-ledger.md).
+
+### Redacted conversation spans
+
+Call `traceConversation(controls, telemetry)` when binding a private conversation. The decorator projects shared capabilities, fixed operation names and status. Inspection records cumulative usage when available. It never forwards the caller, prompt, receipt, answer or exception to the exporter. Keep the original session for lifecycle operations. See [telemetry and upgrades](../../docs/specs/059-agent-operations/telemetry.md).

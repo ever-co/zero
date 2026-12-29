@@ -849,6 +849,7 @@ export {
 } from "./deploy/traffic-normalize.js";
 
 // --- Trace: replayable trace, replay, telemetry ---
+export { traceConversation } from "./trace/conversation.js";
 export {
   buildTrace,
   InMemoryTraceSink,

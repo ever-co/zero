@@ -3,14 +3,14 @@
 - [x] T001 Define typed capabilities and require two implementations or report unavailable.
 - [x] T002 Add continuations, session replay and remote delivery tests.
 - [x] T003 Exercise static and dynamic scheduling with two workers.
-- [ ] T004 Add auth, redaction, tracing, storage and upgrade drills.
+- [x] T004 Add auth, redaction, tracing, storage and upgrade drills.
 - [x] T005 Run one scenario across two providers, both languages and both public and private representations.
 
 ## Verification boundaries
 
 - T001 covers the shared conversational contract, [private file input](./conversation-input.md), session inspection and two runtime paths. Capability checks remain mandatory for optional controls.
 - T002 includes session-bound renders, persisted native approvals and questions, [recovery by receipt](./recovery.md), scoped history, cancellation and restart. Native sign-in and budget requests require independent host verification. The local service example verifies a real inline file, token totals and reply recovery. A deterministic transport tests paused service turns. A hosted authentication and approval exercise remains open.
-- T004 covers [caller-bound credentials](./caller-identity.md), scoped reads, two-reader isolation on a running service and [worker interruption](./durable-ledger.md). Test external identity, trace retention and a deployment upgrade separately.
+- T004 covers [caller-bound credentials](./caller-identity.md), scoped reads, two-reader isolation on a running service and [worker interruption](./durable-ledger.md). The [telemetry and upgrade checks](./telemetry.md) cover exporter failure, usage, redaction and a SQLite format upgrade across a pending approval. Test external identity, trace retention and a deployment upgrade separately.
 - T005 runs the [same library application](./reading-desk.md) against native TypeScript sessions, the optional service adapter and the [Rust reading desk](../062-rust-agent/site.md). All three execute the same 17 requests. A separate [private action](./application.md) covers concurrent requests. The [trail guide](../058-portable-web/application.md) demonstrates a browser form with guest sessions.
 - T003 uses independent SQLite connections, expiring leases, fenced completion and stable occurrence IDs. The scheduled queue example exercises a native tick, a durable handoff and two workers. Its local publication deduplicates by operation ID.
 - A `@ever-zero/plugin-runner-workflow` adapter provides run grants, status, cancellation and bidirectional streams. The local fixture supplies dispatch. A worker and external queue still need an end-to-end check.

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { ConversationControls, RuntimeHandle, Session, SessionFacet } from "@ever-zero/core";
-import { createConversationAction, createMemoryActionLedger } from "@ever-zero/runtime";
+import { createConversationAction, createMemoryActionLedger, traceConversation, type Telemetry } from "@ever-zero/runtime";
 import { makeNativeRuntime, memorySessionStore } from "@ever-zero/runtime-native";
 import { z } from "zod";
 import { library, localAnswers, principal, reader } from "./library.js";
@@ -41,6 +41,17 @@ export async function scenario(sessions: SessionFacet, handle: RuntimeHandle) {
   const credentials = new Map<string, string>();
   const receipts = new Map<string, string>();
   const app = library(controls);
+  const traces: { name: string; attributes: Record<string, unknown> }[] = [];
+  const telemetry: Telemetry = {
+    startSpan(name) {
+      const attributes: Record<string, unknown> = {};
+      return {
+        setAttribute(key, value) { attributes[key] = value; },
+        recordException() { attributes.exception = true; },
+        end() { traces.push({ name, attributes }); },
+      };
+    },
+  };
 
   const ask = createConversationAction({
     url: origin + "/ask", action: "ask", binding: randomUUID(), ledger: createMemoryActionLedger(),
@@ -75,7 +86,7 @@ export async function scenario(sessions: SessionFacet, handle: RuntimeHandle) {
       const session = await reader.run(name, () => sessions.openSession(handle));
       owners.set(name, session);
       assert(session.conversation?.inspect);
-      controls.set(name, session.conversation);
+      controls.set(name, traceConversation(session.conversation, telemetry));
       csrf.set(name, randomUUID());
       credentials.set(name, "Bearer " + randomUUID());
     }
@@ -113,6 +124,12 @@ export async function scenario(sessions: SessionFacet, handle: RuntimeHandle) {
       for (const item of step.exclude) assert(!body.includes(item), "unexpected " + item);
     }
     assert.equal(receipts.size, names.length);
+    assert.deepEqual(traces.filter(s => s.name === "conversation.send"),
+      names.map(() => ({ name: "conversation.send", attributes: { outcome: "completed" } })));
+    assert(traces.some(s => s.name === "conversation.inspect"));
+    for (const item of ["private-marker", ...names, ...tokens.values(), ...receipts.values()]) {
+      assert(!JSON.stringify(traces).includes(item));
+    }
     await assert.rejects(app.exportStatic(["/", "/desk"]));
     const after = await app.exportStatic(["/"]);
     assert.deepEqual(after, before);

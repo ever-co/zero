@@ -301,3 +301,7 @@ A policy can also request `sign-in` for a named connection or `budget` with a po
 ### Selecting resources for one turn
 
 Pass `composition` to `makeNativeRuntime` to select the model, instructions, skills, private memory and a searchable catalog after admission. The host decides which tools can be discovered. It checks each use again against validated arguments. With a catalog the inference adapter sees only `catalog_search` and `catalog_call` for this path. See the [host example and limits](../../../docs/specs/063-turn-composition/guide.md).
+
+### Upgrading a session store
+
+The SQLite store reads untagged records and writes format 1 at the next successful update. The concurrency revision is independent of this tag. Unsupported formats fail closed. Keep a backup before upgrading. A pending approval stays bound to its original policy and owner. See the [upgrade drill](../../../docs/specs/059-agent-operations/telemetry.md).
