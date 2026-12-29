@@ -26,3 +26,24 @@ The [file contract](../../docs/specs/062-rust-agent/attachments.md) covers inlin
 For a [release and restore drill](../../docs/specs/059-agent-operations/maintenance.md), set the lifetime on new sessions, join all workers, use `into_store()` and snapshot to a fresh protected file. The stored deadline survives reopening.
 
 Use `Runtime::receipt_for(scope, session, operation)` to resolve the private receipt of an admitted operation. A cleared turn has no recoverable receipt. The [browser contract](../../docs/specs/067-conversation-clients/guide.md) keeps this identifier on the server.
+
+## Private agent tasks
+
+The `tasks` module supplies host-owned delegation with a reviewed roster and a replaceable `TaskJournal`. Enable `sqlite` to share assignments, budget reservations, progress, cancellation and pending notifications with TypeScript workers. The host chooses each prompt and executor. Work does not inherit tools, memory or user credentials automatically.
+
+```rust
+use ever_zero_agent::tasks::{dispatch, Agent, Request, SqliteTasks};
+
+let mut journal = SqliteTasks::open(private_path, &scope, &limits)?;
+let reviewers = [Agent {
+    name: "review", tools: &["read"], delegates: &[], max_steps: 2, cost_per_step: 3,
+}];
+let request = Request { agent: "review", tools: &["read"], steps: 2 };
+let draft = dispatch(&mut journal, &reviewers, Some(assignment_id), None, request, |work| {
+    work.check()?;
+    work.report(10)?;
+    run_private_review(work, excerpt)
+})?;
+```
+
+Supply the authenticated scope, immutable limits and host executor in the application. Check the live policy and `work.check()` before every external effect. Validate any untrusted draft before use. The [worker guide](../../docs/specs/060-agent-delegation/board.md) describes the two-language test, recovery and delivery responsibilities.

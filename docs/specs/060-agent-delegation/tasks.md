@@ -8,4 +8,4 @@
 - [x] T006 Reserve shared steps and cost with two connections. Refuse repeated assignments and policy changes. Verify budget after restart.
 - [x] T007 Persist the narrowed grant and a monotonic progress indicator. Stop a subtree from another worker, isolate siblings and reject late output.
 - [x] T008 Retain terminal notifications until a deduplicating sink accepts them. Simulate an interrupted queue publication, lease takeover and an abandoned assignment.
-- [ ] T009 Exercise TypeScript and Rust workers on the same journal. Race the last reservation, cancel a task across processes, and resume a terminal notification in the other language (FR-010).
+- [x] T009 Exercise TypeScript and Rust workers on the same journal. Race the last reservation, cancel a task across processes, and resume a terminal notification in the other language (FR-010).

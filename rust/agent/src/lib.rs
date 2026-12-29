@@ -9,6 +9,7 @@ mod runtime;
 #[cfg(feature = "sqlite")]
 mod sqlite;
 mod store;
+pub mod tasks;
 
 pub use files::{Attachment, FileInfo, FileInput};
 pub use interaction::{

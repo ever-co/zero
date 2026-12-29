@@ -14,3 +14,19 @@ A worker pulls a board assignment and resolves the task in its own authenticated
 ## Verification
 
 Race two independent SQLite connections for the final reservation. Restart with consumed budget and a completed assignment. Reject an incompatible policy or foreign principal. Cancel a live child and its descendants from a second worker while leaving a sibling available. Exercise a stale completion, a stranded assignment and an interrupted publication. Verify that only one notification reaches a deduplicating queue consumer.
+
+## Rust and TypeScript workers
+
+A host can choose the TypeScript dispatcher or Rust `tasks::dispatch` independently on each worker. The Rust `TaskJournal` trait supports alternate storage. The optional `sqlite` feature includes `SqliteTasks`. The two adapters share the local database format, run identity, reservation units, deadlines in Unix milliseconds and publication keys. Use an absolute path on a private volume with reliable SQLite locking. Set a busy timeout on every connection and keep database transactions short. No transaction spans model execution or a notification callback.
+
+Resolve the same authenticated scope, roster, version and limits in every process. Supply the assignment key and any parent ID from the trusted worker envelope. One authenticated dispatcher may observe a parent admitted by the other. The child's reviewed tools must be a subset of the parent's grant. Never pass a database handle or the full roster to an executor.
+
+A TypeScript executor receives an abort signal. A Rust executor checks `work.check()` at each effect boundary and uses `work.report(percent)` during execution. Supply transport timeouts and cancellation for blocking operations. A completed external effect cannot be undone. On both paths a terminal journal update rejects completion by a cancelled worker. Only the authenticated host receives the return value. Treat it as untrusted.
+
+The interoperability test starts a real Node process while a Rust assignment is running. The TypeScript worker reads the parent's progress, cancels it, simulates a lost publication acknowledgement and reserves the remaining budget. The Rust worker reads that progress and cancels the new assignment. Both reject the late result. Rust retries publication with the original key, then acknowledges the second notice separately.
+
+```sh
+pnpm --filter '@ever-zero/plugin-agent-delegation...' build
+cargo test --locked --all-features --manifest-path rust/agent/Cargo.toml --test tasks
+cargo test --locked --all-features --manifest-path rust/agent/Cargo.toml --test tasks -- --ignored
+```
