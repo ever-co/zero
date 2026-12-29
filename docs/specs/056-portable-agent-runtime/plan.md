@@ -13,7 +13,7 @@ See the [capability map](./capabilities.md) for provider ownership and failure c
 | Memory | 027 has a policy-gated note tool over storage. Notes and factual grounding have different trust and retention needs. | Separate caller scopes, persistent and offline providers, explicit writes and forget, no model instructions from stored bytes. |
 | Execution | 054 hosts bounded server runs. 055 tracks durable jobs. A sandbox is neither a workflow nor a browser trust boundary. | Explicitly selected execution backends, denied egress by default, hard deadlines, resource cleanup, truthful failure. |
 | Web | 003/004 handle cached projection. 009/025 cover APIs and app resources. 028/039 cover route changes and risk. | Serve a public document and a private app interaction at stable routes. Vary representations correctly. No cross-principal reuse. Mutations need independent authorization and replay protection. |
-| Language | The TypeScript runtime and [Rust crate](../../../rust/web/) share request, action admission and stream contracts. | Feed identical valid and adversarial inputs through both implementations in CI. Publish the exact subset supported. |
+| Language | The TypeScript runtime and Rust crate in `rust/web/` share request, action admission and stream contracts. | Feed identical valid and adversarial inputs through both implementations in CI. Publish the exact subset supported. |
 
 ## Delivery order
 

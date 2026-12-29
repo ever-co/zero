@@ -15,4 +15,4 @@ A trusted host can give an authenticated root run a small roster of reviewed age
 
 The host authenticates the root once and supplies an isolated local agent or a grant-bound service session. The execution boundary must enforce its own model and transport limits. A JavaScript budget reservation bounds admission and cannot restrain a misconfigured external billing account. State is private to one live dispatcher. Cross-process resumption, durable storage and a distributed ledger are separate concerns.
 
-Run the package tests with no credentials. Exercise both executors through the same grant, verify rejection before a service prompt is sent, race concurrent reservations and cancellation, and try to reuse closed tools and scopes. See the [host guide](../../../packages/plugins/agent-delegation/README.md).
+Run the package tests with no credentials. Exercise both executors through the same grant, verify rejection before a service prompt is sent, race concurrent reservations and cancellation, and try to reuse closed tools and scopes. See the host guide in `packages/plugins/agent-delegation/README.md`.

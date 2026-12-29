@@ -1,0 +1,44 @@
+/** 056, 059. The only model is a deterministic AI SDK fixture. */
+import { simulateReadableStream } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
+import { defineAgent } from "eve";
+
+const usage = {
+  inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },
+  outputTokens: { total: 1, text: 1, reasoning: 0 },
+};
+const finishReason = { unified: "stop", raw: "stop" } as const;
+const toolsDone = { unified: "tool-calls", raw: "tool-calls" } as const;
+const plan = { type: "Page", props: { label: "local" } };
+
+const model = new MockLanguageModelV4({
+  modelId: "local-test",
+  doGenerate: async () => ({
+    content: [{ type: "text", text: "local-ready" }],
+    finishReason, usage, warnings: [],
+  }),
+  doStream: async options => {
+    // Reply through the structured output tool only when the service offers it.
+    const structured = options.tools?.find(tool => tool.name === "eve__reply");
+    if (structured) {
+      return {
+        stream: simulateReadableStream({ chunks: [
+          { type: "stream-start", warnings: [] },
+          { type: "tool-call", toolCallId: "local-page", toolName: structured.name, input: JSON.stringify({ plan }) },
+          { type: "finish", finishReason: toolsDone, usage },
+        ] }),
+      };
+    }
+    return {
+      stream: simulateReadableStream({ chunks: [
+        { type: "stream-start", warnings: [] },
+        { type: "text-start", id: "p" },
+        { type: "text-delta", id: "p", delta: "local-ready" },
+        { type: "text-end", id: "p" },
+        { type: "finish", finishReason, usage },
+      ] }),
+    };
+  },
+});
+
+export default defineAgent({ model });

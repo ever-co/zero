@@ -171,6 +171,27 @@ export function adaptSession(session: SessionHandle, tenantId: string): EveSessi
     id: session.id,
     stream: (opts) => render(session, opts, tenantId),
     controls: controls(session),
-    async end() { await applyControl(await session.end()); },
+    async end() {
+      // Read from the pre-submission cursor. A one-shot control read can run
+      // before the local worker journals the accepted end.
+      const startIndex = session.state.streamIndex;
+      const signal = AbortSignal.timeout(15_000);
+      const accepted = await session.end({ signal });
+      try {
+        for await (const event of session.stream({ startIndex, follow: true, signal })) {
+          if (event.type !== "delivery.settled" || event.data.deliveryId !== accepted.deliveryId) continue;
+          if (event.data.outcome === "applied" || event.data.outcome === "handled") return;
+          throw new Error("Session end was not applied: " + event.data.outcome);
+        }
+        throw new Error("The session end delivery did not settle.");
+      } catch (error) {
+        // With immediate retention expiry the service can retire its journal
+        // between accepting end and the SDK reading the control settlement.
+        // Never suppress a rejected submission or a different control/read error.
+        if (error instanceof Error && "status" in error && error.status === 410 &&
+            "code" in error && error.code === "session_expired") return;
+        throw error;
+      }
+    },
   };
 }

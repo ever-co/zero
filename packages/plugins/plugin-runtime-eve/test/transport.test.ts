@@ -25,6 +25,9 @@ function scenario(outcome = "handled", value: unknown = { plan }) {
       ended = true;
       return Response.json({ ok: true, sessionId: "s1", deliveryId: "close" });
     }
+    if (ended && outcome.startsWith("expire:") && path.endsWith("/stream")) {
+      return Response.json({ code: outcome.slice(7), error: "Journal retired" }, { status: 410 });
+    }
     if (outcome === "interactive" && stored && path.endsWith("/stream")) {
       return new Response(stored, { headers: {
         "content-type": "application/x-ndjson", "x-eve-session-id": "s1",
@@ -124,6 +127,16 @@ describe("installed service transport", () => {
     expect(calls.filter(c => c.body.message || c.body.answers)).toHaveLength(2);
     await runtime.teardown(h);
     await expect(controls.send("Closed")).rejects.toThrow();
+  });
+
+  it.each(["session_expired", "other_failure"])("only accepts journal expiry after an admitted end (%s)", async code => {
+    const { runtime, ctx } = scenario("expire:" + code);
+    const h = await runtime.boot(ctx);
+    const s = await runtime.sessions.openSession(h);
+    const result = runtime.sessions.closeSession(s);
+    if (code === "session_expired") await expect(result).resolves.toBeUndefined();
+    else await expect(result).rejects.toMatchObject({ status: 410, code });
+    await runtime.teardown(h);
   });
 
   it.each(["failed", "refused", "awaiting-input"])("rejects %s deliveries", async (outcome) => {

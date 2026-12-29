@@ -117,7 +117,7 @@ export function createSupervisedService(options: SuperviseOptions): EveServiceSu
   let longLived: SpawnedChild | undefined;
   let reaped = false;
 
-  /** Build the child env: the parent env PLUS the by-name model/route secrets (resolved, never inlined). */
+  /** Pass only the process settings needed by the CLI and the two named service credentials. */
   function childEnv(): Record<string, string> {
     const env: Record<string, string> = {};
     // Do not hand unrelated credentials or NODE_OPTIONS to a child.

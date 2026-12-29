@@ -17,6 +17,12 @@ License: **Apache-2.0** — the whole framework, including the `@ever-zero/plugi
 
 ---
 
+## Sites, applications and agents
+
+Start with [document routes and static export](docs/specs/058-portable-web/documents.md). Keep private mutations behind [server actions](docs/specs/058-portable-web/actions.md) and connect a [conversation](docs/specs/059-agent-operations/application.md) to an authorized session. The [integration catalog](docs/specs/057-optional-integrations/guide.md) is available offline with `0 integrations list`. Run the [local agent example](examples/agent-loopback/) to try an authenticated service turn without cloud credentials.
+
+TypeScript and [Rust](rust/web/) share request, route, action admission and stream fixtures. TypeScript currently hosts rendering, plugins and application execution. See the [roadmap](docs/specs/056-portable-agent-runtime/plan.md) for supported boundaries and pending verification.
+
 ## 💡 The thesis
 
 A traditional web framework asks you to *author the response*: you write components, routes,
@@ -113,7 +119,7 @@ The table above highlights the core families; `packages/plugins/` ships **more**
 - **Deploy targets** — beyond `deploy-node`/`deploy-vercel`/`deploy-cloudflare`: `deploy-aws`, `deploy-azure`, `deploy-digitalocean`, `deploy-kubernetes`, `deploy-container`.
 - **Client execution tier** — `client-detect`, `client-sandbox-quickjs`, `client-sandbox-ses` (the governed client boundary of spec 026).
 - **Render engines** — `render-react`, `render-mobile` (the `RenderEngineRef` seam beside `kit-html`).
-- **Runners & sandboxes** — `runner-rivet`, `runner-temporal` (durable execution, spec 055) and `sandbox-agentos`, `sandbox-vercel` (spec 054).
+- **Runners & sandboxes** — `runner-rivet`, `runner-temporal`, `runner-workflow` (durable execution, spec 055) and `sandbox-agentos`, `sandbox-vercel`, `sandbox-e2b`, `sandbox-daytona` (spec 054).
 - **Secrets providers** — `provider-secrets-ever`, `provider-secrets-ever-one` (Ever One's hosted store), `provider-secrets-doppler`, `provider-secrets-github` (secrets-by-name resolution).
 - **Grounding, logs, traffic & compliance** — `grounding-data-repo`, `logs`, `traffic-prerender`, `shadow`, `compliance-sec`, `runtime-native`.
 - **Opt-in guest runtimes** — `plugin-runtime-eve`, `plugin-runtime-flue`, `plugin-opengap` (never a default; each an opt-in integration behind `AgentRuntimeRef`).

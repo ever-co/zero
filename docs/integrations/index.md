@@ -97,6 +97,10 @@ secrets:                              # NAMES only — never values (Principle 9
   model: AI_GATEWAY_API_KEY
 ```
 
+## Installable agent integrations
+
+Use the [optional integration guide](../specs/057-optional-integrations/guide.md) to choose among channels, connections, extensions, memory engines and instrumentation. `0 integrations list` reads the offline catalog. Use `0 integrations plan <id>` to inspect one item before installation. Read the [service provider guide](./runtime-eve.md) for an attached or supervised deployment.
+
 ## Available integrations
 
 Zero ships the following opt-in integrations. Each is documented in full in its own
@@ -128,7 +132,7 @@ default**; **Eve** and **Flue** are two **opt-in guest runtimes**, each shipping
 implementation of the runtime seam behind the same contract. They differ only in **how** the
 external engine is integrated:
 
-- **Eve** has **no public in-process API**, so the plugin **supervises a running Eve service**
+- The **Eve provider** connects to or supervises a running service
   and drives it through Eve's public client (`eve` / `eve/client`) and the stable `/eve/v1`
   protocol — `subprocess` / `attach` / `remote` run modes. "Ready" is gated on a real Eve
   health response; a base URL is never fabricated. Because an Eve agent's authored unit is

@@ -12,4 +12,4 @@
 - T002 includes session-bound renders, persisted native approvals and questions, [recovery by receipt](./recovery.md), scoped history, cancellation and restart. The installed client uses a deterministic transport for remote deliveries. A hosted authentication and approval exercise remains open.
 - T005 includes one [private action](./application.md) run against both TypeScript providers. TypeScript and Rust share admission, routing and stream cases. Rust execution of the full application remains open.
 - T003 uses independent SQLite connections, expiring leases, fenced completion and stable occurrence IDs. Hosts drive the tick and deduplicate downstream effects.
-- A [Workflow runner](../../../packages/plugins/runner-workflow/README.md) provides run grants, status, cancellation and bidirectional streams. The local fixture supplies dispatch. A worker and external queue still need an end-to-end check.
+- A `@ever-zero/plugin-runner-workflow` adapter provides run grants, status, cancellation and bidirectional streams. The local fixture supplies dispatch. A worker and external queue still need an end-to-end check.
