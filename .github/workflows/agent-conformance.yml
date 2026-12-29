@@ -82,6 +82,11 @@ jobs:
           pnpm --filter @ever-zero/plugin-conversation-client test
           cargo +stable test --locked --manifest-path rust/examples/site-agent/Cargo.toml -- --ignored
           pnpm --filter @ever-zero-example/agent-loopback exec tsx src/export.ts "$RUNNER_TEMP/reading-desk.json"
+      - name: Bundle and mount five private clients in Chromium
+        timeout-minutes: 10
+        run: |
+          pnpm --filter @ever-zero/plugin-conversation-client exec playwright install --with-deps chromium --only-shell
+          pnpm --filter @ever-zero/plugin-conversation-client run test:browser
       - name: Check the same application on native and service sessions
         timeout-minutes: 10
         run: pnpm --filter @ever-zero-example/agent-loopback start

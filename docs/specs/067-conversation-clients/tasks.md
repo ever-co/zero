@@ -6,4 +6,5 @@
 - [x] T004 Exercise the same state with optional React, Vue, Svelte and Solid bindings. Verify subscription cleanup.
 - [x] T005 Send to the Rust reading desk, test a retry and confirm the private transcript contains one question.
 - [x] T006 Add authenticated Rust progress and controls. Restore an operation without sending it. Bind a reply to the current prompt and reject attempts to act on a different operation. Test cancellation on an active generation, replay, clearance and cross-reader denial.
-- [ ] T007 Exercise framework build integrations and hosted identity with isolated test accounts.
+- [x] T007 Build plain JavaScript, React, Vue, Svelte and Solid clients against the published entry points. Run each in Chromium on loopback with an authenticated action, escaped text and recovery after reload.
+- [ ] T008 Verify hosted application routing and identity with isolated test accounts.

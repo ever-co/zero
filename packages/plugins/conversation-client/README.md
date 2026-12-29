@@ -32,3 +32,15 @@ Generate a fresh random operation key per question. Store it privately before se
 A view releases its subscription when unmounted. The host owns store lifetime. Create one store per authenticated reader and thread. For server rendering, use request-local state and hydrate from the same initial value.
 
 See the [host and client guide](../../../docs/specs/067-conversation-clients/guide.md) for private actions, interruption and provider capabilities.
+
+## Check the browser bindings
+
+From the repository root, build this workspace package and its dependencies. Install the matching Playwright headless browser for development. Run the five client fixtures with the workspace package manager.
+
+```sh
+pnpm --filter '@ever-zero/plugin-conversation-client...' build
+pnpm --filter @ever-zero/plugin-conversation-client exec playwright install chromium --only-shell
+pnpm --filter @ever-zero/plugin-conversation-client run test:browser
+```
+
+The test compiles the browser entry points separately. Each fixture mounts its own subscription, submits an authenticated question on an ephemeral loopback host and reloads the document. The test checks that untrusted markup stays text, recovery reads the original answer and one question produces one inference. The client entry points and Playwright runner are under `test/browser` in the source repository.

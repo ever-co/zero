@@ -44,3 +44,9 @@ Enable the Rust web crate's `conversation` feature and bind `ConversationAction:
 This configuration needs no SQLite dependency. Each native session preserves its own operation digests. `Runtime::receipt_for` maps an original operation to the current private receipt and ignores cleared turns. A completed answer is recovered from the same receipt. A changed question under the same key conflicts. A prompt accepts one decision and a late decision receives a conflict. After a response timeout, read the operation again to learn its state. For cross-worker mutation replay, mount a separate [action ledger](../059-agent-operations/portable-receipts.md).
 
 The loopback example uses a synchronous listener. A concurrent host is required to interrupt a running generation over HTTP. The Rust worker test stops an active generation in a separate thread and verifies that a late response cannot replace the cancellation.
+
+## Verify a browser build
+
+Run `pnpm --filter @ever-zero/plugin-conversation-client run test:browser` after building the package and installing the matching Playwright Chromium headless shell. Five small application entry points live in the package's `test/browser` directory. They import the published JavaScript surfaces. Each build checks that the other view bindings stayed out of its bundle.
+
+The loopback host supplies an HttpOnly cookie and a page-specific anti-forgery token. A browser submits the form and renders an answer containing literal markup. A fresh document restores the same answer using only the original operation key. The server verifies one posted question and one generation. Run the same exercise through your own deployed router and identity service before enabling hosted traffic.
