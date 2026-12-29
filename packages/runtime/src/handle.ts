@@ -16,6 +16,7 @@
 
 import { DEGRADED_HEADER } from "@ever-zero/core";
 import { decideWebRequest, type WebRoutes, type WebDecision } from "./web/policy.js";
+import type { DocumentHost } from "./web/routes.js";
 import { RuntimeError } from "./errors.js";
 import type { RuntimeHookable } from "./hooks.js";
 import { ingress } from "./pipeline/ingress.js";
@@ -59,6 +60,7 @@ export type RouteBuildStatus =
 export type BuildStateResolver = (route: string) => RouteBuildStatus;
 
 export interface ConductorDeps {
+  documents?: DocumentHost;
   webRoutes?: WebRoutes;
   stages: BoundStages;
   telemetry: Telemetry;
@@ -109,17 +111,26 @@ export function makeConductor(deps: ConductorDeps): (raw: Request) => Promise<Re
       // 1 · Ingress — terminate + parse.
       ctx = await withSpan(telemetry, "stage.ingress", {}, () => ingress(ctx));
       const path = ctx.parsed?.path;
-      if (deps.webRoutes && path && Object.hasOwn(deps.webRoutes, path)) {
+      if (deps.documents) {
+        if (!path) return rejectedDocument(400);
+        const match = deps.documents.table.resolve(path);
+        if (match.status !== 200) return rejectedDocument(match.status);
+        ctx.document = match;
+      }
+      if (path && (ctx.document || (deps.webRoutes && Object.hasOwn(deps.webRoutes, path)))) {
         const decision = decideWebRequest({
           method: raw.method,
           accept: raw.headers.get("accept"),
           credentials: raw.headers.has("authorization") || raw.headers.has("cookie"),
-          privateRoute: deps.webRoutes[path] !== "public",
+          privateRoute: (ctx.document?.access ?? deps.webRoutes?.[path]) !== "public",
         });
         if (decision.status !== 200) {
           return webResponse(new Response(null, { status: decision.status }), decision);
         }
         ctx.web = decision;
+        if (ctx.document?.access === "private" && await deps.documents?.authorize?.(raw, ctx.document) !== true) {
+          return rejectedDocument(403);
+        }
       }
       // 2 · Resolve — classify + normalize → RenderRequest (cohort-aware when an auth source is bound).
       ctx = await withSpan(telemetry, "stage.resolve", {}, () => resolveStage(ctx));
@@ -183,6 +194,10 @@ export function makeConductor(deps: ConductorDeps): (raw: Request) => Promise<Re
       return webResponse(errorResponse(err), ctx.web);
     }
   };
+}
+
+function rejectedDocument(status: 400 | 403 | 404): Response {
+  return new Response(null, { status, headers: { "cache-control": "private, no-store" } });
 }
 
 /** Apply cache and method semantics to every document path, including errors and skeletons. */

@@ -22,6 +22,7 @@
 import { asRuntimeError, RuntimeError } from "../errors.js";
 import { enforceLinkIntegrity } from "../links/integrity.js";
 import type { ManifestResolver } from "../links/manifest.js";
+import type { KitSchema } from "./validate.js";
 import { asGatePass } from "../placement/contracts.js";
 import type {
   ClientExecution,
@@ -56,6 +57,7 @@ export interface PlacementPolicy {
 }
 
 export interface ProjectDeps {
+  layoutSchema?: KitSchema;
   render: RenderEngine;
   manifest: ManifestResolver;
   /**
@@ -102,6 +104,20 @@ export function makeProject(deps: ProjectDeps) {
     try {
       // Link integrity: repair/drop dangling links before the plan reaches a client (FR-019).
       const { plan: safePlan } = enforceLinkIntegrity(ctx.plan, deps.manifest);
+      // Compose only at projection. Cache the original plan so layouts never accumulate on hits.
+      let documentPlan = safePlan;
+      if (ctx.document?.layouts.length) {
+        let ir = safePlan.ir;
+        // Check each component as the root, even for kits whose root validator is shallow.
+        for (const type of ctx.document.layouts.toReversed()) {
+          ir = { type, props: {}, children: [ir] };
+          const check = await deps.layoutSchema?.["~standard"].validate(ir);
+          if (!check || check.issues) {
+            throw new RuntimeError("projection-failed", "Invalid document layout", { stage: "project" });
+          }
+        }
+        documentPlan = { ...safePlan, ir };
+      }
 
       // PLACEMENT (026 §58.2): decide WHERE the (gate-cleared) output runs, around the projection.
       // The plan that crossed validate IS the cleared output; we brand it a GatePass for the decider
@@ -109,7 +125,7 @@ export function makeProject(deps: ProjectDeps) {
       // decision changes WHERE, never WHAT: for the default (server-edge) the projection is identical.
       let placement: PlacementDecision | undefined;
       if (deps.placement) {
-        const cleared = asGatePass(safePlan, placementPolicy.requiredProfileFor(ctx));
+        const cleared = asGatePass(documentPlan, placementPolicy.requiredProfileFor(ctx));
         placement = deps.placement.decide(
           cleared,
           placementPolicy.profileFor(ctx),
@@ -124,7 +140,7 @@ export function makeProject(deps: ProjectDeps) {
       // the kit's renderer registry; otherwise — no policy, no `lower`, or an unshipped mode that the
       // engine resolves to `undefined` — fall back to the bare `project` (byte-identical to today, and
       // the documented Q1 safe-fallback for unshipped modes). Mode changes the target, never the audience.
-      const projection = await lowerForMode(deps, safePlan, ctx);
+      const projection = await lowerForMode(deps, documentPlan, ctx);
 
       const next: PipelineContext = {
         ...ctx,

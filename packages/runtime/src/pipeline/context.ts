@@ -10,6 +10,7 @@
 
 import type { CacheProbeResult } from "../cache/two-layer.js";
 import type { WebDecision } from "../web/policy.js";
+import type { DocumentMatch } from "../web/routes.js";
 import type {
   CacheHit,
   CacheKey,
@@ -55,6 +56,7 @@ export interface CacheHitInfo {
 export interface PipelineContext {
   /** Accepted document request only. Rejections never reach resolution or grounding. */
   web?: Extract<WebDecision, { status: 200 }>;
+  document?: DocumentMatch;
   /** The raw request (stage 1 input). */
   raw: Request;
   /**

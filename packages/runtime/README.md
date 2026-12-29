@@ -11,6 +11,11 @@
 
 ## Negotiated document routes
 
+Use [`createDocumentApplication`](../../docs/specs/058-portable-web/documents.md) for a complete
+table of static and parameterized paths. Its `resolve` method returns typed parameters.
+Private matches need an explicit host grant. Nested kit layouts apply at projection and
+`exportStatic` builds the tier-zero HTML, JSON and Markdown tables for concrete public paths.
+
 An application host can opt individual paths into the [web contract](../../docs/specs/058-portable-web/spec.md).
 
 ```ts

@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub mod actions;
+pub mod routes;
 pub mod turn;
 
 #[derive(Debug, Copy, Clone)]
