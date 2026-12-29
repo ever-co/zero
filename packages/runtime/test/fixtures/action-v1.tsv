@@ -1,0 +1,24 @@
+case	method	origin	tenant	principal	grants	csrf	key	status
+authorized	POST	https://app.test	a	u	read,save	1	op-1	200
+method	GET	https://app.test	a	u	save	1	op-1	405
+head	HEAD	-	-	-	-	0	-	405
+delete	DELETE	-	-	-	-	0	-	405
+missing-origin	POST	-	a	u	save	1	op-1	403
+opaque	POST	null	a	u	save	1	op-1	403
+subdomain	POST	https://other.app.test	a	u	save	1	op-1	403
+origin-suffix	POST	https://app.test.other	a	u	save	1	op-1	403
+scheme	POST	http://app.test	a	u	save	1	op-1	403
+port	POST	https://app.test:8443	a	u	save	1	op-1	403
+anonymous	POST	https://app.test	-	-	-	0	-	401
+missing-tenant	POST	https://app.test	-	u	save	1	op-1	401
+missing-principal	POST	https://app.test	a	-	save	1	op-1	401
+invalid-tenant	POST	https://app.test	a b	u	save	1	op-1	401
+no-grant	POST	https://app.test	a	u	-	1	op-1	403
+wrong-grant	POST	https://app.test	a	u	save-all,read	1	op-1	403
+wildcard-grant	POST	https://app.test	a	u	*	1	op-1	403
+missing-csrf	POST	https://app.test	a	u	save	0	op-1	403
+missing-key	POST	https://app.test	a	u	save	1	-	400
+duplicate-header	POST	https://app.test	a	u	save	1	one,two	400
+bad-key	POST	https://app.test	a	u	save	1	a b	400
+long-key	POST	https://app.test	a	u	save	1	aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa	400
+key-symbols	POST	https://app.test	a	u	save	1	op:2-1_A.x	200
