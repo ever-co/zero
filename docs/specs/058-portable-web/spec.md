@@ -40,4 +40,24 @@ idempotency key shape. The TypeScript handler additionally validates the JSON bo
 the operation, deduplicates concurrent requests and invalidates affected public views.
 Host-owned authentication, business authorization and durable effect storage remain required.
 
+## Document routes v1
+
+See [Document applications](./documents.md) for a working host configuration and export instructions.
+
+1. A host may opt into a closed table of public and private URL patterns. Compile the table
+   once with the existing route manifest. A literal segment outranks a parameter at the first
+   differing position. Reject ambiguous shapes and duplicate parameter names at boot.
+2. Resolve a canonical pathname to a typed parameter map and an ordered list of layout
+   components. Reject malformed escapes, traversal, encoded separators and ambiguous aliases.
+   Return 400 for malformed paths and 404 for unmapped paths before invoking the agent.
+3. Require an explicit host grant for private routes before grounding. Isolate the render
+   even when the caller uses a session mechanism outside HTTP credentials.
+4. Wrap the validated document with the declared layout components from inner to outer.
+   Validate the composed plan and keep the original plan in the cache so a hit never nests
+   the same layout twice. All negotiated representations consume the same layout structure.
+5. Export only an explicit finite list of public paths. Produce stable ordering and the
+   existing tier-zero route and audience tables. Rejection, private responses, redirects,
+   missing representations or failed rendering must stop the export without returning a
+   partially publishable artifact. Export never writes to the data repo.
+
 [Turn stream contract](./turn-stream.md) · [Delivery plan](../056-portable-agent-runtime/plan.md) · [Acceptance tasks](./tasks.md)

@@ -2,6 +2,11 @@
 
 This crate implements [web contract v1](../../docs/specs/058-portable-web/spec.md) for a document route that the host has already matched and authorized. It has no dependencies. It covers representation selection, public versus isolated dispatch, GET, HEAD and rejection before rendering. The complete rendering pipeline, agent plugins, cache and deployment remain TypeScript features.
 
+Use [`routes::DocumentTable`](../../docs/specs/058-portable-web/documents.md) to compile an
+application manifest, match canonical paths, extract parameters and select public export paths.
+Compose layouts with `DocumentMatch::compose` and your host's typed component constructor.
+The host must authorize private matches and validate composed plans.
+
 For host-owned POST endpoints, use [`actions::authorize_action`](../../docs/specs/058-portable-web/actions.md)
 after authenticating the caller and verifying the session-bound CSRF token. A successful
 admission permits schema validation. The application still owns business authorization,

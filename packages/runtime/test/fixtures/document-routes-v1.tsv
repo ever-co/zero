@@ -1,0 +1,10 @@
+pattern	access	layouts
+/jobs/:id	public	Site,Jobs
+/	public	Site
+/jobs/new	private	App
+/teams/:team/members/:id	private	App,Team
+/docs/:page	public	Site,Docs
+/docs	public	Site
+/articles/:slug/view	public	Site,Article
+/articles/latest/:part	public	Site,Latest
+/plain	public	-
