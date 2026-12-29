@@ -40,6 +40,7 @@ jobs:
           cargo +stable clippy --locked --all-targets --all-features -- -D warnings
           cargo +stable test --locked
           cargo +stable test --locked --all-features
+          cargo +stable test --locked --features conversation --test conversation
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:

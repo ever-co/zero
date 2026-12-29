@@ -8,6 +8,7 @@ description = "Portable request policy and document dispatch for Ever Zero"
 
 [features]
 default = []
+conversation = ["dep:ever-zero-agent"]
 transfer = ["sqlite", "dep:ever-zero-agent"]
 sqlite = ["dep:rusqlite", "dep:sha2", "dep:uuid"]
 

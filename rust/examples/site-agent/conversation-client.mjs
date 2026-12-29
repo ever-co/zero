@@ -10,7 +10,7 @@ const home = await desk();
 assert.equal(home.status, 200);
 await home.text();
 const transport = actionTransport({
-  url: origin + "/ask",
+  url: origin + "/ask", controls: ["view", "respond", "cancel"],
   csrf: () => home.headers.get("x-csrf-token"),
   fetch(request) {
     // Node supplies the test identity and same-origin header. A browser supplies its own origin.
@@ -28,7 +28,22 @@ for (let i = 0; i < 2; i++) {
 }
 await store.send("Changed", "ask-garden");
 assert.equal(store.getSnapshot().status, "conflict");
-assert.equal(transport.view, undefined);
-assert.equal(transport.cancel, undefined);
 store.dispose();
 assert.match(await (await desk()).text(), /Questions submitted: 1/);
+const restored = createConversationStore(transport);
+await restored.resume("ask-garden");
+assert.equal(restored.getSnapshot().text, "The garden closes at sunset.");
+await restored.resume("unknown");
+assert.equal(restored.getSnapshot().status, "missing");
+await restored.send("Review first: When does the garden close?", "review");
+restored.dispose();
+const next = createConversationStore(transport);
+await next.resume("review");
+const prompt = next.getSnapshot().prompts[0];
+assert.equal(prompt.kind, "approval");
+await next.respond({ interactionId: prompt.id, optionId: "approve" });
+assert.equal(next.getSnapshot().text, "The garden closes at sunset.");
+await next.resume("review");
+assert.equal(next.getSnapshot().status, "completed");
+next.dispose();
+assert.match(await (await desk()).text(), /Questions submitted: 2/);

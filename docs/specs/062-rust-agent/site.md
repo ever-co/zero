@@ -31,3 +31,5 @@ access to reader profiles, credentials or other readers' exchanges.
 The example uses a process-local store. It demonstrates admission and isolation.
 Deployment identity, transport security, storage retention, model selection,
 abuse controls and public hosting remain host responsibilities.
+
+The [optional conversation actions](../067-conversation-clients/guide.md#mount-rust-actions) add recovery and pending input without changing the original reading desk request sequence. The JavaScript transport runs against a real Rust loopback listener in the interoperability check.

@@ -5,4 +5,5 @@
 - [x] T003 Exercise a real native session and a local service session, including disconnection, recovery and an explicit response to a prompt.
 - [x] T004 Exercise the same state with optional React, Vue, Svelte and Solid bindings. Verify subscription cleanup.
 - [x] T005 Send to the Rust reading desk, test a retry and confirm the private transcript contains one question.
-- [ ] T006 Add authenticated Rust progress and controls. Exercise framework build integrations and hosted identity with isolated test accounts.
+- [x] T006 Add authenticated Rust progress and controls. Restore an operation without sending it. Bind a reply to the current prompt and reject attempts to act on a different operation. Test cancellation on an active generation, replay, clearance and cross-reader denial.
+- [ ] T007 Exercise framework build integrations and hosted identity with isolated test accounts.

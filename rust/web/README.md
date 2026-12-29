@@ -59,3 +59,5 @@ Enable the optional `sqlite` feature for [portable private action receipts](../.
 Enable `transfer` for [reviewed handoff](../../docs/specs/059-agent-operations/transfer.md) between two native conversations with a shared SQLite receipt. The feature adds the Rust agent dependency. Both agent execution and receipt storage remain optional for a document-only host.
 
 Use `with_site` to enable [metadata, redirects and fallback pages](../../docs/specs/058-portable-web/site.md) for a document application. Static HTML uses the same validated page settings. JSON and Markdown remain independent.
+
+The `conversation` feature adds [private actions](../../docs/specs/067-conversation-clients/guide.md#mount-rust-actions) without requiring SQLite. Bind identity and CSRF on the host. Map the four grants independently.

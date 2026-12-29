@@ -102,6 +102,7 @@ dependencies = [
 name = "ever-zero-web"
 version = "0.1.0"
 dependencies = [
+ "ever-zero-agent",
  "http",
  "serde",
  "serde_json",

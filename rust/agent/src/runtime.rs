@@ -433,6 +433,24 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
         self.generate(address, row, None, recorded, &files)
     }
 
+    /// 067 FR-006. Resolve a host operation only inside the current private binding.
+    /// No message, model call or new admission is needed for recovery.
+    pub fn receipt_for(
+        &self,
+        scope: &Scope,
+        session: &str,
+        key: &str,
+    ) -> Result<Option<String>, Error> {
+        checked(key, 256)?;
+        let key: [u8; 32] = Sha256::digest(key.as_bytes()).into();
+        let row = self.current(&scope.key(session)?)?;
+        Ok(row
+            .turns
+            .into_iter()
+            .find(|t| t.key == key && !matches!(t.state, State::Forgotten))
+            .map(|t| t.receipt))
+    }
+
     /// The caller can inspect a prompt only under the policy that issued it.
     pub fn pending(&self, scope: &Scope, session: &str) -> Result<Option<Interaction>, Error> {
         let row = self.current(&scope.key(session)?)?;

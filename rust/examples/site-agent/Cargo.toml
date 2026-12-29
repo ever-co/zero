@@ -7,7 +7,7 @@ publish = false
 description = "Loopback library website with scoped in-process question answering"
 
 [dependencies]
-ever-zero-web = { path = "../../web" }
+ever-zero-web = { path = "../../web", features = ["conversation"] }
 ever-zero-agent = { path = "../../agent" }
 http = "1.6.0"
 serde = { version = "1.0.230", features = ["derive"] }

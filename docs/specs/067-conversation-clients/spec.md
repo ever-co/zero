@@ -13,6 +13,10 @@ A web application needs to ask an agent a question, show progress and reconnect 
 
 [Host setup and browser lifecycle](./guide.md) · [Acceptance tasks](./tasks.md)
 
+## Rust host requirements
+
+Choose the conversation feature independently from SQLite. A caller supplies the authenticated scope and a fixed session binding. Look up the original operation through the session's stored idempotency digest. A missing, cleared or foreign operation can never select the newest turn. Admit each action with its own grant and the same origin and CSRF checks as the question route. Return only the browser view. Do not send a receipt, private file, sign-in connection or token budget to the browser. A host must check pending input at the time of response and retain the runtime's version and expiry checks.
+
 ## Delivery order
 
 1. Define the browser contract and reuse the private action checks on the host. Keep site rendering independent of any UI dependency.

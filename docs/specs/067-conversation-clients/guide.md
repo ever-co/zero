@@ -36,3 +36,11 @@ Recheck membership in `authenticate` even for cached mutations. Resolve the sess
 The shared store handles one active question at a time. It does not own the transcript, browser storage, user authentication or provider routing. Keep a private application page for history. Session providers can support additional operations that a particular browser host leaves disabled.
 
 [Acceptance tasks](./tasks.md) · [Reading desk](../059-agent-operations/reading-desk.md) · [Private session input](../059-agent-operations/conversation-input.md)
+
+## Mount Rust actions
+
+Enable the Rust web crate's `conversation` feature and bind `ConversationAction::{Send, View, Respond, Cancel}` to the four POST routes above. The fixed grants are `ask`, `ask.view`, `ask.respond` and `ask.cancel`. Authenticate the principal and compare the origin, method and CSRF token before consuming the body. Enforce JSON media type and reject duplicate headers. Pass the action authorization, selected runtime, authenticated scope, fixed session name and bounded JSON body to `execute`. It rechecks admission and identity. Return successful JSON directly with `Cache-Control: private, no-store`. Use the returned error status without exposing diagnostics.
+
+This configuration needs no SQLite dependency. Each native session preserves its own operation digests. `Runtime::receipt_for` maps an original operation to the current private receipt and ignores cleared turns. A completed answer is recovered from the same receipt. A changed question under the same key conflicts. A prompt accepts one decision and a late decision receives a conflict. After a response timeout, read the operation again to learn its state. For cross-worker mutation replay, mount a separate [action ledger](../059-agent-operations/portable-receipts.md).
+
+The loopback example uses a synchronous listener. A concurrent host is required to interrupt a running generation over HTTP. The Rust worker test stops an active generation in a separate thread and verifies that a late response cannot replace the cancellation.

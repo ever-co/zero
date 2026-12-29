@@ -24,3 +24,5 @@ Use [native continuations](../../docs/specs/062-rust-agent/continuations.md) for
 The [file contract](../../docs/specs/062-rust-agent/attachments.md) covers inline text evidence and replay. A provider explicitly opts in through `accepts_files`. Use `send_files` for current input and `files` for retained descriptors.
 
 For a [release and restore drill](../../docs/specs/059-agent-operations/maintenance.md), set the lifetime on new sessions, join all workers, use `into_store()` and snapshot to a fresh protected file. The stored deadline survives reopening.
+
+Use `Runtime::receipt_for(scope, session, operation)` to resolve the private receipt of an admitted operation. A cleared turn has no recoverable receipt. The [browser contract](../../docs/specs/067-conversation-clients/guide.md) keeps this identifier on the server.

@@ -45,7 +45,7 @@ Invoke-RestMethod "$origin/ask" -Method Post -Headers $headers -ContentType 'app
 Use the same key for an identical retry. Start a new question with a new key.
 The request body never selects a reader, tenant, provider or session. Authentication,
 origin, grants and CSRF are checked before every delivery, including a retry.
-Only the answer returns to the client. The private desk shows the latest exchange
+Only the answer or a private prompt view returns to the client. The private desk shows the latest exchange
 and the number of submitted questions.
 
 The [reading desk scenario](../../../docs/specs/059-agent-operations/reading-desk.md) shares 17 public and private requests with the two TypeScript runtime paths.
@@ -58,3 +58,5 @@ Run `cargo run --quiet --locked -- files` to print the public site as a file tab
 The [library site settings](../../../docs/specs/058-portable-web/library-site-v1.json) supply the page metadata, private noindex policy, missing and error text. Visit `/library` to follow the local redirect to `/`.
 
 After building `@ever-zero/plugin-conversation-client`, run `cargo test --locked -- --ignored` here to check private question delivery through the JavaScript action transport over loopback HTTP. The server uses an ephemeral address and a disposable reader. The test verifies replay and changed-input conflict.
+
+The server also mounts `/ask/view`, `/ask/respond` and `/ask/cancel`. Try a message beginning with `Review first: ` to request confirmation before answering. This is a practice interaction and grants no new access. The HTTP test restores a pending prompt in a new store, accepts the answer and recovers it. The listener processes one request at a time. Test interruption with concurrent workers using the [Rust web crate](../../web/README.md).

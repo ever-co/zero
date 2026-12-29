@@ -1,18 +1,21 @@
 use crate::library::{ARTICLE, Conversations, Library, Reader, SESSION, documents};
-use ever_zero_agent::{Error, ExtractiveAgent, MemoryStore, Runtime, Scope};
+use ever_zero_agent::{
+    Answer, Error, ExtractiveAgent, InputKind, InputRequest, Interaction, InteractionContext,
+    InteractionPolicy, MemoryStore, Runtime, Scope,
+};
+use ever_zero_web::conversation::ConversationAction;
 use ever_zero_web::{
     actions::{ActionAuthorization, ActionIdentity, authorize_action},
     application::{DocumentApplication, DocumentArtifact},
 };
 use http::{HeaderValue, Method, Request, Response, header};
-use serde::Deserialize;
 use std::io::{self, Read};
 use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use uuid::Uuid;
 
 const TENANT: &str = "central";
-const ACTION: &str = "ask";
+
 const MAX_BODY: usize = 65_536;
 
 struct Member {
@@ -29,11 +32,29 @@ pub struct Site {
     conversations: Arc<Conversations>,
 }
 
+/// Optional practice exercise. It never grants access to a tool or a private page.
+struct Review;
+impl InteractionPolicy for Review {
+    fn request(&self, ctx: &InteractionContext<'_>) -> Result<Option<InputRequest>, Error> {
+        Ok(ctx
+            .message
+            .starts_with("Review first: ")
+            .then(|| InputRequest {
+                prompt: "Submit this question to the reading desk?".into(),
+                kind: InputKind::Approval,
+            }))
+    }
+    fn validate(&self, _: &InteractionContext<'_>, _: &Interaction, answer: &Answer<'_>) -> bool {
+        matches!(answer, Answer::Option("approve"))
+    }
+}
+
 fn agent() -> Arc<Conversations> {
-    Arc::new(Runtime::new(
-        ExtractiveAgent::new(ARTICLE),
-        MemoryStore::default(),
-    ))
+    Arc::new(
+        Runtime::new(ExtractiveAgent::new(ARTICLE), MemoryStore::default())
+            .with_interactions("review-v1", 120000, Review)
+            .expect("fixed review policy"),
+    )
 }
 
 pub fn public_files() -> io::Result<std::collections::BTreeMap<String, String>> {
@@ -71,12 +92,6 @@ pub fn reject(status: u16) -> Response<String> {
     private(status, String::new())
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Question {
-    message: String,
-}
-
 impl Site {
     pub fn new(address: SocketAddr, credentials: [Option<String>; 2]) -> io::Result<Self> {
         if address.ip() != Ipv4Addr::LOCALHOST {
@@ -105,7 +120,7 @@ impl Site {
                 reader: Reader {
                     name,
                     scope,
-                    grants: &["desk", ACTION],
+                    grants: &["desk", "ask", "ask.view", "ask.respond", "ask.cancel"],
                 },
             });
         }
@@ -127,8 +142,15 @@ impl Site {
         }
         let member = one(request, "authorization")
             .and_then(|value| self.members.iter().find(|m| m.authorization == value));
-        if request.uri().path() == "/ask" {
-            return self.ask(request, body, member);
+        let action = match request.uri().path() {
+            "/ask" => Some(ConversationAction::Send),
+            "/ask/view" => Some(ConversationAction::View),
+            "/ask/cancel" => Some(ConversationAction::Cancel),
+            "/ask/respond" => Some(ConversationAction::Respond),
+            _ => None,
+        };
+        if let Some(action) = action {
+            return self.ask(request, body, member, action);
         }
         let mut response = self.documents.handle(request, member.map(|m| &m.reader));
         if let Some(member) = member
@@ -149,13 +171,14 @@ impl Site {
         request: &Request<()>,
         body: &mut dyn Read,
         member: Option<&Member>,
+        action: ConversationAction,
     ) -> Response<String> {
         let key = one(request, "idempotency-key");
-        let status = authorize_action(&ActionAuthorization {
+        let auth = ActionAuthorization {
             method: request.method().as_str(),
             expected_origin: &self.origin,
             origin: one(request, "origin"),
-            action: ACTION,
+            action: action.grant(),
             identity: member.map(|m| ActionIdentity {
                 tenant_id: TENANT,
                 principal_id: m.reader.name,
@@ -164,11 +187,12 @@ impl Site {
             csrf_verified: member
                 .is_some_and(|m| one(request, "x-csrf-token") == Some(m.csrf.as_str())),
             idempotency_key: key,
-        });
+        };
+        let status = authorize_action(&auth);
         if status != 200 {
             return reject(status);
         }
-        let (Some(member), Some(key)) = (member, key) else {
+        let Some(member) = member else {
             return reject(403);
         };
         if !one(request, "content-type").is_some_and(|v| v.eq_ignore_ascii_case("application/json"))
@@ -188,27 +212,15 @@ impl Site {
         if bytes.len() > MAX_BODY {
             return reject(413);
         }
-        if bytes.trim_ascii_start().first() != Some(&b'{') {
-            return reject(422);
-        }
-        let Ok(question) = serde_json::from_slice::<Question>(&bytes) else {
-            return reject(422);
-        };
-        match self
-            .conversations
-            .send(&member.reader.scope, SESSION, &question.message, key)
-        {
-            Ok(reply) => match reply.text {
-                Some(text) => private(
-                    200,
-                    serde_json::json!({ "status": "completed", "text": text }).to_string(),
-                ),
-                None => reject(502),
-            },
-            Err(Error::Conflict) => reject(409),
-            Err(Error::Invalid) => reject(422),
-            Err(Error::Limit) => reject(429),
-            Err(_) => reject(503),
+        match action.execute(
+            &auth,
+            &self.conversations,
+            &member.reader.scope,
+            SESSION,
+            &bytes,
+        ) {
+            Ok(view) => private(200, view.to_string()),
+            Err(status) => reject(status),
         }
     }
 }
