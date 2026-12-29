@@ -27,7 +27,7 @@ import { parseEveConfig, EveConfigError } from "../src/config.js";
 // ---------------------------------------------------------------------------
 
 describe("parseEveConfig — channels allow-list validation (parseChannels)", () => {
-  it("accepts a valid subset of Eve's eight inbound channels (frozen, normalized)", () => {
+  it("accepts a valid subset of Eve's supported inbound channel (frozen, normalized)", () => {
     const config = parseEveConfig({ channels: ["slack", "github", "http"] });
     expect(config.channels).toEqual(["slack", "github", "http"]);
     expect(Object.isFrozen(config.channels)).toBe(true);
@@ -48,13 +48,13 @@ describe("parseEveConfig — channels allow-list validation (parseChannels)", ()
     expect(() => parseEveConfig({ channels: "slack" })).toThrow(/channels must be an array/i);
   });
 
-  it("FAILS LOUD on a channel NOT in Eve's eight (names the offending entry; never faked)", () => {
+  it("FAILS LOUD on a channel absent from the supported transports (names the offending entry; never faked)", () => {
     expect(() => parseEveConfig({ channels: ["slack", "email"] })).toThrow(EveConfigError);
-    expect(() => parseEveConfig({ channels: ["email"] })).toThrow(/email.*eight inbound channels/i);
+    expect(() => parseEveConfig({ channels: ["email"] })).toThrow(/email.*supported inbound channel/i);
   });
 
   it("FAILS LOUD on a non-string channel entry (the String(entry) diagnostic arm)", () => {
-    expect(() => parseEveConfig({ channels: [42] })).toThrow(/42.*eight inbound channels/i);
+    expect(() => parseEveConfig({ channels: [42] })).toThrow(/42.*supported inbound channel/i);
   });
 });
 
@@ -201,4 +201,10 @@ describe("parseEveConfig — optionalString non-string arm", () => {
   it("a valid custom baseUrlSecretName NAME is carried through unchanged", () => {
     expect(parseEveConfig({ baseUrlSecretName: "MY_EVE_URL" }).baseUrlSecretName).toBe("MY_EVE_URL");
   });
+});
+
+it("accepts explicitly configured service transports and rejects nested facts output", () => {
+  const channels = ["a2a", "mcp", "linq", "photon-imessage", "chat-sdk-whatsapp"];
+  expect(parseEveConfig({ channels }).channels).toEqual(channels);
+  expect(() => parseEveConfig({ codegen: { outDir: "build/../.ever/code" } })).toThrow();
 });

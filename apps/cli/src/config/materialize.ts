@@ -25,6 +25,7 @@
  * ever-zero-cli · apps/cli/src/config/materialize.ts
  */
 
+import { normalizeServiceSelection } from "./eve-options.js";
 import type { DeclarativeSelection } from "@ever-zero/kernel";
 import type { GenerationEverConfig } from "@ever-zero/core";
 import { parseMaterializeConfig } from "@ever-zero/runtime";
@@ -71,7 +72,9 @@ function withoutSecretsProviderToken(raw: unknown): unknown {
  * selection — the seam stays dormant (FR-023).
  */
 export function selectionFromEverYml(raw: unknown): EverYmlSelectionResult {
-  const parsed = parseMaterializeConfig(withoutSecretsProviderToken(raw));
+  const normalized = normalizeServiceSelection(raw);
+  if (!normalized.ok) return normalized;
+  const parsed = parseMaterializeConfig(withoutSecretsProviderToken(normalized.value));
   if (!parsed.ok) return { ok: false, error: parsed.error };
 
   const config = parsed.config;

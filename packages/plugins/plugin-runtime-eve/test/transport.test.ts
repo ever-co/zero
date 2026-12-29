@@ -27,16 +27,24 @@ function scenario(outcome = "handled", value: unknown = { plan }) {
     const turnId = "t" + index++;
     const deliveryId = ended ? "close" : "d" + index;
     const scope = { turnId };
+    const chat = outcome === "interactive";
+    const pause = chat && !body.answers;
+    const interactionId = "review";
     const facts = [
       { type: "delivery.admitted", data: { deliveryId, source: { channel: "http" } } },
-      ...(ended ? [] : [
+      ...(ended ? [] : pause ? [
+        { type: "delivery.consumed", data: { deliveryId, turnId, parts: [] } },
+        { type: "interaction.opened", scope, data: { interactionId, subject: { turnId },
+          request: { kind: "question", prompt: "Approve?", allowFreeform: true } } },
+        { type: "turn.paused", data: { turnId, awaiting: [{ interactionId }] } },
+      ] : [
         { type: "delivery.consumed", data: { deliveryId, turnId, parts: [] } },
         { type: "call.requested", scope, data: { callId: "c", owner: scope, capability: { kind: "tool", name: "lookup" } } },
-        { type: "content.completed", scope, data: { kind: "result", partId: "p", phase: "reply", value } },
+        { type: "content.completed", scope, data: { kind: chat ? "text" : "result", partId: "p", phase: "reply", value: chat ? "Done" : value } },
         { type: "content.completed", scope: { turnId: "foreign" }, data: { kind: "result", partId: "other", phase: "reply", value: { plan: { type: "foreign", props: {} } } } },
         { type: "turn.settled", data: { turnId, outcome: "completed", reply: ["p"] } },
       ]),
-      { type: "delivery.settled", data: ended ? { deliveryId, outcome: "applied" } : { deliveryId, turnId, outcome } },
+      { type: "delivery.settled", data: ended ? { deliveryId, outcome: "applied" } : { deliveryId, turnId, outcome: pause ? "awaiting-input" : chat ? "handled" : outcome } },
     ];
     const line = JSON.stringify({ at: "2026-01-01T00:00:00Z", facts });
     return new Response(line + "\n", { headers: {
@@ -72,6 +80,26 @@ describe("installed service transport", () => {
     expect(calls.filter((c) => c.path.endsWith("/end"))).toHaveLength(1);
     await expect(resumed.facet.generate("Closed")).rejects.toThrow("no longer open");
     await runtime.teardown(h);
+  });
+
+  it("carries interactive receipts, answers a pause and preserves turn policy", async () => {
+    const { runtime, ctx, calls } = scenario("interactive");
+    const h = await runtime.boot(ctx);
+    const session = await runtime.sessions.openSession(h);
+    const controls = session.conversation!;
+    const paused = await controls.send("Review this", { policy: "queue", idempotencyKey: "once" });
+    expect(paused.status).toBe("awaiting-input");
+    expect(paused.interactions[0]).toMatchObject({ id: "review", request: { kind: "question" } });
+    expect(calls.find(c => c.body.idempotencyKey)?.body).toMatchObject({ turnPolicy: "queue", idempotencyKey: "once" });
+    await expect(controls.cancel(" ")).rejects.toThrow("turn ID");
+    await expect(controls.respond([])).rejects.toThrow("answer");
+    const answers = [{ interactionId: paused.interactions[0]!.id, text: "Approved" }];
+    const resumed = await controls.respond(answers);
+    expect(resumed.receipt).not.toBe(paused.receipt);
+    expect(resumed).toMatchObject({ status: "completed", text: "Done" });
+    expect(calls.find(c => c.body.answers)?.body.answers).toEqual(answers);
+    await runtime.teardown(h);
+    await expect(controls.send("Closed")).rejects.toThrow();
   });
 
   it.each(["failed", "refused", "awaiting-input"])("rejects %s deliveries", async (outcome) => {

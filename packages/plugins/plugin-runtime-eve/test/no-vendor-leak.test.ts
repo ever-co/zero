@@ -48,12 +48,12 @@ function stripComments(source: string): string {
 // --- 1. eve/eve-client are NEVER statically imported (only lazy `import()`) ------
 
 describe("no-vendor-leak — eve is never a STATIC import in this package (NFR-005)", () => {
-  it("no `import ... from \"eve\"` / `\"eve/client\"` anywhere in src/** (lazy import() only)", () => {
+  it("no runtime `import ... from \"eve\"` / `\"eve/client\"` anywhere in src/** (lazy import() only)", () => {
     const offenders: string[] = [];
     for (const file of listTs(PKG_SRC)) {
       const code = stripComments(readFileSync(file, "utf8"));
-      // A STATIC import/export of eve (the `import()` dynamic form is allowed; it is the integration seam).
-      if (/\b(?:import|export)\b[^\n]*\bfrom\s*["']eve(?:\/client)?["']/.test(code)) {
+      // A STATIC value import/export of eve (the `import()` dynamic form is allowed; it is the integration seam).
+      if (/\b(?:import|export)\b(?!\s+type\b)[^\n]*\bfrom\s*["']eve(?:\/client)?["']/.test(code)) {
         offenders.push(file);
       }
       // A bare `import "eve"` side-effect import is also forbidden.

@@ -5,8 +5,6 @@
 import type { ConversationControls } from "@ever-zero/core";
 import { adaptSession } from "./delivery.js";
 
-export type SessionHandle = import("eve/client").ClientSession;
-
 export interface EveEvent {
   /** The event kind on the `/eve/v1` stream (e.g. partial output, tool call, terminal result). */
   readonly type: string;

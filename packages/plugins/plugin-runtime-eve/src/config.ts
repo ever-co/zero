@@ -17,7 +17,7 @@
  */
 
 import type { EveRunMode, EveSandboxBackend } from "./contract.js";
-import type { EveChannelName } from "./channels-bridge.js";
+import { SUPPORTED_CHANNELS, type EveChannelName } from "./channels-bridge.js";
 import type { EveConnectionDescriptor } from "./connections.js";
 
 /** The codegen output config (nested under `runtime.eve.codegen`). The dir is gitignored, never `.ever/`. */
@@ -52,9 +52,7 @@ export interface EveConfig {
   /** Optional attach/remote base-URL secret NAME (default `EVE_BASE_URL`). */
   readonly baseUrlSecretName?: string;
   /**
-   * Optional inbound-channel allow-list (a subset of Eve's eight channels). Omitted ⇒ ALL eight are
-   * enabled (Eve serves its full inbound set). A name not in Eve's eight is reported absent by the
-   * channels-bridge, never faked (FR-009/FR-013).
+   * Optional transport names for declared bindings. Omission retains legacy defaults.
    */
   readonly channels?: readonly EveChannelName[];
   /**
@@ -149,7 +147,7 @@ function parseCodegen(value: unknown): EveCodegenConfig | undefined {
   }
   // P1: the codegen tree is a BUILD artifact; it must never live under the `.ever/` fact namespace.
   const normalized = outDir.replace(/\\/g, "/");
-  if (normalized === ".ever" || normalized.startsWith(".ever/")) {
+  if (normalized.split("/").some((part) => part.trim().toLowerCase() === ".ever")) {
     throw new EveConfigError(
       `runtime.eve.codegen.outDir "${outDir}" must NOT be under .ever/ — generated code is a ` +
         `build artifact, never a fact (P1). Use a gitignored ever.output/-class dir.`,
@@ -159,21 +157,12 @@ function parseCodegen(value: unknown): EveCodegenConfig | undefined {
 }
 
 /** The recognized Eve inbound-channel names (mirrors {@link EVE_CHANNEL_NAMES}; the integration's set). */
-const EVE_CHANNEL_NAME_SET: ReadonlySet<string> = new Set<string>([
-  "http",
-  "slack",
-  "discord",
-  "telegram",
-  "twilio",
-  "teams",
-  "linear",
-  "github",
-]);
+const EVE_CHANNEL_NAME_SET: ReadonlySet<string> = new Set(SUPPORTED_CHANNELS);
 
 /** The recognized connection kinds (MCP client / OpenAPI spec). */
 const CONNECTION_KINDS: ReadonlySet<string> = new Set<string>(["mcp", "openapi"]);
 
-/** Parse + validate the optional `channels` allow-list (a subset of Eve's eight; unknown ⇒ loud). */
+/** Parse + validate the optional `channels` allow-list (unknown names are rejected). */
 function parseChannels(value: unknown): readonly EveChannelName[] | undefined {
   if (value === undefined) return undefined;
   if (!Array.isArray(value)) {
@@ -182,8 +171,7 @@ function parseChannels(value: unknown): readonly EveChannelName[] | undefined {
   const names = value.map((entry) => {
     if (typeof entry !== "string" || !EVE_CHANNEL_NAME_SET.has(entry)) {
       throw new EveConfigError(
-        `runtime.eve.channels entry "${String(entry)}" is not one of Eve's eight inbound channels ` +
-          `(http | slack | discord | telegram | twilio | teams | linear | github).`,
+        `runtime.eve.channels entry "${String(entry)}" is not a supported inbound channel.`,
       );
     }
     return entry as EveChannelName;

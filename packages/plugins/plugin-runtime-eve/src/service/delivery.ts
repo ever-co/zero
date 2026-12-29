@@ -4,7 +4,9 @@
  */
 import type { ConversationControls, ConversationReply } from "@ever-zero/core";
 import { createTurnConsumer, type TurnConsumer, type TurnReceipt } from "@ever-zero/runtime";
-import type { EveEvent, EveSession, EveStreamOptions, SessionHandle } from "./eve-client.js";
+import type { EveEvent, EveSession, EveStreamOptions } from "./eve-client.js";
+
+import type { ClientSession as SessionHandle } from "eve/client";
 
 type Receipt = Awaited<ReturnType<SessionHandle["send"]>>;
 

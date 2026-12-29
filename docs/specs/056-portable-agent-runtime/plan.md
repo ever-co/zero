@@ -1,19 +1,19 @@
 # Portable agents, sites and applications
 
-A project should serve a stable URL, expose the same facts to a machine and continue a private conversation without moving business logic into a hosting provider. TypeScript remains the reference. Rust consumes the same contract and test vectors. A capability is portable only once a second implementation passes the same tests.
+A project should serve a stable URL, expose the same facts to a machine and continue a private conversation without moving business logic into a hosting provider. TypeScript and Rust are permanent implementation targets. Shared contracts and test vectors define their common behavior. A capability is portable only once a second implementation passes the same tests.
 
 See the [capability map](./capabilities.md) for provider ownership and failure cases.
 
-## Starting point and acceptance gates
+## Acceptance gates
 
 | Area | Existing boundary and gap | Delivery gate |
 |---|---|---|
-| Request and session | 035 and 043 provide a service and request facet. Opening a session currently creates an unrelated request facet. Streams assume a top-level result. | One submitted message, scoped progress, one validated plan after successful settlement. Reopen, cancel and end the same session. No silent empty page. |
+| Request and session | 035 and 043 provide a service and request facet. Bind every request facet to its session. A structured result is provisional until the correct delivery settles. | One submitted message, scoped progress, one validated plan after successful settlement. Reopen, cancel and end the same session. No silent empty page. |
 | Integration lifecycle | 027 resolves packages and skills. 038 normalizes ingress. A descriptor alone cannot install a service integration. | A searchable inventory, per-item installation plan, reviewed provisioning outside the facts tree, typed unmet requirements. No implicit network on discovery. |
 | Memory | 027 has a policy-gated note tool over storage. Notes and factual grounding have different trust and retention needs. | Separate caller scopes, persistent and offline providers, explicit writes and forget, no model instructions from stored bytes. |
 | Execution | 054 hosts bounded server runs. 055 tracks durable jobs. A sandbox is neither a workflow nor a browser trust boundary. | Explicitly selected execution backends, denied egress by default, hard deadlines, resource cleanup, truthful failure. |
 | Web | 003/004 handle cached projection. 009/025 cover APIs and app resources. 028/039 cover route changes and risk. | Serve a public document and a private app interaction at stable routes. Vary representations correctly. No cross-principal reuse. Mutations need independent authorization and replay protection. |
-| Language | The design specifies equivalent hosts. The current checkout has no Rust crate. | Feed identical valid and adversarial inputs through both implementations in CI. Publish the exact subset supported. |
+| Language | The TypeScript runtime and [Rust crate](../../../rust/web/) share request, action admission and stream contracts. | Feed identical valid and adversarial inputs through both implementations in CI. Publish the exact subset supported. |
 
 ## Delivery order
 

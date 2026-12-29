@@ -183,11 +183,29 @@ async function defaultSpawn(): Promise<InjectedSpawn> {
  * produced bytes — the artifact lands ONLY under the gitignored build dir (P1; never `.ever/`).
  */
 async function defaultWriteArtifact(): Promise<WriteArtifact> {
-  const { mkdir, writeFile } = await import("node:fs/promises");
-  const { dirname } = await import("node:path");
-  return async (artifact: MaterializedArtifact): Promise<void> => {
-    await mkdir(dirname(artifact.path), { recursive: true });
-    await writeFile(artifact.path, artifact.bytes);
+  const { lstat, mkdir, rename, writeFile } = await import("node:fs/promises");
+  const { dirname, parse, resolve, sep } = await import("node:path");
+  return async ({ path, bytes }) => {
+    // The operator owns the build root. Never follow pre-existing links into other projects.
+    const dest = resolve(path);
+    const parent = dirname(dest);
+    let cursor = parse(parent).root;
+    for (const part of parent.slice(cursor.length).split(sep)) {
+      cursor = resolve(cursor, part);
+      try {
+        await mkdir(cursor);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      }
+      const entry = await lstat(cursor);
+      if (entry.isSymbolicLink() || !entry.isDirectory() || part.toLowerCase() === ".ever") {
+        throw new Error("Unsafe project directory for service artifacts.");
+      }
+    }
+    // A same-directory rename replaces the entry without modifying a linked file.
+    const pending = dest + "." + crypto.randomUUID() + ".tmp";
+    await writeFile(pending, bytes, { flag: "wx" });
+    await rename(pending, dest);
   };
 }
 
@@ -435,15 +453,23 @@ export class EveRuntimeProvider implements EveRuntime {
     const emptyFacts: FactBundle = { entries: new Map() };
     const produced = unwrap(await provider.materialize(emptyFacts, EVE_TARGET_ID));
 
-    // PERSIST each artifact into projectDir, rooting every relative path UNDER codegen.outDir (P1). An
-    // artifact path already under projectDir is left as-is; a relative agent/ path is prefixed.
+    // Validate the entire batch before performing the first write. The target's own
+    // manifest determines the allowed paths, independently of the generator.
+    const allowed = new Set(declareEveManifest(tctx).artifacts.map((item) => item.path));
+    const seen = new Set<string>();
+    const batch = produced.map((artifact) => {
+      const prefix = projectDir + "/";
+      const path = artifact.path.startsWith(prefix) ? artifact.path.slice(prefix.length) : artifact.path;
+      const key = path.toLowerCase();
+      if (!allowed.has(path) || seen.has(key) || /[\\:\x00-\x1f]/.test(path) ||
+          key.split("/").some(part => !part || part === ".ever" || /[. ]$/.test(part))) {
+        throw new Error("Unsafe or undeclared service artifact.");
+      }
+      seen.add(key);
+      return { ...artifact, path: prefix + path };
+    });
     const write = this.deps.writeArtifact ?? (await defaultWriteArtifact());
-    for (const artifact of produced) {
-      const rooted = artifact.path.startsWith(`${projectDir}/`)
-        ? artifact
-        : { ...artifact, path: `${projectDir}/${artifact.path}` };
-      await write(rooted);
-    }
+    for (const artifact of batch) await write(artifact);
   }
 
   /** Resolve the running client or fail LOUD (request before boot is a misconfiguration, not a fake). */

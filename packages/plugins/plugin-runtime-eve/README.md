@@ -13,12 +13,14 @@ eve:
   baseUrlSecretName: EVE_BASE_URL
 ```
 
+The CLI also accepts the existing `providers.agent: eve` selection with options nested under `runtime.eve`. Declare one options block. An options block alone never selects a runtime. Include only explicitly configured service transports, for example `channels: [http, chat-sdk-whatsapp]`. Without an explicit list the adapter retains the eight legacy descriptors for compatibility. Descriptors alone do not install a transport.
+
 The service URL can include a reverse-proxy prefix. The client also accepts a legacy URL ending in `/eve/v1`. Set `EVE_ROUTE_AUTH_TOKEN` through the secret provider to match the service's configured bearer policy. A shared service credential does not authenticate individual visitors. The host must authorize the session's owner before attaching, resuming or closing it. Use a distinct caller-scoped client where the service enforces per-user membership.
 
 ## Modes and ownership
 
 - **Attach and remote** connect to an existing deployment. They never start or stop it. A failed health probe blocks boot.
-- **Subprocess** uses the local CLI installed in a reviewed build project, runs `eve build` then `eve start`, and probes loopback port 43117. Development mode runs `eve dev`. Provide `eve.codegen.outDir` or prepare `ever.output/eve`. Keep executable artifacts and installed dependencies outside the facts tree. The materialization handoff only writes artifacts the host supplies.
+- **Subprocess** uses the local CLI installed in a reviewed build project, runs `eve build` then `eve start`, and probes loopback port 43117. Development mode runs `eve dev`. Provide `eve.codegen.outDir` or prepare `ever.output/eve`. Keep executable artifacts and installed dependencies outside the facts tree. The materialization handoff accepts only declared paths from the host, validates each batch before writing and refuses linked parent directories. Hosts must review and validate generated code before supplying it to the build. Keep the project directory under exclusive operator control.
 - **Secrets** for the supervised process include `AI_GATEWAY_API_KEY` and `EVE_ROUTE_AUTH_TOKEN` when available. Other credentials are not inherited from the parent shell. Use a separately managed service for custom deployment configuration. Choose a persistent workflow store before relying on restart recovery.
 - **Channels, schedules and connections** are descriptors. The service project owns actual binding and dispatch. Installing an integration and configuring its service account are separate steps. See [optional integrations](../../../docs/specs/057-optional-integrations/guide.md).
 

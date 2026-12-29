@@ -31,7 +31,8 @@ export const EVE_PLUGIN_NAME = "@ever-zero/plugin-runtime-eve";
  */
 export function eveOptionsFromEverYml(raw: unknown): Record<string, unknown> | undefined {
   if (raw === null || typeof raw !== "object") return undefined;
-  const block = (raw as { eve?: unknown }).eve;
+  const cfg = raw as { eve?: unknown; runtime?: { eve?: unknown } };
+  const block = cfg.eve ?? cfg.runtime?.eve;
   if (block === null || typeof block !== "object" || Array.isArray(block)) return undefined;
   return { ...(block as Record<string, unknown>) };
 }
@@ -46,4 +47,37 @@ export function pluginOptionsFromEverYml(raw: unknown): Record<string, unknown> 
   const eve = eveOptionsFromEverYml(raw);
   if (eve === undefined) return undefined;
   return { [EVE_PLUGIN_NAME]: eve };
+}
+
+const tokens = new Set([EVE_PLUGIN_NAME, "ever-plugin-runtime-eve", "eve"]);
+
+/** 056 FR-001. Accept the 043 agent selector with nested options. Other
+ * provider selectors stay with their own hosts. Never infer a runtime from options. */
+export function normalizeServiceSelection(raw: unknown):
+  { ok: true; value: unknown } | { ok: false; error: string } {
+  if (!raw || typeof raw !== "object") return { ok: true, value: raw };
+  const cfg = raw as Record<string, unknown>;
+  const runtime = cfg.runtime;
+  const structured = runtime && typeof runtime === "object" && !Array.isArray(runtime)
+    ? runtime as Record<string, unknown> : undefined;
+  const target = structured ? structured.target : runtime;
+  const agent = (cfg.providers as { agent?: unknown } | undefined)?.agent;
+  const selected = typeof agent === "string" && tokens.has(agent);
+  const chosen = typeof target === "string" && tokens.has(target);
+  if (!selected && !chosen) return { ok: true, value: raw };
+  if ((selected && target !== undefined && !chosen) || (chosen &&
+      (agent === "flue" || agent === "@ever-zero/plugin-runtime-flue" || agent === "ever-plugin-runtime-flue"))) {
+    return { ok: false, error: "Select one service runtime in ever.yml." };
+  }
+  if (structured?.eve !== undefined && cfg.eve !== undefined) {
+    return { ok: false, error: "Declare one provider options block, either eve or runtime.eve." };
+  }
+  const options = cfg.eve === undefined ? structured?.eve : cfg.eve;
+  if (options !== undefined && (!options || typeof options !== "object" || Array.isArray(options))) {
+    return { ok: false, error: "Service runtime options must be an object." };
+  }
+  if (!structured) return { ok: true, value: { ...cfg, runtime: "eve" } };
+  const normalized = { ...structured };
+  delete normalized.eve;
+  return { ok: true, value: { ...cfg, runtime: { ...normalized, target: "eve" } } };
 }
