@@ -28,7 +28,7 @@ that default be **named outright** (`runtime: native`) with no behavioral differ
 
 ## Honest capabilities (reported, never silently faked)
 
-The request-path facet is always present. With no host-supplied conversation options,
+The request-path facet is always present. Without optional conversations or schedules,
 the native runtime reports the following capabilities (FR-013, INV-6).
 
 ```jsonc
@@ -109,6 +109,75 @@ plaintext, including messages. Set encryption, backups and retention at the host
   support queued text. Steering and interactive answers reject explicitly.
   Attachments, resumable in-flight inference and token metering require other adapters.
 
+## Native schedules
+
+A host can attach a scheduler independently of conversations. Open a shared SQLite
+file outside the facts tree. Give each worker a synchronized UTC clock and the same
+application ID. Keep the scheduler in host code. Only expose the scoped facet to
+authenticated requests.
+
+```ts
+import {
+  makeNativeRuntime, nativeCadence, sqliteScheduleProvider, withNativeSchedules,
+} from "@ever-zero/runtime-native";
+
+const scheduler = await sqliteScheduleProvider({
+  filename: "/var/lib/app/schedules.db",
+  application: "support",
+  now: Date.now,
+  async dispatch({ scope, schedule, occurrenceId }) {
+    // The host checks authorization and enqueues once per occurrence.
+    await queue.enqueueOnce(occurrenceId, { scope, message: schedule.message });
+  },
+});
+const runtime = withNativeSchedules(
+  makeNativeRuntime(agent), scheduler, () => authenticatedRequest.getStore()!.caller,
+);
+
+// At boot, register a stable definition under a dedicated service identity.
+scheduler.declare({ application: "support", tenant: "north", principal: "service" }, {
+  id: "weekday-digest-v1",
+  when: nativeCadence("0 9 * * 1-5", Date.UTC(2027, 0, 1)),
+  message: "Prepare the weekday digest",
+});
+
+// In an authenticated request, create a reminder for the current caller.
+runtime.schedules.create({
+  id: requestId, when: { kind: "once", at: reminderTimeMs }, message: reminderText,
+});
+
+// Run periodically from a trusted host timer or job runner.
+const results = await scheduler.tick(10);
+```
+
+- **Ownership.** The host uses `declare` and `retire` for static schedules.
+  `runtime.schedules.create` and `.cancel` affect only dynamic schedules in the
+  current scope. `.entries()` returns all definitions and states for that caller.
+  The portable `.list()` returns active cron descriptors. Re-registering an identical
+  definition returns false, even after cancellation or completion. A changed
+  definition requires a new ID. Retire obsolete static schedules explicitly.
+- **Timing.** All timestamps are UTC epoch milliseconds. The first interval is due
+  at `startAt`, and intervals must be at least one second. `nativeCadence` accepts
+  `every 5m` (units s, m, h, d), `hourly`, `daily`, `weekly` (Sunday), `monthly` and
+  five numeric cron fields. Cron supports wildcards, lists, ranges and steps on
+  wildcards or ranges. Sunday is 0 or 7. If both day fields are restricted, either
+  can match. Registration includes a matching start instant. After downtime each
+  schedule delivers its oldest outstanding occurrence, then skips to the first
+  future slot on success.
+- **Delivery.** Each `tick` takes a limit from 1 to 100 (default 10) and attempts only
+  deliveries due by its start. Workers claim individual occurrences atomically. Use `renew()` before
+  lease expiry for slow work and stop on false. The default lease is 60 seconds.
+  Throw to retry after 30 seconds by default. A crash or expired lease can cause a
+  second attempt with the **same occurrence ID**. The destination must deduplicate
+  that key atomically with the effect. A stale completion returns `lease-lost`.
+  Cancellation cannot reverse an effect already made. No timer starts automatically.
+- **Storage.** Schedule messages are untrusted plaintext up to 8 KiB. Enforce host
+  quotas, authorization, retention and access controls. Exclude credentials and
+  handle messages as data. Completed and cancelled definitions reserve their IDs.
+  Drain active ticks before `scheduler.close()`. Use `:memory:` for ephemeral tests.
+  Multiple workers need the same SQLite file with working file locks. Separate
+  copies of a file cannot coordinate claims.
+
 ## Select it in `ever.yml`
 
 Omit `runtime:` entirely and the kernel resolves the native runtime (zero-config default). To name
@@ -147,6 +216,7 @@ path that marks runtime output trusted.
 
 `default` (the `definePlugin` plugin) · `plugin` / `nativeRuntimeProvider` / `PLUGIN_NAME` ·
 `makeNativeRuntime` · `nativeRuntimeFromContext` / `agentFromContext` · `NATIVE_RUNTIME_TOKEN_ID` ·
+`memorySessionStore` / `sqliteSessionStore` · `nativeCadence` / `sqliteScheduleProvider` / `withNativeSchedules` ·
 `createNativeRuntime` (re-exported from `@ever-zero/core`) · `AgentRuntimeRef` · `VERSION` — plus the
 contract types (`RuntimeProvider`, `AgentRuntime`, `RuntimeHandle`, `RuntimeCtx`,
 `RuntimeCapabilities`, `CapabilityState`, `NativeRuntimeContext`).
