@@ -202,8 +202,10 @@ export function makeResolve(deps: ResolveDeps = {}) {
     try {
       const { url, path, headers } = ctx.parsed;
 
-      const requester = classifyRequester(headers);
-      const audience = deriveAudience(headers, requester);
+      const requester = ctx.web
+        ? (ctx.web.audience === "human-html" ? "human" : "agent")
+        : classifyRequester(headers);
+      const audience = ctx.web?.audience ?? deriveAudience(headers, requester);
 
       // The auth source is request-scoped: it yields THIS request's session (claims never reach the
       // key — the cohort chokepoint strips identity, FR-008). DEFAULT = anonymous (no claims), so the
@@ -227,6 +229,10 @@ export function makeResolve(deps: ResolveDeps = {}) {
         requester,
         seed: deriveSeed(path, intent, audience),
       };
+      // Session middleware can authenticate a caller without an HTTP cookie or bearer.
+      if (ctx.web && session.authenticated) {
+        return { ...ctx, request, web: { ...ctx.web, shared: false } };
+      }
       return { ...ctx, request };
     } catch (err) {
       throw asRuntimeError(err, "resolve-failed", "resolve");
