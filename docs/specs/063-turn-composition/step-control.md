@@ -58,4 +58,4 @@ Use TypeScript `limits.maxHistoryBytes` or Rust `with_history_bytes` to limit th
 
 Within a TypeScript tool loop, `keepToolSteps` retains whole assistant messages and their tool results. The initial request stays in view. Trimming a group clears catalog discovery. Removing a namespace also invalidates discovery for that namespace. If a namespace returns, search again before invoking it. A tool whose authorization is still pending when the step changes cannot start. A previously completed external effect still needs its own idempotency policy.
 
-[Host guide](./guide.md) · [Requirements](./spec.md) · [Acceptance tasks](./tasks.md)
+[Optional summaries](./recap.md) · [Host guide](./guide.md) · [Requirements](./spec.md) · [Acceptance tasks](./tasks.md)

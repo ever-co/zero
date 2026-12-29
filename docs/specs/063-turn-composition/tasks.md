@@ -10,3 +10,5 @@
 - [x] T008 Change namespaces and approved skills mid-turn. Verify a stale discovery, a forged call and a pending authorization cannot cross the new boundary.
 - [x] T009 Trim old exchanges and tool groups. Check the resulting model input and replay a receipt from a hidden exchange.
 - [x] T010 Select a reviewed Rust provider before generation. Require a conservative capability intersection. Verify the same whole-exchange byte limits in Rust and TypeScript against the [shared cases](./history-v1.json).
+
+- [x] T011 Enable an optional [retained-history summary](./recap.md) on both hosts. Recompute after retention changes without inventing turns or calling another service.

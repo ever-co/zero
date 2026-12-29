@@ -1,0 +1,18 @@
+[
+  {"pairs":[["old","done"],["last","done"]],"recent":1,"bytes":42,"max":6,"summary":"done","keep":1},
+  {"pairs":[["old","done"],["last","done"]],"recent":1,"bytes":41,"max":20,"summary":null,"keep":1},
+  {"pairs":[["old","done"],["last","done"]],"recent":1,"bytes":200,"max":5,"summary":null,"keep":2},
+  {"pairs":[["old","done"],["last","done"]],"recent":1,"bytes":35,"max":20,"summary":null,"keep":0},
+  {"pairs":[["old","done"],["last","done"]],"recent":1,"bytes":36,"max":32,"summary":null,"keep":1},
+  {"pairs":[["old","done"],["last","done"]],"recent":0,"bytes":500,"max":40,"summary":null,"keep":2},
+  {"pairs":[["history","First. More detail."],["one","Second! Extra"],["last","done"]],"recent":1,"bytes":500,"max":100,"summary":"First.\nSecond!","keep":1},
+  {"pairs":[["history","First. More detail."],["one","Second! Extra"],["last","done"]],"recent":2,"bytes":500,"max":100,"summary":"First.","keep":2},
+  {"pairs":[["history","First. More detail."],["one","Second! Extra"],["last","done"]],"recent":1,"bytes":500,"max":9,"summary":"Second!","keep":1},
+  {"pairs":[["a","<a>&"],["last","done"]],"recent":1,"bytes":57,"max":21,"summary":"<a>&","keep":1},
+  {"pairs":[["a","<a>&"],["last","done"]],"recent":1,"bytes":56,"max":21,"summary":null,"keep":1},
+  {"pairs":[["a","🌍"],["last","done"]],"recent":1,"bytes":42,"max":6,"summary":"🌍","keep":1},
+  {"pairs":[["a","東\nold"],["last","done"]],"recent":1,"bytes":41,"max":5,"summary":"東","keep":1},
+  {"pairs":[["a","🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿"],["last","done"]],"recent":1,"bytes":500,"max":400,"summary":"🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿🌿","keep":1},
+  {"pairs":[["q0","a0? more"],["q1","a1? more"],["q2","a2? more"],["q3","a3? more"],["q4","a4? more"],["q5","a5? more"],["q6","a6? more"],["q7","a7? more"],["q8","a8? more"],["q9","a9? more"],["q10","a10? more"],["q11","a11? more"],["q12","a12? more"],["q13","a13? more"],["q14","a14? more"],["q15","a15? more"],["q16","a16? more"],["q17","a17? more"],["q18","a18? more"],["q19","a19? more"],["q20","a20? more"],["q21","a21? more"],["q22","a22? more"],["q23","a23? more"],["q24","a24? more"],["q25","a25? more"],["q26","a26? more"],["q27","a27? more"],["q28","a28? more"],["q29","a29? more"],["q30","a30? more"],["q31","a31? more"],["q32","a32? more"],["q33","a33? more"],["q34","a34? more"],["q35","a35? more"]],"recent":1,"bytes":8192,"max":900,"summary":"a3?\na4?\na5?\na6?\na7?\na8?\na9?\na10?\na11?\na12?\na13?\na14?\na15?\na16?\na17?\na18?\na19?\na20?\na21?\na22?\na23?\na24?\na25?\na26?\na27?\na28?\na29?\na30?\na31?\na32?\na33?\na34?","keep":1},
+  {"pairs":[["q0","a0? more"],["q1","a1? more"],["q2","a2? more"],["q3","a3? more"],["q4","a4? more"],["q5","a5? more"],["q6","a6? more"],["q7","a7? more"],["q8","a8? more"],["q9","a9? more"],["q10","a10? more"],["q11","a11? more"],["q12","a12? more"],["q13","a13? more"],["q14","a14? more"],["q15","a15? more"],["q16","a16? more"],["q17","a17? more"],["q18","a18? more"],["q19","a19? more"],["q20","a20? more"],["q21","a21? more"],["q22","a22? more"],["q23","a23? more"],["q24","a24? more"],["q25","a25? more"],["q26","a26? more"],["q27","a27? more"],["q28","a28? more"],["q29","a29? more"],["q30","a30? more"],["q31","a31? more"],["q32","a32? more"],["q33","a33? more"],["q34","a34? more"],["q35","a35? more"]],"recent":0,"bytes":8192,"max":900,"summary":null,"keep":8}
+]

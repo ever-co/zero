@@ -319,3 +319,5 @@ For [release maintenance](../../../docs/specs/059-agent-operations/maintenance.m
 Enable `composition.planStep` with an inference provider declaring `modelSteps: true`. Each decision selects reviewed namespaces and skill IDs. An empty namespace list denies catalog access. The `limits.maxHistoryBytes` setting bounds complete prior exchanges without changing stored receipts. See [step controls](../../../docs/specs/063-turn-composition/step-control.md).
 
 The optional [agent workspace](../../../docs/specs/069-agent-workspace/guide.md) supplies a scoped catalog for reading text and preparing reviewed edits. Bind the catalog to the turn signal and the draft to a separate host revocation signal.
+
+Enable [optional history summaries](../../../docs/specs/063-turn-composition/recap.md) with `recap: { recent: 3, maxBytes: 1024 }`. It explicitly permits a lookback at up to 32 earlier retained exchanges beyond the exact suffix. Generated summaries stay outside the transcript. Omit this option to preserve whole exchanges only.

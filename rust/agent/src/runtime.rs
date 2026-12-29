@@ -185,7 +185,7 @@ impl SessionRecord {
 
 // Cost of a UTF-8 string inside the shared JSON data frame, excluding quotes.
 // Count ASCII escapes explicitly so the in-memory runtime needs no JSON dependency.
-fn escaped_bytes(value: &str) -> usize {
+pub(crate) fn escaped_bytes(value: &str) -> usize {
     value
         .bytes()
         .map(|b| match b {
@@ -196,7 +196,7 @@ fn escaped_bytes(value: &str) -> usize {
         .sum()
 }
 
-fn exchange_bytes(turn: &TranscriptTurn) -> usize {
+pub(crate) fn exchange_bytes(turn: &TranscriptTurn) -> usize {
     r#"{"user":"","assistant":""}"#.len()
         + escaped_bytes(&turn.message)
         + escaped_bytes(turn.reply.text.as_deref().unwrap_or_default())
@@ -209,6 +209,7 @@ pub struct Runtime<P, S> {
     policy: Option<Policy>,
     lifetime_ms: Option<u64>,
     max_history_bytes: usize,
+    recap: Option<crate::HistoryRecap>,
 }
 
 impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
@@ -219,6 +220,7 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             policy: None,
             lifetime_ms: None,
             max_history_bytes: i32::MAX as usize,
+            recap: None,
         }
     }
 
@@ -228,6 +230,15 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             return Err(Error::Invalid);
         }
         self.max_history_bytes = bytes;
+        Ok(self)
+    }
+
+    /// Summarize older retained exchanges on demand. No change to transcript retention.
+    pub fn with_history_recap(mut self, recap: crate::HistoryRecap) -> Result<Self, Error> {
+        if !self.provider.accepts_recap() {
+            return Err(Error::Rejected);
+        }
+        self.recap = Some(recap);
         Ok(self)
     }
 
@@ -619,25 +630,43 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
         if self.current(&address)?.revision != row.revision {
             return Err(Error::Concurrent);
         }
-        let mut bytes = 2; // JSON array delimiters
+        let window = if self.recap.is_some() {
+            CONTEXT_TURNS + 32
+        } else {
+            CONTEXT_TURNS
+        };
         let mut history: Vec<_> = row
             .turns
             .iter()
             .rev()
             .filter(|t| matches!(t.state, State::Completed(_)))
             .filter_map(StoredTurn::visible)
-            .take(CONTEXT_TURNS)
+            .take(window)
+            .collect();
+        let recap = self
+            .recap
+            .as_ref()
+            .and_then(|policy| policy.apply(&history, self.max_history_bytes));
+        if self.recap.is_some() && self.current(&address)?.revision != row.revision {
+            return Err(Error::Concurrent);
+        }
+        let count = recap.as_ref().map_or(CONTEXT_TURNS, |(count, _)| *count);
+        let mut bytes = 2;
+        let keep = history
+            .iter()
+            .take(count)
             .take_while(|item| {
                 bytes += usize::from(bytes > 2) + exchange_bytes(item);
                 bytes <= self.max_history_bytes
             })
-            .collect();
+            .count();
+        history.truncate(keep);
         history.reverse();
 
         // No database lock spans the call. A second worker sees the reservation.
         let mut writes = 0;
         let mut lost = None;
-        let result = self.provider.generate_with_progress(
+        let result = self.provider.generate_with_recap(
             Turn {
                 message: &message,
                 continuation: continuation.as_ref(),
@@ -645,6 +674,7 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
                 receipt: &receipt,
                 history: &history,
             },
+            recap.as_ref().map(|(_, text)| text.as_str()),
             &mut |text| {
                 if lost.is_some() {
                     return Err(GenerationFailed);

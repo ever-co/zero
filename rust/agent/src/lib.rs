@@ -5,6 +5,8 @@
 mod files;
 mod interaction;
 mod provider;
+mod recap;
+pub use recap::{Exchange, HistoryRecap};
 mod route;
 mod runtime;
 #[cfg(feature = "sqlite")]

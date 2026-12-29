@@ -65,6 +65,21 @@ where
             .values()
             .all(|provider| provider.accepts_files())
     }
+    fn accepts_recap(&self) -> bool {
+        self.providers
+            .values()
+            .all(|provider| provider.accepts_recap())
+    }
+
+    fn generate_with_recap(
+        &self,
+        turn: Turn<'_>,
+        recap: Option<&str>,
+        preview: &mut dyn FnMut(&str) -> Result<(), GenerationFailed>,
+    ) -> Result<String, GenerationFailed> {
+        self.route(&turn)?.generate_with_recap(turn, recap, preview)
+    }
+
     fn enforces_token_limit(&self) -> bool {
         self.providers
             .values()

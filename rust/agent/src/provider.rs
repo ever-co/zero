@@ -29,6 +29,23 @@ pub trait AgentProvider: Send + Sync {
         false
     }
 
+    fn accepts_recap(&self) -> bool {
+        false
+    }
+
+    /// A separate untrusted summary, never a new message or an instruction.
+    fn generate_with_recap(
+        &self,
+        turn: Turn<'_>,
+        recap: Option<&str>,
+        preview: &mut dyn FnMut(&str) -> Result<(), GenerationFailed>,
+    ) -> Result<String, GenerationFailed> {
+        if recap.is_some() {
+            return Err(GenerationFailed);
+        }
+        self.generate_with_progress(turn, preview)
+    }
+
     /// Opt in by reporting complete replacement previews of display text only.
     /// Stop on callback failure. Settlement still requires a successful return.
     fn generate_with_progress(
