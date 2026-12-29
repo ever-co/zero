@@ -310,6 +310,11 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
         self.submit(scope, session, message, key, None, accepted)
     }
 
+    /// Hosts can check support before allocating a session for a handoff.
+    pub fn accepts_files(&self) -> bool {
+        self.provider.accepts_files()
+    }
+
     /// Validate every file before admission. Replaying a receipt requires the same evidence.
     pub fn send_files(
         &self,

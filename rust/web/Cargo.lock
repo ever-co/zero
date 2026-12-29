@@ -103,9 +103,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "ever-zero-agent"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "sha2",
+ "uuid",
+]
+
+[[package]]
 name = "ever-zero-web"
 version = "0.1.0"
 dependencies = [
+ "ever-zero-agent",
  "http",
  "rusqlite",
  "serde",

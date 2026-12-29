@@ -8,6 +8,8 @@ pub mod application;
 pub mod ledger;
 pub mod plan;
 pub mod routes;
+#[cfg(feature = "transfer")]
+pub mod transfer;
 pub mod turn;
 
 #[derive(Debug, Copy, Clone)]

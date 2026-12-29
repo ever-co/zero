@@ -23,3 +23,5 @@ The agent also asks a question through an optional workflow tool. The example re
 A slow answer exercises [progress recovery](../../docs/specs/059-agent-operations/progress.md) on fresh, authenticated service handles. The scenario disconnects the initial reader, denies a different principal and checks the selected conversation after clearing it.
 
 The [steering check](../../docs/specs/059-agent-operations/concurrency.md) sends a revision during generation before the first text appears. It asserts the selected conversation contains both receipts on one turn. Run one copy of this service per local port.
+
+A [reviewed handoff](../../docs/specs/059-agent-operations/transfer.md) selects one excerpt from a native answer. A new service session receives the question and a text file. Repeating the operation opens no additional session. The test checks the destination descriptor, admission receipt and denial of a guest retry.

@@ -4,7 +4,9 @@ import { createHmac, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { unwrap, type RuntimeCtx } from "@ever-zero/core";
 import { createEveRuntime } from "@ever-zero/plugin-runtime-eve";
-import { principal, reader } from "./library.js";
+import { createMemoryActionLedger, transferConversation, type TransferHost } from "@ever-zero/runtime";
+import { makeNativeRuntime, memorySessionStore } from "@ever-zero/runtime-native";
+import { localAnswers, principal, reader } from "./library.js";
 import { nativeScenario, scenario } from "./scenario.js";
 
 await nativeScenario();
@@ -27,6 +29,61 @@ const runtime = createEveRuntime(ctx, {
   authorize: async actor => createHmac("sha256", token).update(actor.principal).digest("base64url"),
 });
 const handle = await runtime.boot(ctx);
+async function verifyTransfer() {
+  const store = memorySessionStore();
+  const native = makeNativeRuntime(localAnswers, {
+    store, scope: () => ({ application: "guide", tenant: "local", principal: principal() }),
+  });
+  const local = await native.boot({ options: {}, secret: () => undefined });
+  try {
+    await native.attach(local);
+    const origin = await native.sessions.openSession(local);
+    const reply = await origin.conversation.send("Private reader note about the garden");
+    const request = {
+      application: "guide", tenant: "local", principal: principal(), idempotencyKey: randomUUID(),
+      source: origin.id, destination: randomUUID(), mode: "new" as const, receipt: reply.receipt,
+      question: "Check", excerpt: "closes at sunset",
+    };
+    const accepted: string[] = [];
+    const targets: string[] = [];
+    const host: TransferHost = {
+      ledger: createMemoryActionLedger(),
+      authorizeSource: async r => principal() === r.principal && r.source === origin.id,
+      authorizeDestination: async r => principal() === "reader" && r.destination === request.destination,
+      async source() { return origin.conversation; },
+      review: async r => r.question === "Check" && r.excerpt === "closes at sunset",
+      async destination() {
+        const session = await runtime.sessions.openSession(handle);
+        targets.push(session.id);
+        return session.conversation;
+      },
+      accepted(_request, id) { accepted.push(id); },
+    };
+    assert.equal(await transferConversation(request, host), "completed");
+    assert.equal(await transferConversation(request, host), "completed");
+    await reader.run("guest", async () => {
+      assert.equal(await transferConversation(request, host), "denied");
+    });
+    assert.equal(targets.length, 1);
+    assert.equal(accepted.length, 1);
+    const target = await runtime.sessions.resumeSession(handle, targets[0]!);
+    const view = await target.conversation!.inspect!();
+    assert.equal(view.turns.length, 1);
+    assert.equal(view.turns[0]?.message, "Check");
+    assert.deepEqual(view.turns[0]?.receipts, accepted);
+    assert.deepEqual(view.turns[0]?.files, [
+      { filename: "evidence.txt", mediaType: "text/plain", size: Buffer.byteLength(request.excerpt) },
+    ]);
+    assert(!JSON.stringify(view).includes("Private reader note"));
+    assert.equal((await origin.conversation.inspect!()).turns.length, 1);
+    await runtime.sessions.closeSession(target);
+    console.log("Transferred one reviewed native excerpt to a private service session.");
+  } finally {
+    await native.teardown(local);
+    store.close();
+  }
+}
+
 async function verifyReader() {
   const session = await runtime.sessions.openSession(handle);
   assert(session.conversation);
@@ -179,6 +236,7 @@ try {
   await reader.run("reader", verifyProgress);
   await reader.run("reader", verifyQuestion);
   await reader.run("reader", verifyReader);
+  await reader.run("reader", verifyTransfer);
   await scenario(runtime.sessions, handle);
   console.log("Passed 17 reading desk requests with service sessions.");
 } finally {

@@ -14,6 +14,8 @@
 
 - [x] T009 Exercise [maintenance and restore](./maintenance.md) with a late callback, an abandoned turn, expired storage and a refused tenant.
 
+- [x] T010 Verify [reviewed conversation handoff](./transfer.md) with two languages and two session providers.
+
 ## Verification boundaries
 
 - T001 covers the shared conversational contract, [private file input](./conversation-input.md), session inspection and two runtime paths. Capability checks remain mandatory for optional controls.

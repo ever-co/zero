@@ -28,7 +28,7 @@ impl From<rusqlite::Error> for LedgerError {
 }
 type Result<T> = std::result::Result<T, LedgerError>;
 
-fn digest(bytes: &[u8]) -> String {
+pub(crate) fn digest(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(64);
     for b in Sha256::digest(bytes) {
         write!(out, "{b:02x}").expect("write to string");

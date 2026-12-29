@@ -334,3 +334,5 @@ A document application exposes `await app.exportStaticFiles(paths)`. Stage its f
 [Private progress](../../docs/specs/059-agent-operations/progress.md) passes through `traceConversation` without exporting cursors, previews, tool activity or receipts.
 
 The SQLite action ledger supports [shared receipts with Rust](../../docs/specs/059-agent-operations/portable-receipts.md). On a single host, use one database, matching retention and the same trusted action and conversation bindings.
+
+Use `transferConversation(input, host)` to deliver a [reviewed reply excerpt](../../docs/specs/059-agent-operations/transfer.md) to a separately authorized session. The host resolves both bindings and journals destination receipts.
