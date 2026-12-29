@@ -10,3 +10,8 @@
   - [x] Compose nested layouts through the validated runtime path and reject private requests without a host grant.
   - [x] Exercise deterministic public export with the existing tier-zero and audience table shapes.
   - [ ] Extend the same coverage to plan validation, routing, durable recovery and deployment.
+- [x] T006 Serve and export documents in Rust (FR-006).
+  - [x] Implement a bounded UIPlan subset with HTML kit projections and escaping.
+  - [x] Bind route resolution, authorization, load and projection to real HTTP types.
+  - [x] Build public, deterministic tier-zero artifacts and reject failed exports.
+  - [x] Compare response and artifact fixtures in both languages and exercise a loopback example.

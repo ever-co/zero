@@ -1,8 +1,10 @@
-//! Ever Zero document handler, contract v1 (§7, §10, spec 058 FR-001..003).
-//! The host owns authentication and projection. Never pass token or cookie values into the policy.
+//! Ever Zero document host, contract v1 (§7, §10, spec 058).
+//! The host owns authentication. Never pass token or cookie values into the policy.
 #![forbid(unsafe_code)]
 
 pub mod actions;
+pub mod application;
+pub mod plan;
 pub mod routes;
 pub mod turn;
 

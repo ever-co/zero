@@ -68,6 +68,79 @@ Use a pinned data version, deterministic providers and a consistent cache policy
 reproducible bytes. The table owns link resolution. Do not mix it with a second manifest,
 the older exact-path `webRoutes` option or shadow dispatch.
 
-Rust exposes equivalent matching, layout order and public path selection through
-`ever_zero_web::routes::DocumentTable`. Host code must perform authorization and validate
-the composed tree. Rendering and artifact production currently run through TypeScript.
+## Run the Rust application
+
+The [Rust example](../../../rust/web/examples/documents.rs) mounts a home page and a
+parameterized note under a shared `Main` layout. It uses a local content source. Run these
+commands from the repository root in separate terminals.
+
+```sh
+cargo run --locked --manifest-path rust/web/Cargo.toml --example documents
+curl -i http://127.0.0.1:8080/notes/coast
+curl -i -H "Accept: text/markdown" http://127.0.0.1:8080/notes/coast
+curl -I -H "Accept: application/json" http://127.0.0.1:8080/
+```
+
+Print the deployment fields as JSON without starting a server.
+
+```sh
+cargo run --locked --manifest-path rust/web/Cargo.toml --example documents -- export
+```
+
+Use `DocumentApplication::new(table, source)` with a compiled `DocumentTable` and a host
+implementation of `DocumentSource`. The table's route declarations also deserialize from the
+same `pattern`, `access` and optional `layouts` fields as TypeScript. Keep these declarations
+under host control. The handler takes a borrowed `http::Request<B>` and returns an
+`http::Response<String>`. Pass the original URI and all headers, including repeated Accept
+fields. Preserve response headers when integrating a transport.
+
+1. Authenticate outside the application. Pass a verified principal to `handle`, or `None`
+   for anonymous traffic. A cookie alone never admits a caller. The default `authorize`
+   denies all private routes. Override it to check the principal against the exact resource
+   in the matched parameters.
+2. Resolve facts in `load` only after admission. `LoadContext::Public` may use a shared
+   snapshot. `LoadContext::Isolated` carries a possible verified principal and must bypass
+   shared cache reads, writes and in-flight work. The application stores no request cache.
+3. Return a complete grounded `Document` or a typed `DocumentError`. A missing resource
+   returns 404. Bad input plans return 502. Unsupported composed layouts and unavailable
+   sources return 500. Failure responses never include input text or host diagnostics.
+4. Call `export_static` with public paths. It loads a single document per unique path in
+   the public context. The same validated tree supplies all three projections. Serialize
+   the returned `DocumentArtifact` with `serde_json` at the deployment boundary.
+
+### Supported Rust plans
+
+`Document::article` builds an article from a title and plain paragraphs. For structured
+input, `Document::from_json` accepts this [UIPlan](../004-render-ir/data-model.md) subset.
+
+```json
+{
+  "catalogId": "ever-zero.web",
+  "catalogVersion": "1.0.0",
+  "root": {
+    "component": "Article",
+    "props": { "text": "Coast & estuary" },
+    "children": [
+      { "component": "Paragraph", "props": { "text": "Herons at low tide." } }
+    ]
+  }
+}
+```
+
+The catalog supports `Main`, `Aside`, `Footer`, `Header`, `Heading`, `Hero`, `Article`,
+`Section`, `Panel`, `Card`, `Paragraph` and `Text`. Only the optional string prop `text`
+is accepted. Omitted children become an empty array. Paragraph and Text are leaves.
+The decoder accepts up to 256 KiB of input JSON. The composed tree including layouts
+may contain up to 512 nodes, 32 levels and 64 KiB of UTF-8 text. Unknown fields, links,
+interactivity, partial nodes and custom templates are unsupported.
+
+HTML uses the kit's escaped attribute and element text with stable node IDs. The JSON
+surface carries the plan with sorted keys. Markdown is the kit's machine-readable outline.
+Treat it as data and disable raw HTML if displaying it through a Markdown processor.
+The Rust host is synchronous. Agent execution, session storage, persistent caching,
+deployment and other rendering modes stay outside this handler.
+
+The two runtimes share [request cases](../../../packages/runtime/test/web/rendered-v1.json)
+and a [complete example artifact](../../../packages/runtime/test/web/rendered-artifact-v1.json).
+They check the HTML kit's actual rendered bytes, response status, content type, caching,
+method rejection and empty HEAD bodies.

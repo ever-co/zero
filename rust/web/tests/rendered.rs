@@ -1,0 +1,286 @@
+//! Shared rendered responses + artifacts, 058 FR-006.
+use ever_zero_web::{
+    application::{DocumentApplication, DocumentSource, ExportError, LoadContext},
+    plan::{Document, DocumentError},
+    routes::{DocumentMatch, DocumentRoute, DocumentTable},
+};
+use http::{Request, header};
+use serde::Deserialize;
+use serde_json::Value;
+use std::cell::Cell;
+
+#[derive(Deserialize)]
+struct Fixture {
+    plan: Value,
+    routes: Vec<DocumentRoute>,
+    export: Vec<String>,
+    cases: Vec<Case>,
+}
+
+#[derive(Deserialize)]
+struct Case {
+    name: String,
+    path: String,
+    method: String,
+    accept: Option<String>,
+    actor: Option<String>,
+    credential: Option<String>,
+    status: u16,
+    media: Option<String>,
+    #[serde(default)]
+    public: bool,
+}
+
+impl Case {
+    fn expected_body<'a>(&self, artifact: &'a Value) -> &'a str {
+        if self.method == "HEAD" {
+            return "";
+        }
+        if self.status == 500 {
+            return r#"{"error":"projection-failed"}"#;
+        }
+        if self.status != 200 {
+            return "";
+        }
+        let path = match self.path.as_str() {
+            "/workspace/blue" => "/articles/%C3%A9",
+            path => path,
+        };
+        let format = match self.media.as_deref() {
+            Some("application/json") => "json",
+            Some("text/markdown") => "markdown",
+            _ => {
+                return artifact["tier0Routes"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .find(|entry| entry["route"] == path)
+                    .unwrap()["html"]
+                    .as_str()
+                    .unwrap();
+            }
+        };
+        let key = artifact["routeAudiences"][path][format].as_str().unwrap();
+        artifact["surfaces"][key]["body"].as_str().unwrap()
+    }
+}
+
+struct Source<'a> {
+    plan: Vec<u8>,
+    calls: &'a Cell<usize>,
+    shared: &'a Cell<bool>,
+}
+
+impl DocumentSource for Source<'_> {
+    type Principal = String;
+
+    fn authorize(&self, actor: &String, matched: &DocumentMatch<'_>) -> bool {
+        matched.params.get("team") == Some(actor)
+    }
+
+    fn load(
+        &self,
+        _: &DocumentMatch<'_>,
+        context: LoadContext<'_, String>,
+    ) -> Result<Document, DocumentError> {
+        self.calls.set(self.calls.get() + 1);
+        self.shared.set(matches!(context, LoadContext::Public));
+        Document::from_json(&self.plan)
+    }
+}
+
+#[test]
+fn rendered_v1() {
+    let fixture: Fixture = serde_json::from_str(include_str!(
+        "../../../packages/runtime/test/web/rendered-v1.json"
+    ))
+    .unwrap();
+    let artifact: Value = serde_json::from_str(include_str!(
+        "../../../packages/runtime/test/web/rendered-artifact-v1.json"
+    ))
+    .unwrap();
+    let calls = Cell::new(0);
+    let shared = Cell::new(false);
+    let app = DocumentApplication::new(
+        DocumentTable::compile(fixture.routes).unwrap(),
+        Source {
+            plan: serde_json::to_vec(&fixture.plan).unwrap(),
+            calls: &calls,
+            shared: &shared,
+        },
+    );
+    for row in fixture.cases {
+        let name = &row.name;
+        let mut req = Request::builder()
+            .method(row.method.as_str())
+            .uri(row.path.as_str());
+        if let Some(accept) = &row.accept {
+            req = req.header(header::ACCEPT, accept);
+        }
+        if let Some(credential) = &row.credential {
+            req = req.header(credential, "");
+        }
+        calls.set(0);
+        let response = app.handle(&req.body(()).unwrap(), row.actor.as_ref());
+        let headers = response.headers();
+        assert_eq!(response.status(), row.status, "{name}");
+        assert_eq!(
+            headers[header::CACHE_CONTROL],
+            if row.public {
+                "no-cache"
+            } else {
+                "private, no-store"
+            },
+            "{name}"
+        );
+        assert_eq!(
+            headers
+                .get(header::CONTENT_TYPE)
+                .map(|v| v.to_str().unwrap().to_string()),
+            row.media.as_ref().map(|m| format!("{m}; charset=utf-8")),
+            "{name}"
+        );
+        assert_eq!(
+            headers.get(header::ALLOW).map(|v| v.to_str().unwrap()),
+            (row.status == 405).then_some("GET, HEAD"),
+            "{name}"
+        );
+        assert_eq!(response.body(), row.expected_body(&artifact), "{name}");
+        if row.status == 200 {
+            assert_eq!(shared.get(), row.public, "{name}");
+            assert!(
+                headers[header::VARY]
+                    .to_str()
+                    .unwrap()
+                    .contains("Authorization")
+            );
+        }
+        assert_eq!(
+            calls.get(),
+            usize::from(matches!(row.status, 200 | 500)),
+            "{name}"
+        );
+    }
+
+    calls.set(0);
+    assert_eq!(
+        app.export_static(&["/", "/workspace/blue"]).unwrap_err(),
+        ExportError::Path(403)
+    );
+    assert_eq!(calls.get(), 0);
+    let paths = fixture
+        .export
+        .iter()
+        .map(String::as_str)
+        .collect::<Vec<_>>();
+    let first = app.export_static(&paths).unwrap();
+    assert_eq!(calls.get(), 2);
+    assert!(shared.get());
+    assert_eq!(serde_json::to_value(&first).unwrap(), artifact);
+    assert_eq!(
+        serde_json::to_vec(&first).unwrap(),
+        serde_json::to_vec(&app.export_static(&paths).unwrap()).unwrap()
+    );
+    assert_eq!(
+        app.export_static(&["/", "/broken"]).unwrap_err(),
+        ExportError::Document(DocumentError::Projection)
+    );
+
+    // A verified session can arrive through a host transport with no credential headers.
+    let req = Request::builder()
+        .uri("/")
+        .header(header::ACCEPT, "text/html;q=0.1")
+        .header(header::ACCEPT, "application/json")
+        .body(())
+        .unwrap();
+    let response = app.handle(&req, Some(&"blue".into()));
+    assert_eq!(
+        response.headers()[header::CONTENT_TYPE],
+        "application/json; charset=utf-8"
+    );
+    assert_eq!(
+        response.headers()[header::CACHE_CONTROL],
+        "private, no-store"
+    );
+    assert!(!shared.get());
+}
+
+#[test]
+fn reject_unsupported_or_excessive_plans() {
+    use serde_json::json;
+    let mut plan = json!({"catalogId":"ever-zero.web", "catalogVersion":"1.0.0"});
+    let rejects = |value: &Value| {
+        assert_eq!(
+            Document::from_json(&serde_json::to_vec(value).unwrap()).unwrap_err(),
+            DocumentError::InvalidPlan,
+        )
+    };
+    for root in [
+        json!({"component":"Script","props":{}}),
+        json!({"component":"Main","props":{"text":"hidden","href":"/private"}}),
+        json!({"component":"Main","props":{},"interactivity":[]}),
+        json!({"component":"Main","props":{"text":"a".repeat(65537)}}),
+        json!({"component":"Main","props":{},"children":vec![json!({"component":"Text","props":{}});512]}),
+    ] {
+        plan["root"] = root;
+        rejects(&plan);
+    }
+    let mut root = json!({"component":"Text","props":{}});
+    for _ in 0..32 {
+        root = json!({"component":"Section","props":{},"children":[root]});
+    }
+    plan["root"] = root;
+    rejects(&plan);
+    plan["root"] = json!({"component":"Main","props":{}});
+    plan["catalogId"] = json!("unknown");
+    rejects(&plan);
+    assert_eq!(
+        Document::from_json(&vec![b' '; 262145]).unwrap_err(),
+        DocumentError::InvalidPlan
+    );
+}
+
+#[test]
+fn failed_loads_and_default_grants_fail_closed() {
+    struct Broken(DocumentError);
+    impl DocumentSource for Broken {
+        type Principal = ();
+        fn load(
+            &self,
+            matched: &DocumentMatch<'_>,
+            _: LoadContext<'_, ()>,
+        ) -> Result<Document, DocumentError> {
+            assert_eq!(matched.route.pattern, "/");
+            Err(self.0)
+        }
+    }
+
+    let fixture: Fixture = serde_json::from_str(include_str!(
+        "../../../packages/runtime/test/web/rendered-v1.json"
+    ))
+    .unwrap();
+    for (error, status) in [
+        (DocumentError::NotFound, 404),
+        (DocumentError::InvalidPlan, 502),
+        (DocumentError::Unavailable, 500),
+    ] {
+        let app = DocumentApplication::new(
+            DocumentTable::compile(fixture.routes.clone()).unwrap(),
+            Broken(error),
+        );
+        let private = Request::builder().uri("/workspace/blue").body(()).unwrap();
+        assert_eq!(app.handle(&private, Some(&())).status(), 403);
+        let head = Request::builder().method("HEAD").uri("/").body(()).unwrap();
+        let response = app.handle(&head, None);
+        assert_eq!(response.status(), status);
+        assert_eq!(
+            response.headers()[header::CACHE_CONTROL],
+            "private, no-store"
+        );
+        assert!(response.body().is_empty());
+        assert_eq!(
+            app.export_static(&["/"]).unwrap_err(),
+            ExportError::Document(error)
+        );
+    }
+}
