@@ -213,13 +213,26 @@ export async function runBare(argv: readonly string[] = process.argv.slice(2)): 
       return;
     }
     case "scaffold":
-      // An EMPTY dir is the scaffolder's job, which ships as the SEPARATE `create-ever-zero` package (its
-      // own `create-ever-zero` bin) — not the `0` runtime binary. `0` hands off with a clear, actionable,
-      // machine-readable instruction rather than re-implementing scaffolding inside the CLI.
+      // Reuse the standalone prompts and writer. Never start a prompt or create a
+      // project when a script is reading the branch decision.
+      if (process.stdin.isTTY && process.stdout.isTTY && !process.env.CI) {
+        const { runScaffolder, PromptCancelledError } = await import("create-ever-zero");
+        try {
+          await runScaffolder({
+            targetDir: ctx.cwd,
+            // The chosen project name need not match this folder's name.
+            log: () => console.log("✓ created ./  ·  ever.yml + .ever/  committed"),
+          });
+        } catch (error) {
+          if (!(error instanceof PromptCancelledError)) throw error;
+          process.exitCode = 130;
+        }
+        return;
+      }
       console.log(
         JSON.stringify({
           branch: "scaffold",
-          hint: "empty dir → run `npm create ever-zero@latest` (the create-ever-zero scaffolder) to start a new Ever Zero site",
+          hint: "Run `0 init` (`zero init` in PowerShell) to start a project here, or run the CLI in a terminal for guided setup.",
         }),
       );
       return;
@@ -229,7 +242,7 @@ export async function runBare(argv: readonly string[] = process.argv.slice(2)): 
       console.log(
         JSON.stringify({
           branch: "autodiscover",
-          hint: "has content → run `0 init` to initialize an Ever Zero repo here, or `npm create ever-zero@latest` to scaffold",
+          hint: "Run `0 init` (`zero init` in PowerShell) to initialize an Ever Zero repo alongside the existing content.",
         }),
       );
       return;

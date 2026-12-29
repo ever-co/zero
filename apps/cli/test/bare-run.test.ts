@@ -14,6 +14,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import { makeTmpDir, rmTmpDir, makeEverRepo } from "./fakes.js";
+import { PromptCancelledError, runScaffolder } from "create-ever-zero";
+
+// Keep the real writer. Supply the answers at the same seam as the standalone binary.
+vi.mock("create-ever-zero", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("create-ever-zero")>();
+  return {
+    ...actual,
+    runScaffolder: vi.fn((options: Parameters<typeof actual.runScaffolder>[0]) =>
+      actual.runScaffolder({
+        ...options,
+        inputs: { name: "sample", seed: { kind: "blank" }, gitHost: "github", modelServing: "hosted" },
+      }),
+    ),
+  };
+});
 
 // Mock the Ink launch + the surface resolver so the console branch never mounts a real terminal app.
 // The launch mock returns a CONTROLLER whose `waitUntilExit()` resolves on demand (fix B): `runBare`
@@ -86,18 +101,58 @@ function chdirTo(dir: string): void {
 }
 
 describe("runBare — scaffold branch (empty dir)", () => {
-  it("emits a machine-readable scaffold hand-off", async () => {
-    const dir = await makeTmpDir();
-    try {
-      chdirTo(dir);
-      await runBare([]);
-      const out = JSON.parse(logged.at(-1)!);
-      expect(out.branch).toBe("scaffold");
-      expect(out.hint).toMatch(/create ever-zero/);
-      expect(launchConsole).not.toHaveBeenCalled();
-    } finally {
-      await rmTmpDir(dir);
-    }
+  let dir: string;
+  let outputTTY: boolean | undefined;
+  let exitCode: typeof process.exitCode;
+
+  beforeEach(async () => {
+    dir = await makeTmpDir();
+    chdirTo(dir);
+    outputTTY = process.stdout.isTTY;
+    exitCode = process.exitCode;
+    Object.defineProperty(process.stdout, "isTTY", { value: true, configurable: true });
+    vi.stubEnv("CI", undefined);
+    vi.mocked(runScaffolder).mockClear();
+  });
+
+  afterEach(async () => {
+    Object.defineProperty(process.stdout, "isTTY", { value: outputTTY, configurable: true });
+    process.exitCode = exitCode;
+    vi.unstubAllEnvs();
+    await rmTmpDir(dir);
+  });
+
+  it("uses the shared prompts and creates a project in the current folder", async () => {
+    await runBare([]);
+    expect(runScaffolder).toHaveBeenCalledWith({ targetDir: dir, log: expect.any(Function) });
+    expect((await fs.readdir(dir)).sort()).toEqual([".ever", ".git", "ever.yml"]);
+    expect(logged.at(-1)).toContain("created ./");
+    expect(launchConsole).not.toHaveBeenCalled();
+  });
+
+  it("propagates setup errors other than a cancelled prompt", async () => {
+    vi.mocked(runScaffolder).mockRejectedValueOnce(new Error("setup failed"));
+    await expect(runBare([])).rejects.toThrow("setup failed");
+    expect(process.exitCode).toBe(exitCode);
+  });
+
+  it("leaves an empty folder untouched when setup is cancelled", async () => {
+    vi.mocked(runScaffolder).mockRejectedValueOnce(new PromptCancelledError());
+    await runBare([]);
+    expect(process.exitCode).toBe(130);
+    expect(await fs.readdir(dir)).toEqual([]);
+  });
+
+  it.each(["stdin", "stdout", "CI"] as const)("keeps the %s hand-off read-only", async (mode) => {
+    if (mode === "CI") vi.stubEnv("CI", "true");
+    else Object.defineProperty(process[mode], "isTTY", { value: false, configurable: true });
+    await runBare([]);
+    const out = JSON.parse(logged.at(-1)!);
+    expect(out.branch).toBe("scaffold");
+    expect(out.hint).toContain("0 init");
+    expect(out.hint).not.toContain("@latest");
+    expect(runScaffolder).not.toHaveBeenCalled();
+    expect(await fs.readdir(dir)).toEqual([]);
   });
 });
 
@@ -111,6 +166,7 @@ describe("runBare — autodiscover branch (dir with content, no ever.yml)", () =
       const out = JSON.parse(logged.at(-1)!);
       expect(out.branch).toBe("autodiscover");
       expect(out.hint).toMatch(/0 init/);
+      expect(out.hint).not.toContain("@latest");
     } finally {
       await rmTmpDir(dir);
     }
