@@ -3,10 +3,10 @@
  * (027-agentic-primitives §16b.3, FR-011, FR-012, FR-013, scenarios 7 & 9).
  *
  * Focus: the parts of the budgeted render loop (driven via the functional `generateText`/`streamText`
- * + `stopWhen` API — the same loop ai@6's `ToolLoopAgent` class wraps) that the sibling suite leaves
+ * + `stopWhen` API — the same loop ai@7's `ToolLoopAgent` class wraps) that the sibling suite leaves
  * untested:
  *   - prepareStep (FR-011): per-step context engineering — the core vendor-free StepDirective
- *     (model swap / activeTools / toolChoice / skill+memory selection) is mapped to the AI SDK v6
+ *     (model swap / activeTools / toolChoice / skill+memory selection) is mapped to the AI SDK v7
  *     `prepareStep` callback shape, runs BEFORE each step, and surfaces the per-step skill/memory
  *     selection back to the runner via onDirective;
  *   - stop tools (§16b.3, scenario 7): an `execute`-less ToolDef is registered as a STOP SIGNAL
@@ -34,7 +34,7 @@ vi.mock("ai", () => {
     // jsonSchema() wraps a JSON Schema into the SDK's Schema (memory-tool.ts's PATH_SCHEMA); the mock
     // preserves the JSON-schema-bearing shape so the loop stores it verbatim into the tool.
     jsonSchema: (schema: unknown) => ({ jsonSchema: schema }),
-    stepCountIs: (n: number) => ({ __stop: "stepCount", n }),
+    isStepCount: (n: number) => ({ __stop: "stepCount", n }),
     hasToolCall: (name: string) => ({ __stop: "hasToolCall", name }),
     isLoopFinished: () => ({ __stop: "isLoopFinished" }),
     generateText: (opts: unknown) => generateText(opts),
@@ -125,8 +125,8 @@ beforeEach(() => {
 // prepareStep (FR-011): the per-step context-engineering callback.
 // ---------------------------------------------------------------------------------------------
 
-describe("toAiPrepareStep — core StepDirective → v6 prepareStep (FR-011, §16b.3)", () => {
-  /** A resolver that turns a directive's ModelRef into a tagged v6 model (vendor edge stand-in).
+describe("toAiPrepareStep — core StepDirective → v7 prepareStep (FR-011, §16b.3)", () => {
+  /** A resolver that turns a directive's ModelRef into a tagged v7 model (vendor edge stand-in).
    *  Mirrors the agent's real `#resolveStepModel` (modelRefToString → gw.model(id)). */
   const resolveModel = (d: StepDirective): PrepareStepResultModel | undefined =>
     d.model ? ({ __model: modelRefToString(d.model) } as unknown as PrepareStepResultModel) : undefined;
@@ -146,19 +146,19 @@ describe("toAiPrepareStep — core StepDirective → v6 prepareStep (FR-011, §1
       }
       return { toolChoice: "auto" };
     };
-    const v6 = toAiPrepareStep(prepareStep, resolveModel);
-    expect(v6).toBeDefined();
+    const v7 = toAiPrepareStep(prepareStep, resolveModel);
+    expect(v7).toBeDefined();
 
-    // Simulate v6 invoking the callback before step 0.
-    const step0 = await v6!({ stepNumber: 0, steps: [] } as never);
+    // Simulate v7 invoking the callback before step 0.
+    const step0 = await v7!({ stepNumber: 0, steps: [] } as never);
     expect(step0).toMatchObject({
       model: { __model: "anthropic/claude-haiku-4-5" }, // the per-step model swap was routed
       activeTools: ["pg.query"], // the active tool set was restricted for this step
-      toolChoice: { type: "tool", toolName: "pg.query" }, // a named tool-choice → v6 object shape
+      toolChoice: { type: "tool", toolName: "pg.query" }, // a named tool-choice → v7 object shape
     });
 
     // Step 1: only a string toolChoice; no model swap (keeps the outer model).
-    const step1 = await v6!({ stepNumber: 1, steps: [{ x: 1 }] } as never);
+    const step1 = await v7!({ stepNumber: 1, steps: [{ x: 1 }] } as never);
     expect(step1).toMatchObject({ toolChoice: "auto" });
     expect((step1 as { model?: unknown }).model).toBeUndefined();
 
@@ -172,15 +172,15 @@ describe("toAiPrepareStep — core StepDirective → v6 prepareStep (FR-011, §1
       seenLast = ctx.lastOutput;
       return {};
     };
-    const v6 = toAiPrepareStep(prepareStep, resolveModel);
-    await v6!({ stepNumber: 2, steps: [{ a: 1 }, { a: 2 }] } as never);
+    const v7 = toAiPrepareStep(prepareStep, resolveModel);
+    await v7!({ stepNumber: 2, steps: [{ a: 1 }, { a: 2 }] } as never);
     // lastOutput is the LAST element of the prior steps (the most recent observation).
     expect(seenLast).toEqual({ a: 2 });
   });
 
   it("returns undefined for a step whose directive sets nothing (use outer settings)", async () => {
-    const v6 = toAiPrepareStep(() => ({}), resolveModel);
-    const result = await v6!({ stepNumber: 0, steps: [] } as never);
+    const v7 = toAiPrepareStep(() => ({}), resolveModel);
+    const result = await v7!({ stepNumber: 0, steps: [] } as never);
     expect(result).toBeUndefined();
   });
 
@@ -189,7 +189,7 @@ describe("toAiPrepareStep — core StepDirective → v6 prepareStep (FR-011, §1
     const mem = unstorageMemoryStore(driver);
     const selected: { step: number; skills?: number; hasMemory: boolean }[] = [];
     const prepareStep: PrepareStep = (ctx) => {
-      // step 0 selects a skill + memory for the step; v6's surface can't carry these, so the
+      // step 0 selects a skill + memory for the step; v7's surface can't carry these, so the
       // runner gets them through onDirective.
       if (ctx.step === 0) {
         return {
@@ -201,15 +201,15 @@ describe("toAiPrepareStep — core StepDirective → v6 prepareStep (FR-011, §1
       }
       return {};
     };
-    const v6 = toAiPrepareStep(prepareStep, resolveModel, (step, directive) => {
+    const v7 = toAiPrepareStep(prepareStep, resolveModel, (step, directive) => {
       selected.push({
         step,
         ...(directive.skills ? { skills: directive.skills.length } : {}),
         hasMemory: directive.memory !== undefined,
       });
     });
-    await v6!({ stepNumber: 0, steps: [] } as never);
-    await v6!({ stepNumber: 1, steps: [{}] } as never);
+    await v7!({ stepNumber: 0, steps: [] } as never);
+    await v7!({ stepNumber: 1, steps: [{}] } as never);
     expect(selected).toEqual([
       { step: 0, skills: 1, hasMemory: true },
       { step: 1, hasMemory: false },
@@ -218,7 +218,7 @@ describe("toAiPrepareStep — core StepDirective → v6 prepareStep (FR-011, §1
 });
 
 describe("agent.generate — prepareStep is wired into the loop (FR-011, scenario 7)", () => {
-  it("passes a v6 prepareStep callback through providerOptions; the model swap routes via the gateway", async () => {
+  it("passes a v7 prepareStep callback through providerOptions; the model swap routes via the gateway", async () => {
     const agent = new AiSdkAgent({
       config: fakeConfig(),
       secret: fakeSecret("AI_GATEWAY_API_KEY", "gw-key"),
@@ -244,7 +244,7 @@ describe("agent.generate — prepareStep is wired into the loop (FR-011, scenari
     );
 
     expect(seenPrepare).toBeDefined();
-    // Drive the callback the way v6 would: step 0 returns the routed model swap + restricted tools.
+    // Drive the callback the way v7 would: step 0 returns the routed model swap + restricted tools.
     const step0 = (await seenPrepare!({ stepNumber: 0, steps: [] })) as { model?: { __model?: string }; activeTools?: string[] };
     expect(step0.model?.__model).toBe("anthropic/claude-haiku-4-5"); // routed through the gateway
     expect(step0.activeTools).toEqual(["pg.query"]);
@@ -267,7 +267,7 @@ describe("agent.generate — prepareStep is wired into the loop (FR-011, scenari
         return { instructions: "# Introspect — NOT in the prompt up front" };
       },
     };
-    // Step 0 selects a per-step skill (v6's surface can't carry it — it MUST flow via onDirective);
+    // Step 0 selects a per-step skill (v7's surface can't carry it — it MUST flow via onDirective);
     // step 1 selects nothing. A multi-step turn drives prepareStep before each step.
     const prepareStep: PrepareStep = (ctx) =>
       ctx.step === 0 ? { skills: [stepSkill], activeTools: ["pg.query"] } : {};
@@ -287,7 +287,7 @@ describe("agent.generate — prepareStep is wired into the loop (FR-011, scenari
     );
     expect(seenPrepare).toBeDefined();
 
-    // Drive the loop the way v6 would: step 0 (per-step skill), then step 1 (nothing). AWAITING the
+    // Drive the loop the way v7 would: step 0 (per-step skill), then step 1 (nothing). AWAITING the
     // callback is load-bearing — the per-step skill GATE is async and must complete before the step.
     const step0 = (await seenPrepare!({ stepNumber: 0, steps: [] })) as { activeTools?: string[] };
     expect(step0.activeTools).toEqual(["pg.query"]); // the directive reached prepareStep + mapped

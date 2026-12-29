@@ -2,16 +2,14 @@
  * @ever-zero/provider-ai-sdk · stream.ts — the partial-object stream adapter (FR-011, NFR-007, §60).
  *
  * Synthesized regions stream in as the model produces them so the projector renders KNOWN FIELDS
- * of a half-arrived plan without blocking (low TTFB, §60). This maps the AI SDK v6 partial-object
+ * of a half-arrived plan without blocking (low TTFB, §60). This maps the AI SDK v7 partial-object
  * stream → the adapter's {@link StreamChunk} (and the core's `Delta`): `partial-object` deltas,
  * interleaved `tool-call`/`tool-result` loop events, ending in a terminal `final` validated Output
  * — or an `error`. On error/exhaustion ANY already-streamed partial is INVALIDATED: the stream
  * ends WITHOUT a `final` the runtime could mistake for completion (edge case, data-model §4).
  *
- * AI SDK v6 surface (verified, not stale memory): `streamText({ ..., output: Output.object(...) })`
- * exposes `result.experimental_partialOutputStream` (async-iterable partial objects) and
- * `result.fullStream` (tool-call/tool-result/finish parts). `result.experimental_output` resolves
- * the final typed object. We do not assume property names beyond these v6 docs shapes.
+ * SDK 7 streams snapshots through result.partialOutputStream and resolves the
+ * final structured plan through result.output.
  */
 
 import { partial as coreDelta, toolCall as coreToolCall, final as coreFinal, makeOutput } from "@ever-zero/core";

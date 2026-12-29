@@ -1,5 +1,5 @@
 /**
- * @ever-zero/provider-ai-sdk — the default AgentProvider, backed by the Vercel AI SDK v6
+ * @ever-zero/provider-ai-sdk — the default AgentProvider, backed by the Vercel AI SDK v7
  * (+ AI Gateway, hosted-first). It implements the vendor-free `AgentProvider` contract owned by
  * @ever-zero/core (generate/stream), routes hosted-first through the AI Gateway, and ends in a
  * validated structured Output (`Output.object` + Zod) that is the json-render UI plan / IR.
@@ -74,8 +74,8 @@ export { validateOrRepair, validateOnce, ISSUE_SUMMARY_LIMIT } from "./validate.
 export type { ValidateOutcome, ValidationIssue, ValidateEvents } from "./validate.js";
 
 // --- Render-time agentic primitives: the budgeted tool-loop runner (027-agentic-primitives) -------
-// The render Agent runs a budgeted multi-step tool loop driven by the FUNCTIONAL AI SDK 6
-// `generateText`/`streamText` + `stopWhen` / `prepareStep` API (the same loop ai@6's `ToolLoopAgent`
+// The render Agent runs a budgeted multi-step tool loop driven by the FUNCTIONAL AI SDK 7
+// `generateText`/`streamText` + `stopWhen` / `prepareStep` API (the same loop ai@7's `ToolLoopAgent`
 // class wraps, but we never instantiate that class — the functional form keeps vendor types internal,
 // Principle 8). It surfaces Skills + Memory + Tools from GenOpts (§16b). Skills load by three-level
 // progressive disclosure; Memory is the Anthropic memory-tool interface backed by an unstorage driver;
@@ -100,6 +100,10 @@ export {
   MEMORY_TOOL_NAMES,
 } from "./memory-tool.js";
 export type { UnstorageLike, FsMemoryStoreOptions } from "./memory-tool.js";
+export { scopedMemoryProvider } from "./scoped-memory.js";
+export type { MemoryScope, MemoryDriver, ScopedMemoryProvider } from "./scoped-memory.js";
+export { openMemoryProvider } from "./memory-providers.js";
+export type { MemoryProviderOptions } from "./memory-providers.js";
 export {
   skillMetadata,
   frameSkillsForPrompt,

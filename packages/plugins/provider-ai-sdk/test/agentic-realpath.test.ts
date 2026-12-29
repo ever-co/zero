@@ -1,19 +1,19 @@
 /**
  * agentic-realpath.test.ts — the 027 agentic tool loop + the memory-tool interface driven through
- * the UN-MOCKED `ai@6` SDK with a FAKE `LanguageModelV3` (the SDK's own `MockLanguageModelV3` test
+ * the UN-MOCKED `ai@7` SDK with a FAKE `LanguageModelV3` (the SDK's own `MockLanguageModelV3` test
  * double). No network, no API key, no real provider.
  *
  * WHY THIS EXISTS (audited gap): `agentic-loop.test.ts` proves the agentic primitives by replacing
  * the ENTIRE `ai` module with `vi.fn()` stubs — `dynamicTool` echoes its config, `generateText`
  * returns a literal, and the test reaches INTO `set["x"].__tool.execute(...)` by hand. That proves
  * the adapter's OWN assembly glue, but the model never actually DRIVES the loop: nothing exercises the
- * REAL `generateText` multi-step `tools` + `stopWhen: stepCountIs` machinery deciding to call a 027
+ * REAL `generateText` multi-step `tools` + `stopWhen: isStepCount` machinery deciding to call a 027
  * `GenOpts.tools` tool, feeding the framed result back as DATA, and ending in the parsed object. The
  * sibling `fake-model.test.ts` drives the real SDK, but only for the LEGACY per-turn `tools`
  * (`buildToolSet`) path — never the 027 `agenticTools` (`buildAgenticToolSet`) path, and never the
  * `unstorage` FS-backed memory tool.
  *
- * Here we keep `generateText` / `streamText` / `Output` / `dynamicTool` / `stepCountIs` REAL and
+ * Here we keep `generateText` / `streamText` / `Output` / `dynamicTool` / `isStepCount` REAL and
  * override ONLY the gateway resolution so it returns our fake model (the single live-cred leg). The
  * fake model returns a real `LanguageModelV3` generate result, so the SDK actually:
  *   - registers the 027 ToolDef as a real `dynamicTool` and validates the model's tool-call args
@@ -132,10 +132,10 @@ beforeEach(() => {
 });
 
 // =====================================================================================
-// 027 agentic tool loop (GenOpts.tools → buildAgenticToolSet) through the REAL ai@6 SDK
+// 027 agentic tool loop (GenOpts.tools → buildAgenticToolSet) through the REAL ai@7 SDK
 // =====================================================================================
 
-describe("the 027 agentic tool loop runs through the REAL ai@6 generateText (FR-012, FR-014)", () => {
+describe("the 027 agentic tool loop runs through the REAL ai@7 generateText (FR-012, FR-014)", () => {
   it("the real SDK loop invokes a GenOpts.tools (agentic) tool through the §58 gate, feeds the result back as DATA, and ends in the typed object", async () => {
     const { gate, seen } = recordingGate();
     let invokedWith: unknown;
@@ -223,10 +223,10 @@ describe("the 027 agentic tool loop runs through the REAL ai@6 generateText (FR-
 });
 
 // =====================================================================================
-// The memory-tool interface (FS default driver) driven through the REAL ai@6 SDK loop
+// The memory-tool interface (FS default driver) driven through the REAL ai@7 SDK loop
 // =====================================================================================
 
-describe("the memory tool (FS default driver) round-trips through the REAL ai@6 loop (§16b.2, FR-007/008)", () => {
+describe("the memory tool (FS default driver) round-trips through the REAL ai@7 loop (§16b.2, FR-007/008)", () => {
   let baseDir: string;
   beforeEach(() => {
     baseDir = mkdtempSync(join(tmpdir(), "ever-agentic-rp-mem-"));
@@ -377,4 +377,28 @@ describe("the memory tool (FS default driver) round-trips through the REAL ai@6 
     // The value written by the FIRST agent's real-loop memory.write is read back across the run.
     expect(observedReadback).toBe("value-4242");
   });
+});
+
+it("binds two real SDK turns to their own scoped recall, even with one shared agent", async () => {
+  const { openMemoryProvider } = await import("../src/memory-providers.js");
+  const provider = await openMemoryProvider({ driver: "sqlite", filename: ":memory:" });
+  const session = { application: "site", tenant: "company", principal: "reader" };
+  const allowed = provider.forScope(session);
+  const other = provider.forScope({ ...session, principal: "another-reader" });
+  const { gate, seen } = recordingGate();
+  const agent = new AiSdkAgent({ config: fakeConfig(), secret: fakeSecret("AI_GATEWAY_API_KEY", "fixture"), gate });
+  try {
+    await allowed.write("notes/memo", "scoped-private-note");
+    for (const memory of [allowed, other]) {
+      const model = toolThenObjectModel("memory.read", { path: "notes/memo" });
+      fake.model = model;
+      await agent.generate("recall the memo", opts({ memory }));
+      const prompt = JSON.stringify(model.doGenerateCalls[1]?.prompt);
+      expect(prompt).toContain("<tool-result");
+      expect(prompt.includes("scoped-private-note")).toBe(memory === allowed);
+    }
+    expect(seen.filter(access => access.kind === "memory" && access.op === "read")).toHaveLength(2);
+  } finally {
+    await provider.close();
+  }
 });

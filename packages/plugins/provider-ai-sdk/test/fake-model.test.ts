@@ -1,19 +1,19 @@
 /**
- * fake-model.test.ts — a creds-free integration "cassette" that drives the UN-MOCKED `ai@6` SDK
+ * fake-model.test.ts — a creds-free integration "cassette" that drives the UN-MOCKED `ai@7` SDK
  * through `AiSdkAgent.generate()` / `.stream()` using a FAKE language model (the AI SDK's own test
- * double, `MockLanguageModelV3` from `ai/test`). No network, no API key, no real provider.
+ * double, `MockLanguageModelV4` from `ai/test`). No network, no API key, no real provider.
  *
  * WHY THIS EXISTS (re-audit #12): every OTHER agent test in this package replaces the entire `ai`
  * module with `vi.fn()` stubs (`Output.object` echoes its spec, `generateText` returns a literal).
  * That proves the adapter's OWN glue but NEVER exercises the real vendor surface — `Output.object`'s
  * structured-output binding (JSON-schema response-format → parse the model text into the typed object)
  * and the result-reader wiring (`result.output`, `result.usage`, `result.partialOutputStream`) rest on
- * the `.d.ts` alone. Here we keep `generateText` / `streamText` / `Output` / `dynamicTool` / `stepCountIs`
+ * the `.d.ts` alone. Here we keep `generateText` / `streamText` / `Output` / `dynamicTool` / `isStepCount`
  * REAL and override ONLY the gateway resolution so it hands back our fake model. The fake model returns
- * a real `LanguageModelV3` generate/stream result, so the SDK actually:
+ * a real `LanguageModelV4` generate/stream result, so the SDK actually:
  *   - threads the kit Zod schema through `Output.object({ schema })` as a JSON response format,
  *   - PARSES the model's text content into the typed plan object (proving `outputSpecFor`'s binding),
- *   - runs the real multi-step `generateText` tool loop (`dynamicTool` + `stopWhen: stepCountIs`),
+ *   - runs the real multi-step `generateText` tool loop (`dynamicTool` + `stopWhen: isStepCount`),
  *   - surfaces `result.output` / `result.usage` (and the streaming `partialOutputStream` / awaited
  *     `output` / `usage`) in the EXACT shape the agent's localized result-readers map.
  *
@@ -23,17 +23,17 @@
 
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { z } from "zod";
-import { MockLanguageModelV3, simulateReadableStream } from "ai/test";
+import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 
-// The fake-model + result types are DERIVED from the SDK's own test double (`MockLanguageModelV3`,
-// which `implements LanguageModelV3`) rather than imported from `@ai-sdk/provider` — the SDK's spec
+// The fake-model + result types are DERIVED from the SDK's own test double (`MockLanguageModelV4`,
+// which `implements LanguageModelV4`) rather than imported from `@ai-sdk/provider` — the SDK's spec
 // package is a transitive dep, not a direct one, so deriving keeps this test honest about what's
 // actually installed AND type-exact against the installed surface (the `doGenerate`/`doStream` result
 // shapes, including the `finishReason.raw` field and the exact stream-part union).
-type LanguageModelV3 = MockLanguageModelV3;
-type GenResult = Awaited<ReturnType<MockLanguageModelV3["doGenerate"]>>;
-type StreamResult = Awaited<ReturnType<MockLanguageModelV3["doStream"]>>;
-type LanguageModelV3Usage = GenResult["usage"];
+type LanguageModelV4 = MockLanguageModelV4;
+type GenResult = Awaited<ReturnType<MockLanguageModelV4["doGenerate"]>>;
+type StreamResult = Awaited<ReturnType<MockLanguageModelV4["doStream"]>>;
+type LanguageModelV4Usage = GenResult["usage"];
 /** The exact stream-part union the SDK's ReadableStream carries (text-start/delta/end, finish, …). */
 type StreamPart = StreamResult["stream"] extends ReadableStream<infer P> ? P : never;
 /** Finish reason in the SDK's full shape (`unified` + the required raw provider reason). */
@@ -45,7 +45,7 @@ const TOOL_CALLS: GenResult["finishReason"] = { unified: "tool-calls", raw: unde
 // can install its own scripted model while the rest of `ai` (generateText/streamText/Output/…) stays
 // REAL. `byId` lets a failover test route distinct models per `provider/model` hop; `model` is the
 // default returned for any id when no per-id entry matches.
-const fake: { model: LanguageModelV3 | undefined; byId: Record<string, LanguageModelV3> } = {
+const fake: { model: LanguageModelV4 | undefined; byId: Record<string, LanguageModelV4> } = {
   model: undefined,
   byId: {},
 };
@@ -55,7 +55,7 @@ vi.mock("ai", async (importOriginal) => {
   // Keep EVERYTHING real except gateway resolution: `gateway(id)` / `createGateway({apiKey})(id)` both
   // return the currently-installed fake model instead of a network-backed provider model. This is the
   // ONLY live-cred leg (the gateway HTTP call), gated out; the structured-output machinery is untouched.
-  const provider = (id: string): LanguageModelV3 => {
+  const provider = (id: string): LanguageModelV4 => {
     const m = fake.byId[id] ?? fake.model;
     if (!m) throw new Error(`test bug: no fake model installed for "${id}"`);
     return m;
@@ -98,10 +98,10 @@ function withProviderTools(tools: unknown[]) {
   } as never;
 }
 
-/** A well-formed `LanguageModelV3Usage` carrying the four detail counts the agent maps to the trace. */
+/** A well-formed `LanguageModelV4Usage` carrying the four detail counts the agent maps to the trace. */
 function usage(
   parts: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number; reasoning?: number } = {},
-): LanguageModelV3Usage {
+): LanguageModelV4Usage {
   const input = parts.input ?? 11;
   const output = parts.output ?? 22;
   return {
@@ -116,8 +116,8 @@ function usage(
 }
 
 /** A fake model whose single non-streamed turn emits `obj` as JSON text (the SDK parses it for us). */
-function objectModel(obj: unknown, u: LanguageModelV3Usage = usage()): MockLanguageModelV3 {
-  return new MockLanguageModelV3({
+function objectModel(obj: unknown, u: LanguageModelV4Usage = usage()): MockLanguageModelV4 {
+  return new MockLanguageModelV4({
     doGenerate: async (): Promise<GenResult> => ({
       content: [{ type: "text", text: JSON.stringify(obj) }],
       finishReason: STOP,
@@ -132,7 +132,7 @@ beforeEach(() => {
   fake.byId = {};
 });
 
-describe("generate() drives the REAL ai@6 SDK with a fake LanguageModelV3", () => {
+describe("generate() drives the REAL ai@7 SDK with a fake LanguageModelV4", () => {
   it("binds the kit schema through the real Output.object and parses the model text into the typed plan", async () => {
     const sink: { span?: ReturnType<typeof recordingSpan> } = {};
     fake.model = objectModel(validPlan);
@@ -171,7 +171,7 @@ describe("generate() drives the REAL ai@6 SDK with a fake LanguageModelV3", () =
 
     await agent.generate("render", opts({ tools: [] }));
 
-    // The SDK normalizes LanguageModelV3Usage into the flat `inputTokens`/`outputTokens`/`totalTokens`
+    // The SDK normalizes LanguageModelV4Usage into the flat `inputTokens`/`outputTokens`/`totalTokens`
     // + nested `inputTokenDetails`/`outputTokenDetails` shape the agent's readUsage()/mapUsage() expect.
     // Every count below came back THROUGH the real SDK, not from a hand-built literal.
     const attrs = sink.span!.attrs;
@@ -183,10 +183,10 @@ describe("generate() drives the REAL ai@6 SDK with a fake LanguageModelV3", () =
     expect(attrs["reasoning.tokens"]).toBe(5);
   });
 
-  it("runs the REAL multi-step generateText tool loop (dynamicTool + stepCountIs) ending in the object", async () => {
+  it("runs the REAL multi-step generateText tool loop (dynamicTool + isStepCount) ending in the object", async () => {
     let invokedWith: unknown;
     let step = 0;
-    fake.model = new MockLanguageModelV3({
+    fake.model = new MockLanguageModelV4({
       doGenerate: async (): Promise<GenResult> => {
         step++;
         if (step === 1) {
@@ -196,6 +196,7 @@ describe("generate() drives the REAL ai@6 SDK with a fake LanguageModelV3", () =
               { type: "tool-call", toolCallId: "c1", toolName: "list_jobs", input: JSON.stringify({ team: "robotics" }) },
             ],
             finishReason: TOOL_CALLS,
+            providerMetadata: { gateway: { cost: "0.01" } },
             usage: usage(),
             warnings: [],
           };
@@ -204,6 +205,7 @@ describe("generate() drives the REAL ai@6 SDK with a fake LanguageModelV3", () =
         return {
           content: [{ type: "text", text: JSON.stringify(validPlan) }],
           finishReason: STOP,
+          providerMetadata: { gateway: { cost: "0.02" } },
           usage: usage(),
           warnings: [],
         };
@@ -237,13 +239,16 @@ describe("generate() drives the REAL ai@6 SDK with a fake LanguageModelV3", () =
     );
 
     // The REAL SDK loop invoked the tool with the model's args, fed the result back, then parsed the
-    // final object — all through un-mocked generateText/dynamicTool/stepCountIs.
+    // final object — all through un-mocked generateText/dynamicTool/isStepCount.
     expect(invokedWith).toEqual({ team: "robotics" });
     expect(out).toBeDefined();
     // The agent surfaced the tool-call + tool-result loop events to the span.
     const eventNames = sink.span!.events.map((e) => (e as { name: string }).name);
     expect(eventNames).toContain("tool.call");
     expect(eventNames).toContain("tool.result");
+    // SDK 7 reports aggregate usage and also calls onStepEnd for each billed step.
+    expect(sink.span!.attrs["total.tokens"]).toBe(66);
+    expect(sink.span!.attrs["cost.usd"]).toBeCloseTo(0.03);
   });
 
   it("fails over through the REAL SDK when the primary model's object can't be parsed, recovering on the next hop", async () => {
@@ -288,9 +293,9 @@ describe("generate() drives the REAL ai@6 SDK with a fake LanguageModelV3", () =
   });
 });
 
-describe("stream() drives the REAL ai@6 streaming SDK with a fake LanguageModelV3", () => {
+describe("stream() drives the REAL ai@7 streaming SDK with a fake LanguageModelV4", () => {
   /** A fake model that streams `obj` as JSON text in two deltas, then a finish part with usage. */
-  function streamingModel(obj: unknown, u: LanguageModelV3Usage = usage()): MockLanguageModelV3 {
+  function streamingModel(obj: unknown, u: LanguageModelV4Usage = usage()): MockLanguageModelV4 {
     const json = JSON.stringify(obj);
     const mid = Math.ceil(json.length / 2);
     const chunks: StreamPart[] = [
@@ -300,7 +305,7 @@ describe("stream() drives the REAL ai@6 streaming SDK with a fake LanguageModelV
       { type: "text-end", id: "t1" },
       { type: "finish", finishReason: STOP, usage: u },
     ];
-    return new MockLanguageModelV3({
+    return new MockLanguageModelV4({
       doStream: async (): Promise<StreamResult> => ({
         stream: simulateReadableStream({ chunks }),
       }),

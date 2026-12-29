@@ -26,7 +26,7 @@ vi.mock("ai", () => {
     },
     dynamicTool: (cfg: unknown) => ({ __tool: cfg }),
     jsonSchema: (schema: unknown) => ({ jsonSchema: schema }),
-    stepCountIs: (n: number) => ({ __stop: n }),
+    isStepCount: (n: number) => ({ __stop: n }),
     generateText: (opts: unknown) => generateText(opts),
     streamText: (opts: unknown) => streamText(opts),
   };

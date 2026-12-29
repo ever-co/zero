@@ -1,5 +1,5 @@
 /**
- * @ever-zero/provider-ai-sdk · agent.ts — `AiSdkAgent`, the default AgentProvider over AI SDK v6
+ * @ever-zero/provider-ai-sdk · agent.ts — `AiSdkAgent`, the default AgentProvider over AI SDK v7
  * (FR-002, FR-003, FR-004, data-model §1, contracts/agent-provider.ts).
  *
  * Implements the vendor-free core contract `generate(p, o?) → Promise<Output>` and
@@ -13,7 +13,7 @@
  * from `GenOpts` — Skills (progressive disclosure; only level-1 metadata enters the prompt), Memory
  * (the Anthropic memory-tool interface, `unstorage`-backed), and Tools (the three sources, joined to
  * the loop). We drive this loop through the FUNCTIONAL `generateText`/`streamText` + `stopWhen` API,
- * NOT by instantiating ai@6's `ToolLoopAgent` class — the SDK documents the two as equivalent (a
+ * NOT by instantiating ai@7's `ToolLoopAgent` class — the SDK documents the two as equivalent (a
  * `generateText` call with `tools` + a multi-step `stopWhen` runs the same `Agent` loop the class
  * wraps), and the functional form keeps every vendor type inside this package (Principle 8). The loop
  * is bounded by `stopWhen` (the SAME trajectory budget as the `0` console agent, §9.1) and shaped
@@ -24,22 +24,9 @@
  * No AI SDK / AI Gateway type crosses the public signature — they live ONLY inside this package
  * (FR-002, Principle 8). The model is a swappable FIELD (GenOpts.model), never the contract.
  *
- * AI SDK v6 surface (verified against the installed ai@6.0.195 .d.ts, not stale memory):
- *   - `generateText({ model, output: Output.object({ schema }), prompt|messages, tools, stopWhen,
- *      prepareStep, maxOutputTokens, seed, abortSignal })` → `result.output` (typed; the older
- *      `result.experimental_output` is now `@deprecated` — we read the stable name first and fall
- *      back to the experimental/`output`-less alias so a rename in EITHER direction can't crash us).
- *   - `streamText({ ...same... })` → `result.partialOutputStream` (the `experimental_*` alias is
- *      `@deprecated`), `result.output` (a Promise of the final typed object), `result.fullStream`.
- *   - `maxTokens` is `maxOutputTokens`; `maxSteps` is `stopWhen: stepCountIs(n)`; the other stop
- *      conditions are `hasToolCall(name)` / `isLoopFinished()`; `prepareStep({ stepNumber, steps,
- *      model, messages }) => { model?, activeTools?, toolChoice? }` does per-step engineering;
- *      `generateObject` is deprecated in favor of `output: Output.object(...)` (FR-013).
- *   - `result.usage` is a `LanguageModelUsage` (`{ inputTokens, outputTokens, totalTokens,
- *      inputTokenDetails.cacheReadTokens, ... }`); on the streaming result it is a `Promise`.
- *   - `result.usage`/`result.providerMetadata` describe only the FINAL step; `result.steps[]` carry
- *      every call's `usage` (its `raw` is the provider's own usage object) and `providerMetadata`, so
- *      the at-cost `cost.usd` is summed over the steps (cost.ts).
+ * AI SDK v7 returns aggregate usage across all steps. Per-step provider metadata
+ * carries the individual cost. Record it on `onStepEnd` so a later rejected
+ * output or interrupted stream still accounts for completed steps (FR-012).
  */
 
 import { generateText, streamText } from "ai";
@@ -145,7 +132,7 @@ const UNKNOWN_KIT_VERSION = "unknown";
 
 /**
  * The assembled `generateText`/`streamText` option base for a turn (vendor types stay internal).
- * `prompt` is always present; the rest of the v6 call surface (output/tools/stopWhen/seed/…) rides
+ * `prompt` is always present; the rest of the v7 call surface (output/tools/stopWhen/seed/…) rides
  * along as an opaque record so it can be spread verbatim into a repair re-run. Named so the shared
  * {@link AiSdkAgent}.#repair channel can take it without re-deriving the inline shape.
  */
@@ -203,7 +190,7 @@ export class AiSdkAgent implements AgentProvider {
    * set is the union of (1) the legacy per-turn `tools`, (2) the 027 agentic `GenOpts.tools` from
    * all three sources (`plugin`/`capability`/`wired`, FR-012), and (3) the memory-tool interface
    * when memory is enabled (§16b.2) — each GATED by the §58 gate before execution (FR-014). The
-   * budget is `stopWhen` mapped from the core trajectory budget (default `stepCountIs(N)`, §9.1,
+   * budget is `stopWhen` mapped from the core trajectory budget (default `isStepCount(N)`, §9.1,
    * FR-013); `prepareStep` does per-step context engineering (model swap / activeTools / toolChoice,
    * FR-011). Skill metadata (level-1 only) is prepended to the prompt; the body/bundled load lazily.
    * When NONE of the primitives are set the loop is the plain pre-027 path (FR-002, zero added cost).
@@ -227,7 +214,7 @@ export class AiSdkAgent implements AgentProvider {
       ...buildAgenticToolSet(turn.agenticTools, onEvent, gate),
       ...buildMemoryTools(memory, gate, onEvent),
     };
-    // `prepareStep` drives per-step context engineering; the per-step skill/memory SELECTION the v6
+    // `prepareStep` drives per-step context engineering; the per-step skill/memory SELECTION the v7
     // surface can't carry (model/tools only) is surfaced via `onDirective` so the runner can apply
     // it — re-framing the prompt fragment for the per-step skills and gating the chosen primitives
     // (FR-011, §16b.3). Without this the directive's `skills`/`memory` would be computed + discarded.
@@ -255,7 +242,7 @@ export class AiSdkAgent implements AgentProvider {
     } as const;
   }
 
-  /** Resolve a `prepareStep` per-step model swap (a core `ModelRef`) to the routed v6 model. */
+  /** Resolve a `prepareStep` per-step model swap (a core `ModelRef`) to the routed v7 model. */
   #resolveStepModel(directive: StepDirective, gw: ResolvedGateway): PrepareStepResultModel | undefined {
     if (directive.model === undefined) return undefined;
     const id = modelRefToString(directive.model);
@@ -276,7 +263,7 @@ export class AiSdkAgent implements AgentProvider {
   }
 
   /**
-   * Apply a per-step {@link StepDirective}'s skill/memory SELECTION (FR-011, §16b.3). The v6
+   * Apply a per-step {@link StepDirective}'s skill/memory SELECTION (FR-011, §16b.3). The v7
    * `prepareStep` surface carries only the model/tools knobs, so the per-step `skills` (and `memory`)
    * the directive selects reach the runner ONLY here — without this, `toAiPrepareStep` would compute
    * the selection and throw it away. Each per-step skill clears the §58 gate at level 1 (the step's
@@ -340,7 +327,7 @@ export class AiSdkAgent implements AgentProvider {
         gw,
         async (model) => {
           const call = spend.call();
-          const result = await generateText({ model, ...base, onStepFinish: stepHook(base, call) });
+          const result = await generateText({ model, ...base, onStepEnd: stepHook(base, call) });
           call.done(resultCostUsd(result));
           return result;
         },
@@ -398,7 +385,7 @@ export class AiSdkAgent implements AgentProvider {
             async (model) => {
               const call = spend.call();
               // Awaited so a provider whose stream fails to start fails over, as before.
-              const result = await streamText({ model, ...base, onStepFinish: stepHook(base, call) });
+              const result = await streamText({ model, ...base, onStepEnd: stepHook(base, call) });
               return { result, call };
             },
             undefined,
@@ -481,7 +468,7 @@ export class AiSdkAgent implements AgentProvider {
       model: gw.model(modelId),
       ...base,
       prompt: frame({ basePrompt: base.prompt, issues, attempt }),
-      onStepFinish: stepHook(base, call),
+      onStepEnd: stepHook(base, call),
     });
     call.done(resultCostUsd(repaired));
     return readOutput(repaired);
@@ -530,19 +517,19 @@ export class AiSdkAgent implements AgentProvider {
   }
 }
 
-// --- AI SDK v6 result readers (localized; with cost.ts, the only place we touch vendor result shapes)
+// --- AI SDK v7 result readers (localized; with cost.ts, the only place we touch vendor result shapes)
 
 /** The token/cost usage the adapter surfaces to the trace. All fields OPTIONAL (recorded when present). */
 interface ReadUsage {
   inputTokens?: number;
   outputTokens?: number;
-  /** Total tokens for the turn (v6 `usage.totalTokens`); recorded additively when reported. */
+  /** Total tokens for the turn (v7 `usage.totalTokens`); recorded additively when reported. */
   totalTokens?: number;
-  /** Cached-prompt-token reads (v6 `usage.inputTokenDetails.cacheReadTokens`); when reported. */
+  /** Cached-prompt-token reads (v7 `usage.inputTokenDetails.cacheReadTokens`); when reported. */
   cachedInputTokens?: number;
-  /** Cached-prompt-token writes (v6 `usage.inputTokenDetails.cacheWriteTokens`); when reported. */
+  /** Cached-prompt-token writes (v7 `usage.inputTokenDetails.cacheWriteTokens`); when reported. */
   cacheWriteTokens?: number;
-  /** Reasoning/thinking output tokens (v6 `usage.outputTokenDetails.reasoningTokens`); when reported. */
+  /** Reasoning/thinking output tokens (v7 `usage.outputTokenDetails.reasoningTokens`); when reported. */
   reasoningTokens?: number;
   /**
    * The turn's AT-COST spend in USD — every billed call (tool-loop steps + repairs), no markup — as
@@ -553,7 +540,7 @@ interface ReadUsage {
 
 /**
  * The vendor result fields the adapter reads, prefer-stable-then-deprecated. Localized to this file.
- * Mirrors the COMPLETE token surface of the installed `ai@6` `LanguageModelUsage` the reader maps:
+ * Mirrors the COMPLETE token surface of the installed `ai@7` `LanguageModelUsage` the reader maps:
  * the flat `inputTokens`/`outputTokens`/`totalTokens` plus the `inputTokenDetails` cache (read/write)
  * and `outputTokenDetails.reasoningTokens` counts (with the deprecated flat aliases as a fallback,
  * so a reasoning/cache count is still surfaced whichever shape the gateway populates). Every field is
@@ -571,11 +558,7 @@ interface VendorUsage {
   cachedInputTokens?: number;
 }
 
-/**
- * Read the typed object from a non-streaming v6 result. v6 exposes the stable `result.output`; the
- * older `result.experimental_output` is `@deprecated`. We read the STABLE name first and fall back
- * to the deprecated alias (and `undefined`-safe) so a rename in either direction can't crash us.
- */
+/** SDK 7 returns output. Preserve compatibility with older injected clients. */
 function readOutput(result: unknown): unknown {
   const r = result as { output?: unknown; experimental_output?: unknown };
   return r.output ?? r.experimental_output;
@@ -583,7 +566,7 @@ function readOutput(result: unknown): unknown {
 
 /**
  * Map a vendor `LanguageModelUsage` + provider metadata to the adapter's {@link ReadUsage}. Surfaces
- * the COMPLETE token set the installed `ai@6` reports (C3 — §72.2): prompt/output/total tokens plus
+ * the COMPLETE token set the installed `ai@7` reports (C3 — §72.2): prompt/output/total tokens plus
  * the cache (read + write) and reasoning detail counts. The cache-read and reasoning counts prefer
  * the nested `*Details` shape and fall back to the deprecated flat aliases (`cachedInputTokens` /
  * `reasoningTokens`) so the metric is surfaced whichever shape the gateway fills. Every field stays
@@ -607,7 +590,7 @@ function mapUsage(usage: VendorUsage | undefined, cost: number | undefined): Rea
 }
 
 /**
- * Read token/cost usage from a non-streaming v6 result, when present. Surfaces the C3 mandated-metric
+ * Read token/cost usage from a non-streaming v7 result, when present. Surfaces the C3 mandated-metric
  * set (the full {@link VendorUsage} token shape) via {@link mapUsage}; values populate only when the
  * gateway/SDK reports them, so the reader stays creds-free and never fabricates a count. The cost is
  * the AT-COST spend of every step of the call ({@link resultCostUsd}, cost.ts): the gateway's cost
@@ -621,15 +604,15 @@ function readUsage(result: unknown): ReadUsage | undefined {
 
 /** One billed call of a turn (a failover hop, a repair re-prompt). */
 interface CallSpend {
-  /** The call's `onStepFinish`: each step's at-cost price, as it finishes. */
-  readonly onStepFinish: (step: unknown) => void;
+  /** The call's `onStepEnd`: each step's at-cost price, as it finishes. */
+  readonly onStepEnd: (step: unknown) => void;
   /** The call returned: its result's at-cost spend. */
   done(cost: number | undefined): void;
 }
 
 /**
  * What a turn's billed calls cost, kept as the turn runs so a turn that fails still reports it.
- * Each call is read two ways: its finished steps (`onStepFinish`, which counts a call that never
+ * Each call is read two ways: its finished steps (`onStepEnd`, which counts a call that never
  * returned a result too: a failed failover hop, a repair whose output does not parse) and, once it
  * returned, its result. Both read the same steps when both are known, so each call counts the
  * larger, and the turn the sum.
@@ -642,7 +625,7 @@ class TurnSpend {
     const entry: { steps: Array<number | undefined>; result: number | undefined } = { steps: [], result: undefined };
     this.#calls.push(entry);
     return {
-      onStepFinish: (step) => {
+      onStepEnd: (step) => {
         entry.steps.push(callCostUsd((step ?? {}) as CallCostFields));
       },
       done: (cost) => {
@@ -664,14 +647,14 @@ class TurnSpend {
 }
 
 /**
- * The `onStepFinish` a call gets: the turn's spend, and `base`'s own when it sets one (none does
+ * The `onStepEnd` a call gets: the turn's spend, and `base`'s own when it sets one (none does
  * today), so neither is dropped.
  */
 function stepHook(base: CallOptions, call: CallSpend): (step: unknown) => void | Promise<void> {
-  const own = base["onStepFinish"];
-  if (typeof own !== "function") return call.onStepFinish;
+  const own = base["onStepEnd"];
+  if (typeof own !== "function") return call.onStepEnd;
   return (step) => {
-    call.onStepFinish(step);
+    call.onStepEnd(step);
     return (own as (step: unknown) => void | Promise<void>)(step);
   };
 }
@@ -683,7 +666,7 @@ function withTurnCost(usage: ReadUsage | undefined, cost: number | undefined): R
 }
 
 /**
- * The v6 partial-object stream: the stable `result.partialOutputStream` (the `experimental_*` alias
+ * The v7 partial-object stream: the stable `result.partialOutputStream` (the `experimental_*` alias
  * is `@deprecated`). Each snapshot is a partial of the kit plan — i.e. an object — so we read it as a
  * partial record (assignable to `Partial<unknown>` for {@link partialChunk}; a bare `unknown` is not).
  * We prefer the stable name and fall back to the deprecated alias, then an empty stream.
@@ -701,18 +684,14 @@ async function* EMPTY_PARTIAL_STREAM(): AsyncGenerator<Record<string, unknown>> 
   /* yields nothing */
 }
 
-/**
- * Await the final typed object of a v6 stream result. v6 exposes the stable `result.output` (a
- * `Promise`); the older `result.experimental_output` is `@deprecated`. We prefer the stable name,
- * fall back to the deprecated alias, and await whichever is a thenable.
- */
+/** Read the SDK 7 output promise, with a fallback for older injected clients. */
 async function readFinalOutput(result: unknown): Promise<unknown> {
   const r = result as { output?: Promise<unknown> | unknown; experimental_output?: Promise<unknown> | unknown };
   const value = r.output ?? r.experimental_output;
   return isThenable(value) ? await value : value;
 }
 
-/** Await stream usage (v6 `result.usage` is a Promise on the streaming result). The cost is the
+/** Await stream usage (v7 `result.usage` is a Promise on the streaming result). The cost is the
  *  at-cost spend of every step of the stream ({@link streamResultCostUsd}, cost.ts). */
 async function readStreamUsage(result: unknown): Promise<ReadUsage | undefined> {
   const r = result as { usage?: Promise<VendorUsage> | VendorUsage };

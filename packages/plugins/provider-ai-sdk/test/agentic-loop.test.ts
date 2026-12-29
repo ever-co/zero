@@ -1,11 +1,11 @@
 /**
  * agentic-loop.test.ts — the v2 render-time agentic primitives the runner executes
  * (027-agentic-primitives §16b): the budgeted tool loop (driven via `generateText`/`streamText` +
- * `stopWhen`, the same loop ai@6's `ToolLoopAgent` class wraps) surfacing Skills + Memory + Tools from
+ * `stopWhen`, the same loop ai@7's `ToolLoopAgent` class wraps) surfacing Skills + Memory + Tools from
  * GenOpts, bounded by `stopWhen`, shaped by `prepareStep`, every access gated (§58).
  *
  * We assert the public, vendor-free behavior:
- *   - stopWhen mapping: core StopCondition → the v6 stop condition (stepCountIs/hasToolCall/...);
+ *   - stopWhen mapping: core StopCondition → the v7 stop condition (isStepCount/hasToolCall/...);
  *   - the three tool sources (plugin/capability/wired) all join the loop, each GATE-checked;
  *   - a gate DENY degrades (the model gets an attributable denial as DATA, never a crash/bypass);
  *   - memory is the memory-tool interface backed by an unstorage-style driver, write-then-read
@@ -32,7 +32,7 @@ vi.mock("ai", () => {
     // jsonSchema() wraps a JSON Schema into the SDK's Schema (memory-tool.ts's PATH_SCHEMA); the mock
     // preserves the JSON-schema-bearing shape so the loop stores it verbatim into the tool.
     jsonSchema: (schema: unknown) => ({ jsonSchema: schema }),
-    stepCountIs: (n: number) => ({ __stop: "stepCount", n }),
+    isStepCount: (n: number) => ({ __stop: "stepCount", n }),
     hasToolCall: (name: string) => ({ __stop: "hasToolCall", name }),
     isLoopFinished: () => ({ __stop: "isLoopFinished" }),
     generateText: (opts: unknown) => generateText(opts),
@@ -100,7 +100,7 @@ beforeEach(() => {
   streamText.mockReset();
 });
 
-describe("toAiStopWhen — core StopCondition → v6 (§16b.3, §9.1)", () => {
+describe("toAiStopWhen — core StopCondition → v7 (§16b.3, §9.1)", () => {
   it("maps stepCount / hasToolCall / isLoopFinished, and defaults when unset (FR-013)", () => {
     expect(toAiStopWhen({ kind: "stepCount", n: 8 })).toMatchObject({ __stop: "stepCount", n: 8 });
     expect(toAiStopWhen({ kind: "hasToolCall", name: "pg.query" })).toMatchObject({
@@ -119,6 +119,8 @@ describe("toAiStopWhen — core StopCondition → v6 (§16b.3, §9.1)", () => {
       n: 5,
     });
     expect(toAiStopWhen({ kind: "stepCount", n: -3 }, 5)).toMatchObject({ __stop: "stepCount", n: 5 });
+    expect(toAiStopWhen({ kind: "stepCount", n: 0.2 }, 5)).toMatchObject({ __stop: "stepCount", n: 5 });
+    expect(stopAfter(0)).toMatchObject({ __stop: "stepCount", n: 8 });
     // A finite positive float is truncated to an integer step cap.
     expect(toAiStopWhen({ kind: "stepCount", n: 4.9 })).toMatchObject({ __stop: "stepCount", n: 4 });
   });
@@ -328,7 +330,7 @@ describe("agent.generate — the full agentic render ending in a structured Outp
     // Level-1 skill metadata is in the prompt; the body is NOT (progressive disclosure, FR-005).
     expect(seenPrompt).toContain("seo-audit");
     expect(seenPrompt).not.toContain("# SEO Audit body");
-    // The trajectory budget was applied (stepCountIs(5)) (FR-013, §9.1).
+    // The trajectory budget was applied (isStepCount(5)) (FR-013, §9.1).
     expect(seenStop).toMatchObject({ __stop: "stepCount", n: 5 });
     // The loop tool set unions the agentic tool + the five memory tools (memory enabled).
     expect(seenToolKeys).toContain("pg.query");
