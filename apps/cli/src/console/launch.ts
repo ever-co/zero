@@ -59,7 +59,7 @@ import type {
   UndoResult,
 } from "./contracts.js";
 import { FiveModeGate } from "./permission/modes.js";
-import { explainUrl } from "../provenance.js";
+import { explainRender } from "./explain-render.js";
 import type { ConsoleHook, McpPromptCommand } from "./contracts-v2.js";
 import type { StopCondition } from "@ever-zero/core";
 
@@ -687,23 +687,7 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
         at: "",
       })),
     pendingEdits: () => editsLog.map((e) => e.edit),
-    provenance: async (url: string): Promise<string> => {
-      // READ-ONLY provenance for `/why <url>` — the same on-disk trace read `0 why` performs (FR-015).
-      const prov = await explainUrl(session.repo.root, url);
-      if (!prov.found) {
-        // `explainUrl` returns `emptyProvenance` when not found, which ALWAYS sets `note` — so the
-        // `?? <fallback>` arm is defense-in-depth against a future not-found shape that omits the note.
-        /* v8 ignore next — defensive: emptyProvenance always sets `note`, so the `??` fallback is unreachable. */
-        return prov.note ?? `no render trace found for ${url} — render it first, then /why.`;
-      }
-      const facts = prov.facts.length > 0 ? prov.facts.join(", ") : "(none)";
-      const skills = prov.skills.length > 0 ? prov.skills.join(", ") : "(none)";
-      const sources = prov.dataSources.length > 0 ? prov.dataSources.join(", ") : "(none)";
-      return (
-        `why ${prov.url} — facts: ${facts} · skills: ${skills} · data: ${sources} · ` +
-        `data@${prov.triple.dataVersion ?? "?"} model@${prov.triple.modelVersion ?? "?"} kit@${prov.triple.kitVersion ?? "?"}`
-      );
-    },
+    provenance: (url: string) => explainRender(session.repo.root, url),
     usage: () => ({ tokens: footerSnapshot.tokens, costUsd: footerSnapshot.costUsd }),
     // `/preview` (CR-1/CR-2): lazily start the REAL local dev server (or the injected seam), surface
     // its URL in the footer, and return it. A second call reuses the running instance (double-start

@@ -87,13 +87,21 @@ revertible, replayable.
 ```
 > /tone warm, plain-spoken          # teach
 > /goal make /careers convert better # direct (FR-010)
-> /why /careers                      # inspect — provenance of the last render (NFR-003)
+> /why                               # explain the last recorded render
+> /why /careers                      # explain the latest render of this route (NFR-003)
 > /sources                           # inspect — connected data
 > /diff                              # inspect — pending repo changes
 > /mode prompt                       # operate — switch permission mode
 > /cost                              # operate — token/cost
 > /preview                           # operate — open/refresh the preview
 ```
+
+The explanation lists the facts, skills, data sources and versions from the trace.
+For a Git-backed preview, it can also show the commit that changed the rendered
+file and the matching teaching journal number. An edit made after the render
+doesn't change the explanation. If the rendered text differs from the committed
+file, the console leaves the commit and journal number out. Older traces still
+show their recorded sources. Inspecting a render never runs a teaching.
 
 Malformed slash input (e.g. `/fac`) is **rejected with guidance**, never sent as a prompt
 (edge case).

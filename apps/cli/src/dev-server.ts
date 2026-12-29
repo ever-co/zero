@@ -40,7 +40,6 @@
 import * as http from "node:http";
 import { promises as fs } from "node:fs";
 import * as nodeFs from "node:fs";
-import * as crypto from "node:crypto";
 import * as path from "node:path";
 import type { AgentProvider, Output, StandardSchema, InstructionPreamble } from "@ever-zero/core";
 import {
@@ -61,7 +60,7 @@ import {
 } from "@ever-zero/runtime";
 import { planRoutes, type PlannedRoute } from "./ops/plan.js";
 import { buildDefaultSurfaces, type DefaultSurfaces, type SurfaceFetchHandler as FetchHandler } from "./ops/serve-surfaces.js";
-import { DiskTraceSink } from "./provenance.js";
+import { dataVersionOf, DiskTraceSink, renderSource } from "./provenance.js";
 import type { ChannelsRuntime } from "./channels-runtime.js";
 import type { OutputModeRenderHook } from "./render-targets.js";
 
@@ -371,18 +370,13 @@ const LIVE_RELOAD_CLIENT =
  * the render would be a structural shell with no body (the BUG 2 root cause). When `dir` is absent
  * (a hand-built route, or a legacy caller), we fall back to `<cwd>/<source>` so behavior is unchanged.
  */
-async function readSource(cwd: string, source: string, dir?: string): Promise<string> {
+async function readSource(cwd: string, source: string, dir?: string): Promise<string | null> {
   const rel = dir ? path.join(dir, source) : source;
   try {
     return await fs.readFile(path.join(cwd, rel), "utf8");
   } catch {
-    return "";
+    return null;
   }
-}
-
-/** A content-hash data version over a route's grounding body (keys the trace + cache, §13.1). */
-function dataVersionOf(body: string): string {
-  return "sha256:" + crypto.createHash("sha256").update(body, "utf8").digest("hex").slice(0, 16);
 }
 
 /**
@@ -427,7 +421,9 @@ export async function renderRoute(
     outputMode?: OutputModeRenderHook | null;
   },
 ): Promise<RenderedRoute> {
-  const body = await readSource(cwd, route.source, route.dir);
+  const source = opts?.traceSink ? await renderSource(cwd, route.dir, route.source) : undefined;
+  const contents = await readSource(cwd, route.source, route.dir);
+  const body = contents ?? "";
   const output: Output = await agent.generate(
     { intent: { kind: "render-route", route: route.route, source: route.source, body } },
     {
@@ -463,7 +459,13 @@ export async function renderRoute(
       : `<p>${escapeHtml(`no plan rendered for ${route.route}`)}</p>`;
   }
   // Persist the render trace so `0 why` can explain this URL's provenance (best-effort, never throws).
-  if (opts?.traceSink) await opts.traceSink.write({ route: route.route, trace: traceForRoute(route, body) });
+  if (opts?.traceSink) {
+    await opts.traceSink.write({
+      route: route.route,
+      trace: traceForRoute(route, body),
+      ...(source && contents !== null ? { source } : {}),
+    });
+  }
   return {
     route: route.route,
     source: route.source,

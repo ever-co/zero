@@ -37,7 +37,10 @@ import {
 } from "../../src/console/launch.js";
 import { SessionStore } from "../../src/console/session.js";
 import { makeNoFinalAgent } from "../fakes.js";
-import { DiskTraceSink } from "../../src/provenance.js";
+import { DiskTraceSink, TRACE_LOG } from "../../src/provenance.js";
+import { renderRoute } from "../../src/dev-server.js";
+import { LocalGitProvider } from "../../src/git-bridge.js";
+import { TeachingJournalStore } from "../../src/journal.js";
 import { makeFakeAgent, makeOfflineEchoAgent, makeTmpDir, rmTmpDir, makeEverRepo, makeFakeKernelBus } from "../fakes.js";
 import { makeFakeStdin, makeFakeStdout, flush, type FakeStdin, type FakeStdout } from "./ink-tty.js";
 import type { ConsoleHook, McpPromptCommand } from "../../src/console/contracts-v2.js";
@@ -324,6 +327,68 @@ describe("slashDispatch.provenance — /why <url> FOUND path + empty path (FR-01
   });
   afterEach(async () => {
     await rmTmpDir(dir);
+  });
+
+  it("uses the last complete render for /why and still honors an explicit route", async () => {
+    const sink = new DiskTraceSink(dir);
+    await sink.write({ route: "/", trace: traceWith([{ uri: "home.md", kind: "collection" }]) });
+    await sink.write({ route: "/news/", trace: traceWith([{ uri: "news.md", kind: "collection" }]) });
+    await fs.appendFile(path.join(dir, TRACE_LOG), '{"route":"/bad","trace":{}}\n{"route":');
+    const { handle } = mount({ repoRoot: dir, agent: null });
+    await flush();
+    expect((await handle.submitLine("/why")).text).toContain("why /news — facts: news.md");
+    expect((await handle.submitLine("/why /")).text).toContain("why / — facts: home.md");
+    expect((await handle.submitLine("/why /bad")).text).toMatch(/no render trace/i);
+  });
+
+  it("reports an empty trace log without creating one or asking the agent", async () => {
+    const agent = makeOfflineEchoAgent();
+    const { handle } = mount({ repoRoot: dir, agent });
+    await flush();
+    expect((await handle.submitLine("/why")).text).toMatch(/no render trace/i);
+    await expect(fs.stat(path.join(dir, TRACE_LOG))).rejects.toMatchObject({ code: "ENOENT" });
+    expect(agent.streamCalls).toHaveLength(0);
+    expect(agent.generateCalls).toHaveLength(0);
+  });
+
+  it("ties a render to its committed teaching even after a later edit and never replays intent", async () => {
+    const provider = new LocalGitProvider(dir);
+    const journal = new TeachingJournalStore(dir);
+    const author = { name: "Tester", email: "tester@example.test" };
+    const teach = async (text: string) => {
+      const { commit } = await provider.commitProjection(
+        [{ path: "content/news.md", text, append: false }], "teach news", author,
+      );
+      await journal.append({
+        at: new Date().toISOString(), verb: "fact", intent: "do not replay this instruction", commit,
+      }, provider);
+      return commit;
+    };
+    const original = await teach("First edition");
+    const sink = new DiskTraceSink(dir);
+    const route = { route: "/news", source: "news.md", dir: "content" };
+    await renderRoute(dir, makeOfflineEchoAgent(), route, { traceSink: sink });
+    const later = await teach("Second edition");
+    const trace = await fs.readFile(path.join(dir, TRACE_LOG), "utf8");
+    const head = () => git.resolveRef({ fs: nodeFs, dir, ref: "HEAD" });
+    const before = await head();
+    const { handle } = mount({ repoRoot: dir, agent: null });
+    await flush();
+    for (const command of ["/why", "/why /news"]) {
+      const { text } = await handle.submitLine(command);
+      expect(text).toContain("journal #0");
+      expect(text).toContain(original);
+      expect(text).not.toContain(later);
+      expect(text).not.toContain("do not replay");
+    }
+    expect(await head()).toBe(before);
+    expect(await fs.readFile(path.join(dir, TRACE_LOG), "utf8")).toBe(trace);
+
+    await fs.writeFile(path.join(dir, "content/news.md"), "Uncommitted edits");
+    await renderRoute(dir, makeOfflineEchoAgent(), route, { traceSink: sink });
+    const { text } = await handle.submitLine("/why");
+    expect(text).toContain("why /news — facts: news.md");
+    expect(text).not.toMatch(/journal #|commit [0-9a-f]{40}/);
   });
 
   it("resolves a recorded render trace into facts · skills · data + the data/model/kit triple", async () => {
