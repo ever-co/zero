@@ -38,6 +38,13 @@ pub fn documents(agent: Arc<Conversations>) -> DocumentApplication<Library> {
         DocumentTable::compile(routes).expect("fixed routes"),
         Library(agent),
     )
+    .with_site(
+        serde_json::from_str(include_str!(
+            "../../../../docs/specs/058-portable-web/library-site-v1.json"
+        ))
+        .expect("library site"),
+    )
+    .expect("configured pages")
 }
 
 impl DocumentSource for Library {

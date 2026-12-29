@@ -40,7 +40,7 @@ Use the [integration directory](../057-optional-integrations/guide.md) to choose
 
 ### 3. Complete the application and operator experience
 
-- [ ] **A01. Compose interactive applications.** Add metadata, redirects, not-found and error layouts, accessible forms, private uploads, navigation and progressive streaming. Run browser checks with and without scripts. Keep a working HTML response for public pages.
+- [ ] **A01. Compose interactive applications.** [Site pages](../058-portable-web/site.md) cover metadata, redirects, error and missing pages on both hosts. Complete accessible forms, private uploads, navigation and progressive streaming. Run browser checks with and without scripts. Keep a working HTML response for public pages.
 - [ ] **A02. Revalidate across replicas.** Attach deployment cache and invalidation adapters to tenant-safe tags. Verify static assets, images, fonts, redirects, preview access and an interrupted regeneration on two targets. Check private requests against the actual edge cache.
 - [ ] **A03. Publish client bindings.** Share one typed transport between plain web clients, React, Vue, Svelte and Solid. Exercise server mounting, cancellation, reconnect and build integration with the corresponding application hosts. Keep framework imports outside core.
 - [ ] **A04. Select context and models per step.** Gate skill publication, dynamic namespaces, context edits, automatic compaction, model routing, reasoning limits and cache hints. Compare tool discovery after compaction with the current grants. Feature-detect experimental harness changes.

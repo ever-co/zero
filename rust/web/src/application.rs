@@ -3,6 +3,7 @@ use crate::{
     Representation, WebDecision, WebRequest, decide_web_request,
     plan::{Document, DocumentError},
     routes::{Access, DocumentMatch, DocumentTable},
+    site::DocumentSite,
 };
 use http::{Method, Request, Response, header};
 use serde::Serialize;
@@ -32,11 +33,36 @@ pub trait DocumentSource {
 pub struct DocumentApplication<S> {
     routes: DocumentTable,
     source: S,
+    site: Option<DocumentSite>,
 }
 
 impl<S: DocumentSource> DocumentApplication<S> {
     pub fn new(routes: DocumentTable, source: S) -> Self {
-        Self { routes, source }
+        Self {
+            routes,
+            source,
+            site: None,
+        }
+    }
+
+    /// Enable host-owned HTML presentation after validating the entire site.
+    pub fn with_site(mut self, site: DocumentSite) -> Result<Self, &'static str> {
+        site.validate(&self.routes)?;
+        self.site = Some(site);
+        Ok(self)
+    }
+
+    fn project(
+        &self,
+        matched: &DocumentMatch<'_>,
+        doc: &Document,
+        media: Representation,
+    ) -> Result<String, DocumentError> {
+        let body = doc.project(media)?;
+        match (&self.site, media) {
+            (Some(site), Representation::Html) => Ok(site.html(matched, &body)),
+            _ => Ok(body),
+        }
     }
 
     pub fn resolve(&self, path: &str) -> Result<DocumentMatch<'_>, u16> {
@@ -49,6 +75,31 @@ impl<S: DocumentSource> DocumentApplication<S> {
         request: &Request<B>,
         actor: Option<&S::Principal>,
     ) -> Response<String> {
+        let Some(site) = &self.site else {
+            return self.document(request, actor);
+        };
+        if let Some(redirect) = site.redirect(request) {
+            return redirect;
+        }
+        let result = self.document(request, actor);
+        let status = result.status().as_u16();
+        if status != 404 && status < 500 {
+            return result;
+        }
+        let Some(policy) = request_policy(request, true, true) else {
+            return result;
+        };
+        if policy.representation != Some(Representation::Html) {
+            return result;
+        }
+        let mut fallback = response(WebDecision { status, ..policy }, site.fallback(status));
+        if let Some(code) = result.headers().get("x-ever-error") {
+            fallback.headers_mut().insert("x-ever-error", code.clone());
+        }
+        fallback
+    }
+
+    fn document<B>(&self, request: &Request<B>, actor: Option<&S::Principal>) -> Response<String> {
         let matched = match self.resolve(request.uri().path()) {
             Ok(matched) => matched,
             Err(status) => return rejection(status),
@@ -56,28 +107,10 @@ impl<S: DocumentSource> DocumentApplication<S> {
         if !matches!(*request.method(), Method::GET | Method::HEAD) {
             return response(WebDecision::reject(405), String::new());
         }
-        let headers = request.headers();
         let private = matched.route.access == Access::Private;
-        let mut accept = None::<String>;
-        for value in headers.get_all(header::ACCEPT) {
-            let Ok(value) = value.to_str() else {
-                return response(WebDecision::reject(406), String::new());
-            };
-            if let Some(joined) = &mut accept {
-                joined.push(',');
-                joined.push_str(value);
-            } else {
-                accept = Some(value.to_owned());
-            }
-        }
-        let policy = decide_web_request(WebRequest {
-            method: request.method().as_str(),
-            accept: accept.as_deref(),
-            credentials: actor.is_some()
-                || headers.contains_key(header::AUTHORIZATION)
-                || headers.contains_key(header::COOKIE),
-            private_route: private,
-        });
+        let Some(policy) = request_policy(request, actor.is_some(), private) else {
+            return response(WebDecision::reject(406), String::new());
+        };
         let Some(media) = policy.representation else {
             return response(policy, String::new());
         };
@@ -91,7 +124,7 @@ impl<S: DocumentSource> DocumentApplication<S> {
         };
         match self
             .prepare(&matched, context)
-            .and_then(|doc| doc.project(media))
+            .and_then(|doc| self.project(&matched, &doc, media))
         {
             Ok(body) => response(policy, body),
             Err(DocumentError::NotFound) => rejection(404),
@@ -167,7 +200,7 @@ impl<S: DocumentSource> DocumentApplication<S> {
             let markdown = format!("{path}?format=markdown");
             artifact.tier0_routes.push(HtmlRoute {
                 route: path.to_owned(),
-                html: doc.project(Representation::Html)?,
+                html: self.project(&matched, &doc, Representation::Html)?,
             });
             for (key, media) in [
                 (&json, Representation::Json),
@@ -187,6 +220,32 @@ impl<S: DocumentSource> DocumentApplication<S> {
         }
         Ok(artifact)
     }
+}
+
+fn request_policy<B>(
+    request: &Request<B>,
+    authenticated: bool,
+    private_route: bool,
+) -> Option<WebDecision> {
+    let headers = request.headers();
+    let mut accept = None::<String>;
+    for value in headers.get_all(header::ACCEPT) {
+        let value = value.to_str().ok()?;
+        if let Some(joined) = &mut accept {
+            joined.push(',');
+            joined.push_str(value);
+        } else {
+            accept = Some(value.to_owned());
+        }
+    }
+    Some(decide_web_request(WebRequest {
+        method: request.method().as_str(),
+        accept: accept.as_deref(),
+        credentials: authenticated
+            || headers.contains_key(header::AUTHORIZATION)
+            || headers.contains_key(header::COOKIE),
+        private_route,
+    }))
 }
 
 fn portable_path(path: &str) -> bool {

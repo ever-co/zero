@@ -1,4 +1,5 @@
 /** 058 FR-005, 059 T005. Public articles and request-local, private reading desks. */
+import { readFileSync } from "node:fs";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { makeOutput, makeSourceRef, type AgentProvider, type ConversationControls, type Prompt } from "@ever-zero/core";
 import { project, type UINode } from "@ever-zero/kit-html";
@@ -27,6 +28,7 @@ function kit({ type, props, children }: z.infer<typeof node>): UINode {
   return { component: type, props, children: children.map(kit) };
 }
 
+const site = JSON.parse(readFileSync(new URL("../../../docs/specs/058-portable-web/library-site-v1.json", import.meta.url), "utf8"));
 const source = "local:library/v1";
 export function library(sessions: Map<string, ConversationControls>) {
   async function document(prompt: Prompt) {
@@ -73,6 +75,7 @@ export function library(sessions: Map<string, ConversationControls>) {
       },
     },
   }, {
+    site,
     routes: [
       { pattern: "/", access: "public", layouts: ["Main"] },
       { pattern: "/desk", access: "private", layouts: ["Main"] },

@@ -54,3 +54,5 @@ See [the acceptance contract](../../../docs/specs/062-rust-agent/site.md) for th
 scope and deployment boundaries.
 
 Run `cargo run --quiet --locked -- files` to print the public site as a file table. The [static publishing guide](../../../docs/specs/058-portable-web/static-files.md) explains how to stage this output.
+
+The [library site settings](../../../docs/specs/058-portable-web/library-site-v1.json) supply the page metadata, private noindex policy, missing and error text. Visit `/library` to follow the local redirect to `/`.

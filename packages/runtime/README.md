@@ -336,3 +336,5 @@ A document application exposes `await app.exportStaticFiles(paths)`. Stage its f
 The SQLite action ledger supports [shared receipts with Rust](../../docs/specs/059-agent-operations/portable-receipts.md). On a single host, use one database, matching retention and the same trusted action and conversation bindings.
 
 Use `transferConversation(input, host)` to deliver a [reviewed reply excerpt](../../docs/specs/059-agent-operations/transfer.md) to a separately authorized session. The host resolves both bindings and journals destination receipts.
+
+For full HTML documents, pass `site` to `createDocumentApplication`. The [site contract](../../docs/specs/058-portable-web/site.md) covers titles, descriptions, local aliases and fallback pages. Body cancellation propagates to the fragment stream.

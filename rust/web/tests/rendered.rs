@@ -3,6 +3,7 @@ use ever_zero_web::{
     application::{DocumentApplication, DocumentSource, ExportError, LoadContext},
     plan::{Document, DocumentError},
     routes::{DocumentMatch, DocumentRoute, DocumentTable},
+    site::{DocumentSite, Redirect},
 };
 use http::{Request, header};
 use serde::Deserialize;
@@ -29,6 +30,8 @@ struct Case {
     media: Option<String>,
     #[serde(default)]
     public: bool,
+    location: Option<String>,
+    frame: Option<String>,
 }
 
 impl Case {
@@ -341,5 +344,116 @@ fn shared_static_files_v1() {
                 artifact["surfaces"][key]["body"].as_str().unwrap()
             );
         }
+    }
+}
+
+// 058 FR-008. Validate the entire site, including aliases and exported HTML.
+#[derive(Deserialize)]
+struct Pages {
+    site: DocumentSite,
+    templates: std::collections::BTreeMap<String, String>,
+    invalid: Vec<Redirect>,
+    cases: Vec<Case>,
+}
+
+#[test]
+fn site_v1() {
+    let fixture: Fixture = serde_json::from_str(include_str!(
+        "../../../packages/runtime/test/web/rendered-v1.json"
+    ))
+    .unwrap();
+    let artifact: Value = serde_json::from_str(include_str!(
+        "../../../packages/runtime/test/web/rendered-artifact-v1.json"
+    ))
+    .unwrap();
+    let pages: Pages = serde_json::from_str(include_str!(
+        "../../../packages/runtime/test/web/site-v1.json"
+    ))
+    .unwrap();
+    let calls = Cell::new(0);
+    let shared = Cell::new(false);
+    let app = || {
+        DocumentApplication::new(
+            DocumentTable::compile(fixture.routes.clone()).unwrap(),
+            Source {
+                plan: serde_json::to_vec(&fixture.plan).unwrap(),
+                calls: &calls,
+                shared: &shared,
+            },
+        )
+    };
+    for redirect in pages.invalid {
+        let mut bad = pages.site.clone();
+        bad.redirects.push(redirect);
+        assert!(app().with_site(bad).is_err());
+    }
+    let mut bad = pages.site.clone();
+    bad.language = "en-uk-x".into();
+    assert!(app().with_site(bad).is_err());
+    let mut bad = pages.site.clone();
+    bad.pages.clear();
+    assert!(app().with_site(bad).is_err());
+    let mut bad = pages.site.clone();
+    bad.error.title = "é".repeat(129);
+    assert!(app().with_site(bad).is_err());
+
+    let host = app().with_site(pages.site).unwrap();
+    let files = host.export_static_files(&["/"]).unwrap();
+    assert!(host.export_static_files(&["/start"]).is_err());
+    for row in pages.cases {
+        let name = &row.name;
+        let mut request = Request::builder()
+            .method(row.method.as_str())
+            .uri(row.path.as_str());
+        if let Some(accept) = &row.accept {
+            request = request.header(header::ACCEPT, accept);
+        }
+        if let Some(credential) = &row.credential {
+            request = request.header(credential, "");
+        }
+        calls.set(0);
+        let response = host.handle(&request.body(()).unwrap(), row.actor.as_ref());
+        assert_eq!(response.status(), row.status, "{name}");
+        let headers = response.headers();
+        assert_eq!(
+            headers[header::CACHE_CONTROL],
+            if row.public {
+                "no-cache"
+            } else {
+                "private, no-store"
+            },
+            "{name}"
+        );
+        assert_eq!(
+            headers.get(header::LOCATION).map(|h| h.to_str().unwrap()),
+            row.location.as_deref(),
+            "{name}"
+        );
+        assert_eq!(
+            headers.get(header::ALLOW).map(|h| h.to_str().unwrap()),
+            (row.status == 405).then_some("GET, HEAD"),
+            "{name}"
+        );
+        assert_eq!(
+            headers
+                .get(header::CONTENT_TYPE)
+                .map(|h| h.to_str().unwrap().to_string()),
+            row.media.as_ref().map(|m| format!("{m}; charset=utf-8")),
+            "{name}"
+        );
+        let expected = row.expected_body(&artifact);
+        let body = match &row.frame {
+            Some(frame) => pages.templates[frame].replace("{fragment}", expected),
+            None => expected.to_string(),
+        };
+        assert_eq!(response.body(), &body, "{name}");
+        if name == "plain" {
+            assert_eq!(files["index.html"], body);
+        }
+        assert_eq!(
+            calls.get(),
+            usize::from(matches!(row.status, 200 | 500)),
+            "{name}"
+        );
     }
 }

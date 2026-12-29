@@ -18,3 +18,5 @@
   - [x] Bind route resolution, authorization, load and projection to real HTTP types.
   - [x] Build public, deterministic tier-zero artifacts and reject failed exports.
   - [x] Compare response and artifact fixtures in both languages and exercise a loopback example.
+
+- [x] T007 Exercise [site presentation](./site.md) in both languages. Validate host settings, metadata, fallback pages and redirect admission. Check stream cancellation and exported bytes.

@@ -25,3 +25,5 @@ A slow answer exercises [progress recovery](../../docs/specs/059-agent-operation
 The [steering check](../../docs/specs/059-agent-operations/concurrency.md) sends a revision during generation before the first text appears. It asserts the selected conversation contains both receipts on one turn. Run one copy of this service per local port.
 
 A [reviewed handoff](../../docs/specs/059-agent-operations/transfer.md) selects one excerpt from a native answer. A new service session receives the question and a text file. Repeating the operation opens no additional session. The test checks the destination descriptor, admission receipt and denial of a guest retry.
+
+The reading desk uses the same [site settings](../../docs/specs/058-portable-web/site.md) as the Rust host. Its public export includes a complete HTML document plus JSON and Markdown.

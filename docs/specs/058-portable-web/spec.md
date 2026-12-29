@@ -13,6 +13,8 @@ A publisher serves HTML and structured agent data at a stable URL. A private app
 
 - FR-007. Export [public site files](./static-files.md) on both hosts. Stage HTML, JSON and Markdown with two deployment providers. Reject unapproved, incomplete or ambiguous output before creating a build directory.
 
+- FR-008. Support [complete site pages](./site.md), host-owned redirect rules and private error pages in both languages. Preserve machine representations and static HTML equivalence.
+
 ## Web contract v1
 
 The host maps an exact URL pathname to public or private cache handling. It authenticates and

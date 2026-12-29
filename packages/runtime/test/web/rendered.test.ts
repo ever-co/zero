@@ -4,7 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { project } from "../../../plugins/kit-html/src/engine/project.js";
 import type { UINode, UIPlan } from "../../../plugins/kit-html/src/ir/ir-types.js";
-import { createDocumentApplication, type DocumentArtifact, type DocumentRoute } from "../../src/index.js";
+import { createDocumentApplication, type DocumentArtifact, type DocumentRoute, type DocumentSite } from "../../src/index.js";
+import { frameHtml } from "../../src/web/site.js";
 import { makeFakeAgent, makeFakeGrounding, makeProviders, planFor } from "../fakes.js";
 
 interface Case {
@@ -40,7 +41,7 @@ function kitNode(value: unknown): UINode {
   return { component: node.type, props: node.props, children: node.children.map(kitNode) };
 }
 
-function application(actor?: string) {
+function application(actor?: string, site?: DocumentSite) {
   const onRetrieve = vi.fn();
   const app = createDocumentApplication(makeProviders({
     agent: makeFakeAgent({ plan: { ...planFor("article"), ir: runtimeNode(fixture.plan.root) } }),
@@ -58,6 +59,7 @@ function application(actor?: string) {
       },
     },
   }), {
+    ...(site ? { site } : {}),
     routes: fixture.routes,
     authorize: (_, match) => !!actor && match.params.team === actor,
   });
@@ -114,4 +116,70 @@ it("exports the public HTML, JSON and Markdown file tree shared with Rust (058 F
   const files = await app.exportStaticFiles(cases.paths);
   expect(files).toEqual(expected);
   expect(Object.keys(files)).toEqual(Object.keys(expected).sort());
+});
+
+/** 058 FR-008. The same full response bytes and invalid settings run in the Rust host. */
+const pages: {
+  site: DocumentSite;
+  cases: (Case & { frame?: string; location?: string })[];
+  templates: Record<string, string>;
+  invalid: NonNullable<DocumentSite["redirects"]>;
+} = JSON.parse(readFileSync(new URL("./site-v1.json", import.meta.url), "utf8"));
+
+describe("site-v1", () => {
+  it.each(pages.cases)("$name", async row => {
+    const { app, onRetrieve } = application(row.actor, pages.site);
+    const headers = new Headers();
+    if (row.accept) headers.set("accept", row.accept);
+    if (row.credential) headers.set(row.credential, "");
+    const res = await app.handle(new Request("https://site.test" + row.path, { method: row.method, headers }));
+    expect(res.status).toBe(row.status);
+    expect(res.headers.get("cache-control")).toBe(row.public ? "no-cache" : "private, no-store");
+    expect(res.headers.get("content-type")).toBe(row.media ? row.media + "; charset=utf-8" : null);
+    expect(res.headers.get("location")).toBe(row.location ?? null);
+    expect(res.headers.get("allow")).toBe(row.status === 405 ? "GET, HEAD" : null);
+    const body = row.frame
+      ? pages.templates[row.frame]!.replace("{fragment}", () => expectedBody(row))
+      : expectedBody(row);
+    expect(await res.text()).toBe(body);
+    expect(onRetrieve).toHaveBeenCalledTimes(row.status === 200 || row.status === 500 ? 1 : 0);
+  });
+
+  it("uses the same page frame for export and excludes aliases", async () => {
+    const { app } = application(undefined, pages.site);
+    const files = await app.exportStaticFiles(["/"]);
+    const html = await app.handle(new Request("https://site.test/"));
+    expect(files["index.html"]).toBe(await html.text());
+    expect(files["index.html"]).toContain("<!doctype html>");
+    await expect(app.exportStaticFiles(["/start"])).rejects.toThrow();
+  });
+
+  it("validates the full site before loading documents", () => {
+    const site = pages.site;
+    for (const redirect of pages.invalid) {
+      expect(() => application(undefined, { ...site, redirects: [...site.redirects!, redirect] })).toThrow();
+    }
+    for (const change of [{ language: 'en" onload=' }, { pages: {} },
+      { error: { title: "é".repeat(129), description: "message" } }]) {
+      expect(() => application(undefined, { ...site, ...change })).toThrow();
+    }
+  });
+
+  it("delivers the head before a slow fragment and cancels the pending read", async () => {
+    const cancel = vi.fn();
+    const reader = frameHtml("head", new ReadableStream<Uint8Array>({ cancel })).getReader();
+    expect(new TextDecoder().decode((await reader.read()).value)).toBe("head");
+    const pending = reader.read();
+    await reader.cancel("browser closed");
+    expect((await pending).done).toBe(true);
+    expect(cancel).toHaveBeenCalledExactlyOnceWith("browser closed");
+  });
+
+  it("propagates a late failure without a successful closing tag", async () => {
+    const reader = frameHtml("head", new ReadableStream<Uint8Array>({
+      pull(controller) { controller.error(new Error("fragment failed")); },
+    })).getReader();
+    expect((await reader.read()).done).toBe(false);
+    await expect(reader.read()).rejects.toThrow("fragment failed");
+  });
 });

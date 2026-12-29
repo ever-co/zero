@@ -130,6 +130,10 @@ impl DocumentTable {
     }
 
     /// The caller must authorize every private match before resolving facts or projecting a response.
+    pub(crate) fn patterns(&self) -> impl Iterator<Item = &str> {
+        self.routes.iter().map(|route| route.pattern.as_str())
+    }
+
     pub fn resolve(&self, path: &str) -> Result<DocumentMatch<'_>, u16> {
         let values = segments(path)
             .and_then(|parts| parts.into_iter().map(decode).collect::<Option<Vec<_>>>())

@@ -57,3 +57,5 @@ Call `app.export_static_files(&["/"])` to return a sorted UTF-8 file table for a
 Enable the optional `sqlite` feature for [portable private action receipts](../../docs/specs/059-agent-operations/portable-receipts.md). A Rust worker can recognize a completed TypeScript action, resume invalidation or help reconcile an interrupted worker after host verification.
 
 Enable `transfer` for [reviewed handoff](../../docs/specs/059-agent-operations/transfer.md) between two native conversations with a shared SQLite receipt. The feature adds the Rust agent dependency. Both agent execution and receipt storage remain optional for a document-only host.
+
+Use `with_site` to enable [metadata, redirects and fallback pages](../../docs/specs/058-portable-web/site.md) for a document application. Static HTML uses the same validated page settings. JSON and Markdown remain independent.

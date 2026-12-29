@@ -5,6 +5,7 @@ on:
     branches: [main, develop]
     paths:
       - "rust/web/**"
+      - "docs/specs/058-portable-web/**"
       - "rust/agent/**"
       - "packages/runtime/**"
       - "packages/plugins/kit-html/**"
@@ -12,6 +13,7 @@ on:
   pull_request:
     paths:
       - "rust/web/**"
+      - "docs/specs/058-portable-web/**"
       - "rust/agent/**"
       - "packages/runtime/**"
       - "packages/plugins/kit-html/**"
