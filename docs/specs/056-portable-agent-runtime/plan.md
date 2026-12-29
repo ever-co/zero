@@ -1,0 +1,28 @@
+# Portable agents, sites and applications
+
+A project should serve a stable URL, expose the same facts to a machine and continue a private conversation without moving business logic into a hosting provider. TypeScript remains the reference. Rust consumes the same contract and test vectors. A capability is portable only once a second implementation passes the same tests.
+
+## Starting point and acceptance gates
+
+| Area | Existing boundary and gap | Delivery gate |
+|---|---|---|
+| Request and session | 035 and 043 provide a service and request facet. Opening a session currently creates an unrelated request facet. Streams assume a top-level result. | One submitted message, scoped progress, one validated plan after successful settlement. Reopen, cancel and end the same session. No silent empty page. |
+| Integration lifecycle | 027 resolves packages and skills. 038 normalizes ingress. A descriptor alone cannot install a service integration. | A searchable inventory, per-item installation plan, reviewed provisioning outside the facts tree, typed unmet requirements. No implicit network on discovery. |
+| Memory | 027 has a policy-gated note tool over storage. Notes and factual grounding have different trust and retention needs. | Separate caller scopes, persistent and offline providers, explicit writes and forget, no model instructions from stored bytes. |
+| Execution | 054 hosts bounded server runs. 055 tracks durable jobs. A sandbox is neither a workflow nor a browser trust boundary. | Explicitly selected execution backends, denied egress by default, hard deadlines, resource cleanup, truthful failure. |
+| Web | 003/004 handle cached projection. 009/025 cover APIs and app resources. 028/039 cover route changes and risk. | Serve a public document and a private app interaction at stable routes. Vary representations correctly. No cross-principal reuse. Mutations need independent authorization and replay protection. |
+| Language | The design specifies equivalent hosts. The current checkout has no Rust crate. | Feed identical valid and adversarial inputs through both implementations in CI. Publish the exact subset supported. |
+
+## Delivery order
+
+1. **Compatibility and isolation.** Repair the service adapter on the installed public client. Recheck direct inference, fallback, sandbox provisioning and secrets. Keep native, attached and supervised modes separate. Ship 056 with transport fixtures and an offline boot.
+2. **Choose integrations at the edge.** Implement 057. Make all five categories addressable. Let a native host consume connections through a protocol adapter. Add provider-independent memory and isolated execution options. Keep third-party source and credential setup operator-owned.
+3. **One application contract.** Implement 058. Start with shared request selection and response policy vectors, then extend the contract to typed plans, cache invalidation, streaming, auth and actions. Validate the first shared slice before porting more runtime code.
+4. **Operate across restarts.** Implement 059. Persist session cursors, approvals, scheduled occurrences and run ownership. Exercise a crash during an external effect and resume on a different worker. Never redirect a pending approval to another principal.
+5. **Application platform.** Extend the public site example into an authenticated, tenant-isolated application with server actions, forms, uploads, navigation, streaming and incremental revalidation. Test accessibility, no-script navigation, empty states, errors, cache invalidation, cost and cold-start behavior on two deployment targets.
+
+Stages can overlap when their contracts have independent tests. Track implementation in each feature task list. A release must distinguish an available adapter, an installed integration and a verified live service.
+
+## Constitution check
+
+All four specifications keep executable adapters in framework packages and generated projects outside facts. Resolve provider tokens once at boot. Reference secrets by name. Cache public material before inference and validate each plan before projection. Keep private state out of shared caches. Changes to facts, generated capabilities and policy require separate review. Golden vectors constrain both languages. These rules also apply to fixtures and examples.

@@ -1,0 +1,17 @@
+# Durable conversations and agent operations
+
+An operator can stop a worker, resume outstanding work, inspect an audit record and change the runtime for new sessions. Durable features must be available through a portable contract before a host promises them.
+
+| Requirement | Provider work | Failure to test |
+|---|---|---|
+| FR-001 Sessions | Persist cursor, inbox, delivery and principal binding. Support messages with files, reconnect, steering, clear, compact, end, transcript and usage. | Replay overlap, stranded or expired session, wrong tenant, partial result. |
+| FR-002 Human input | Approval, question, sign-in and budget continuation reference one pending interaction. Use named credentials and scoped grants. | Stale, replayed or foreign response and concurrent cancellation. |
+| FR-003 Composition | Resolve instructions, skills, discovery, namespaces, tools, hooks, dynamic policy, local subagents and remote dispatch per turn. | Shadowed tools, exhausted budget, untrusted input and child result confused with a root reply. |
+| FR-004 Scheduling | Static cron and user schedules have a single owner and deduplicate by occurrence. Bind workflow steps, tasks, sleep, signals and queues to run IDs. | Worker crash, retry after external effect, overlapping clocks, deployment move. |
+| FR-005 Transport | Normalize web, chat, editor, MCP and agent-to-agent requests. Validate audience, origins, callbacks and attachments before ingress. | Forged callback, duplicate webhook, cross-agent token reuse. |
+| FR-006 Operations | Export redacted traces, spend, retention events, evaluations and regression fixtures. Support bundles and self-hosted stores. | Trace contains private content, storage migration or partial deployment. |
+| FR-007 Extensions | Offer code, browser, media and reviewable improvement extensions. Gate generated changes through tests and a human-reviewed diff. | An extension tries to bypass policy, publish directly or alter its own gate. |
+
+Experimental harness controls, workspace composition and dynamic context providers require explicit feature detection. No internal provider imports.
+
+[Delivery plan](../056-portable-agent-runtime/plan.md) · [Acceptance tasks](./tasks.md)

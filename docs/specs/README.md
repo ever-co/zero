@@ -128,6 +128,10 @@ Two swappable execution backends so a project/deployment can choose its compute.
 |---|---|---|---|---|
 | [054-server-sandbox-providers](054-server-sandbox-providers/spec.md) | Server-sandbox providers (`SandboxProviderRef`) | framework | Formalizes the existing `@ever-zero/core` server-sandbox seam (`ServerSandbox`/`SandboxProvider`, locked `node:vm` OSS default) as an `ever.sandbox`-selectable provider, and adds **AgentOS** (rivet-dev/agentos, Apache-2.0 in-process VM kernel) as an OSS opt-in backend — exposed via the 048 surface + 053 plugin management, with a typed degrade-to-`node:vm`. **(v5)** | Implemented |
 | [055-durable-execution-providers](055-durable-execution-providers/spec.md) | Durable-execution / runner providers (`DurableExecutionProviderRef`) | framework | A new swappable seam for the backend that hosts long-lived durable jobs (the hosted console + re-bake jobs), generalizing the platform runner — a creds-free local/process default + **Rivet** (rivet-dev/rivet, Apache-2.0 actor runtime), with the transport-agnostic `DurableChannel` fitting Temporal / Trigger.dev. **(v5)** | Implemented |
+| [056-portable-agent-runtime](056-portable-agent-runtime/spec.md) | Portable agent runtime | framework | [Acceptance tasks](056-portable-agent-runtime/tasks.md) | In progress |
+| [057-optional-integrations](057-optional-integrations/spec.md) | Optional integrations and execution providers | framework | [Acceptance tasks](057-optional-integrations/tasks.md) | In progress |
+| [058-portable-web](058-portable-web/spec.md) | Web application and Rust conformance | framework | [Acceptance tasks](058-portable-web/tasks.md) | In progress |
+| [059-agent-operations](059-agent-operations/spec.md) | Durable conversations and agent operations | framework | [Acceptance tasks](059-agent-operations/tasks.md) | In progress |
 
 ## Suggested build order
 
