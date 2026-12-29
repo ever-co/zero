@@ -1,0 +1,40 @@
+{
+  "tier0Routes": [
+    {
+      "route": "/",
+      "html": "<div data-ever-root data-catalog=\"ever-zero.web\" data-catalog-version=\"1.0.0\"><article data-ever-component=\"Article\" data-ever-node=\"0\" data-prop-text=\"Résumé &amp; &quot;notes&quot; &lt;draft&gt;\"><h2 data-ever-text>Résumé &amp; &quot;notes&quot; &lt;draft&gt;</h2><p data-ever-component=\"Paragraph\" data-ever-node=\"0-0\" data-prop-text=\"O&#39;Brien\n&lt;/p&gt; &lt;script&gt;alert(1)&lt;/script&gt;\"><span data-ever-text>O&#39;Brien\n&lt;/p&gt; &lt;script&gt;alert(1)&lt;/script&gt;</span></p><p data-ever-component=\"Text\" data-ever-node=\"0-1\" data-prop-text=\"東京 🚲\"><span data-ever-text>東京 🚲</span></p></article></div>"
+    },
+    {
+      "route": "/articles/%C3%A9",
+      "html": "<div data-ever-root data-catalog=\"ever-zero.web\" data-catalog-version=\"1.0.0\"><main data-ever-component=\"Main\" data-ever-node=\"0\"><section data-ever-component=\"Section\" data-ever-node=\"0-0\"><article data-ever-component=\"Article\" data-ever-node=\"0-0-0\" data-prop-text=\"Résumé &amp; &quot;notes&quot; &lt;draft&gt;\"><h2 data-ever-text>Résumé &amp; &quot;notes&quot; &lt;draft&gt;</h2><p data-ever-component=\"Paragraph\" data-ever-node=\"0-0-0-0\" data-prop-text=\"O&#39;Brien\n&lt;/p&gt; &lt;script&gt;alert(1)&lt;/script&gt;\"><span data-ever-text>O&#39;Brien\n&lt;/p&gt; &lt;script&gt;alert(1)&lt;/script&gt;</span></p><p data-ever-component=\"Text\" data-ever-node=\"0-0-0-1\" data-prop-text=\"東京 🚲\"><span data-ever-text>東京 🚲</span></p></article></section></main></div>"
+    }
+  ],
+  "surfaces": {
+    "/?format=json": {
+      "body": "{\n  \"catalogId\": \"ever-zero.web\",\n  \"catalogVersion\": \"1.0.0\",\n  \"root\": {\n    \"children\": [\n      {\n        \"children\": [],\n        \"component\": \"Paragraph\",\n        \"props\": {\n          \"text\": \"O'Brien\\n</p> <script>alert(1)</script>\"\n        }\n      },\n      {\n        \"children\": [],\n        \"component\": \"Text\",\n        \"props\": {\n          \"text\": \"東京 🚲\"\n        }\n      }\n    ],\n    \"component\": \"Article\",\n    \"props\": {\n      \"text\": \"Résumé & \\\"notes\\\" <draft>\"\n    }\n  }\n}",
+      "contentType": "application/json; charset=utf-8"
+    },
+    "/?format=markdown": {
+      "body": "# ever-zero.web @ 1.0.0\n\n- **Article** (text=\"Résumé & \\\"notes\\\" <draft>\")\n  - **Paragraph** (text=\"O'Brien\\n</p> <script>alert(1)</script>\")\n  - **Text** (text=\"東京 🚲\")",
+      "contentType": "text/markdown; charset=utf-8"
+    },
+    "/articles/%C3%A9?format=json": {
+      "body": "{\n  \"catalogId\": \"ever-zero.web\",\n  \"catalogVersion\": \"1.0.0\",\n  \"root\": {\n    \"children\": [\n      {\n        \"children\": [\n          {\n            \"children\": [\n              {\n                \"children\": [],\n                \"component\": \"Paragraph\",\n                \"props\": {\n                  \"text\": \"O'Brien\\n</p> <script>alert(1)</script>\"\n                }\n              },\n              {\n                \"children\": [],\n                \"component\": \"Text\",\n                \"props\": {\n                  \"text\": \"東京 🚲\"\n                }\n              }\n            ],\n            \"component\": \"Article\",\n            \"props\": {\n              \"text\": \"Résumé & \\\"notes\\\" <draft>\"\n            }\n          }\n        ],\n        \"component\": \"Section\",\n        \"props\": {}\n      }\n    ],\n    \"component\": \"Main\",\n    \"props\": {}\n  }\n}",
+      "contentType": "application/json; charset=utf-8"
+    },
+    "/articles/%C3%A9?format=markdown": {
+      "body": "# ever-zero.web @ 1.0.0\n\n- **Main**\n  - **Section**\n    - **Article** (text=\"Résumé & \\\"notes\\\" <draft>\")\n      - **Paragraph** (text=\"O'Brien\\n</p> <script>alert(1)</script>\")\n      - **Text** (text=\"東京 🚲\")",
+      "contentType": "text/markdown; charset=utf-8"
+    }
+  },
+  "routeAudiences": {
+    "/": {
+      "json": "/?format=json",
+      "markdown": "/?format=markdown"
+    },
+    "/articles/%C3%A9": {
+      "json": "/articles/%C3%A9?format=json",
+      "markdown": "/articles/%C3%A9?format=markdown"
+    }
+  }
+}

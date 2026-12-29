@@ -1,11 +1,23 @@
-# Ever Zero web policy for Rust
+# Ever Zero web applications for Rust
 
-This crate implements [web contract v1](../../docs/specs/058-portable-web/spec.md) for a document route that the host has already matched and authorized. It has no dependencies. It covers representation selection, public versus isolated dispatch, GET, HEAD and rejection before rendering. The complete rendering pipeline, agent plugins, cache and deployment remain TypeScript features.
+Use [`application::DocumentApplication`](../../docs/specs/058-portable-web/documents.md#run-the-rust-application)
+to serve HTML, JSON and Markdown through an HTTP adapter. It checks grants, validates a bounded
+HTML kit plan, applies layouts, escapes HTML and exports public paths to the tier-zero format.
+The host supplies grounded documents and verified identities. It owns persistent storage,
+agent execution and deployment.
+
+Run the [loopback example](./examples/documents.rs) from this directory. The first command
+serves `http://127.0.0.1:8080/notes/coast`. The second prints a static artifact to stdout.
+
+```sh
+cargo run --locked --example documents
+cargo run --locked --example documents -- export
+```
 
 Use [`routes::DocumentTable`](../../docs/specs/058-portable-web/documents.md) to compile an
 application manifest, match canonical paths, extract parameters and select public export paths.
-Compose layouts with `DocumentMatch::compose` and your host's typed component constructor.
-The host must authorize private matches and validate composed plans.
+For a custom renderer, compose layouts with `DocumentMatch::compose` and your own typed
+component constructor. Custom renderers must authorize private matches and validate plans.
 
 For host-owned POST endpoints, use [`actions::authorize_action`](../../docs/specs/058-portable-web/actions.md)
 after authenticating the caller and verifying the session-bound CSRF token. A successful
