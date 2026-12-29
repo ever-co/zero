@@ -43,7 +43,7 @@ export type {
 } from "./interactions.js";
 
 export type {
-  NativeComposition, CompositionEvent, CatalogEntry, TurnContext, TurnResources,
+  NativeComposition, CompositionEvent, StepSelection, CatalogEntry, TurnContext, TurnResources,
 } from "./composition.js";
 
 export { nativeCadence, type NativeCadence } from "./cadence.js";

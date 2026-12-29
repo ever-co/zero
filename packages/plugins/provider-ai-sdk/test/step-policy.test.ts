@@ -1,0 +1,149 @@
+/** 063 FR-006–009. Run the installed SDK against local models. */
+import { expect, it, vi } from "vitest";
+import { z } from "zod";
+import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
+import { makeNativeRuntime, memorySessionStore } from "@ever-zero/runtime-native";
+import { AiSdkAgent } from "../src/agent.js";
+import { fakeConfig, fakeSecret, planSchema, validPlan } from "./fixtures.js";
+
+const usage = {
+  inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },
+  outputTokens: { total: 5, text: 5, reasoning: 0 },
+};
+const stop = { unified: "stop" as const, raw: undefined };
+const result = (plan: unknown) => ({
+  content: [{ type: "text" as const, text: JSON.stringify(plan) }], finishReason: stop, usage, warnings: [],
+});
+function route(byId: Record<string, MockLanguageModelV4>) {
+  return new AiSdkAgent({
+    config: fakeConfig(),
+    secret: fakeSecret("AI_GATEWAY_API_KEY", "fixture"),
+    gatewayFactory: () => ({ chain: ["default"], model: id => {
+      if (!byId[id]) throw new Error("Unconfigured model");
+      return byId[id];
+    } }),
+    gate: { async check(access) { return { allow: access.kind !== "skill" || access.skill !== "blocked" }; } },
+    cacheOptions: preference => ({ test: { cache: preference } }),
+  });
+}
+
+it("pins the receiving model in both modes and fails closed on a missing route", async () => {
+  const other = new MockLanguageModelV4({ doGenerate: async () => result(validPlan) });
+  const primary = new MockLanguageModelV4({
+    doGenerate: async () => result(validPlan),
+    doStream: async () => ({
+      stream: simulateReadableStream({ chunks: [
+        { type: "text-start" as const, id: "p" },
+        { type: "text-delta" as const, id: "p", delta: JSON.stringify(validPlan) },
+        { type: "text-end" as const, id: "p" },
+        { type: "finish" as const, finishReason: stop, usage },
+      ] }),
+    }),
+  });
+  const agent = route({ default: other, "private/local": primary });
+  const opts = { providerOptions: { outputSchema: planSchema }, model: { provider: "private", model: "local" } };
+  await agent.generate("question", opts);
+  const planned = vi.fn(() => ({ reasoning: "low" as const }));
+  const events = [];
+  for await (const event of agent.stream("question", { ...opts, planStep: planned })) events.push(event.kind);
+  expect(events.at(-1)).toBe("final");
+  expect(planned).toHaveBeenCalledOnce();
+  await expect(agent.generate("question", { ...opts, model: "missing" })).rejects.toThrow();
+  expect(primary.doGenerateCalls).toHaveLength(1);
+  expect(primary.doStreamCalls).toHaveLength(1);
+  expect(other.doGenerateCalls).toHaveLength(0);
+});
+
+it("routes each call, gates skill visibility and trims whole tool exchanges without altering the receipt", async () => {
+  const answer = new MockLanguageModelV4({ doGenerate: async () =>
+    result({ type: "text", props: { text: "done" } }) });
+  let count = 0;
+  const search = new MockLanguageModelV4({ doGenerate: async () => {
+    const id = "tool-" + count++;
+    return {
+      content: [{ type: "tool-call" as const, toolName: "catalog_search", toolCallId: id,
+        input: JSON.stringify({ query: id === "tool-0" ? "distance" : "weather" }) }],
+      finishReason: { unified: "tool-calls" as const, raw: undefined }, usage, warnings: [],
+    };
+  } });
+  const agent = route({ default: search, private: answer });
+  const calls: number[] = [];
+  const runtime = makeNativeRuntime(agent, {
+    scope: () => ({ application: "desk", tenant: "north", principal: "guest" }),
+    store: memorySessionStore(),
+    composition: {
+      select: () => ({
+        catalog: ["distance", "weather"].map(name => ({
+          namespace: "maps", usage: "Location by name",
+          tool: { name, source: "wired" as const, inputSchema: z.object({}), execute: () => "unused" },
+        })),
+        skills: ["directions", "blocked"].map(id => ({
+          id, manifest: { name: id, description: id + "-instructions" },
+          async loadBody() { throw new Error("Not requested"); },
+        })),
+      }),
+      authorize: () => true,
+      async planStep(ctx, step) {
+        expect(ctx.scope.tenant).toBe("north");
+        expect(Object.keys(step).sort()).toEqual(["contextBytes", "step", "toolSteps"]);
+        expect(step.contextBytes).toBeGreaterThan(0);
+        calls.push(step.toolSteps);
+        return {
+          skills: step.step === 0 ? ["directions", "blocked"] : [],
+          namespaces: ["maps"], maxTokens: 140, reasoning: "low", cache: "avoid",
+          ...(step.step === 2 && { model: "private", keepToolSteps: 1 }),
+        };
+      },
+    },
+  });
+  const { conversation } = await runtime.sessions.openSession({ kind: "in-process" });
+  const key = { idempotencyKey: "step-plan" };
+  const reply = await conversation.send("Check the trail", key);
+  expect(reply).toMatchObject({ status: "completed", text: "done" });
+  expect(await conversation.send("Check the trail", key)).toEqual(reply);
+  expect(calls).toEqual([0, 1, 2]);
+  expect(search.doGenerateCalls).toHaveLength(2);
+  const [first, second] = search.doGenerateCalls;
+  expect(first).toMatchObject({ maxOutputTokens: 140, reasoning: "low", providerOptions: { test: { cache: "avoid" } } });
+  expect(JSON.stringify(first!.prompt)).toContain("directions-instructions");
+  expect(JSON.stringify(first!.prompt)).not.toContain("blocked-instructions");
+  expect(JSON.stringify(second!.prompt)).not.toContain("directions-instructions");
+  expect(JSON.stringify(second!.prompt)).toContain("maps.distance");
+  expect(answer.doGenerateCalls).toHaveLength(1);
+  const last = JSON.stringify(answer.doGenerateCalls[0]!.prompt);
+  expect(last).toContain("Check the trail");
+  expect(last).toContain("tool-1");
+  expect(last).toContain("maps.weather");
+  expect(last).not.toContain("tool-0");
+  expect(last).not.toContain("maps.distance");
+});
+
+it("denies a widened output limit before it reaches any model", async () => {
+  const model = new MockLanguageModelV4({ doGenerate: async () => result(validPlan) });
+  await expect(route({ default: model }).generate("private", {
+    providerOptions: { outputSchema: planSchema }, maxTokens: 50, planStep: () => ({ maxTokens: 51 }),
+  })).rejects.toThrow();
+  expect(model.doGenerateCalls).toHaveLength(0);
+});
+
+it("cancels a pending selection before the approved model can receive the prompt", async () => {
+  const model = new MockLanguageModelV4({ doGenerate: async () => result(validPlan) });
+  const actor = new AbortController();
+  let select!: () => void;
+  let proceed!: () => void;
+  const entered = new Promise<void>(resolve => { select = resolve; });
+  const waiting = new Promise<void>(resolve => { proceed = resolve; });
+  const request = route({ default: model }).generate("private", {
+    signal: actor.signal, providerOptions: { outputSchema: planSchema },
+    async planStep() {
+      select();
+      await waiting;
+      return {};
+    },
+  });
+  await entered;
+  actor.abort();
+  proceed();
+  await expect(request).rejects.toThrow();
+  expect(model.doGenerateCalls).toHaveLength(0);
+});

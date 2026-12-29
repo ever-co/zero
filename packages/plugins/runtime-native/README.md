@@ -313,3 +313,7 @@ Enable `streamReplies: true` to persist [private progress](../../../docs/specs/0
 Read `conversation.behavior` before offering [concurrent actions](../../../docs/specs/059-agent-operations/concurrency.md). With an interaction policy, `withdraw(id)` targets one pending prompt. An aborted queued send is skipped before admission. Already admitted work remains recoverable.
 
 For [release maintenance](../../../docs/specs/059-agent-operations/maintenance.md), stop admissions through the shared callback gate and drain the native runtime before taking a private SQLite snapshot. All other writers must also be quiescent.
+
+## Review individual model steps
+
+Enable `composition.planStep` with an inference provider declaring `modelSteps: true`. Each decision selects reviewed namespaces and skill IDs. An empty namespace list denies catalog access. The `limits.maxHistoryBytes` setting bounds complete prior exchanges without changing stored receipts. See [step controls](../../../docs/specs/063-turn-composition/step-control.md).

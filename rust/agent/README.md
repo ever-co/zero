@@ -47,3 +47,7 @@ let draft = dispatch(&mut journal, &reviewers, Some(assignment_id), None, reques
 ```
 
 Supply the authenticated scope, immutable limits and host executor in the application. Check the live policy and `work.check()` before every external effect. Validate any untrusted draft before use. The [worker guide](../../docs/specs/060-agent-delegation/board.md) describes the two-language test, recovery and delivery responsibilities.
+
+## Select a provider for each generation
+
+`RoutedAgent` accepts a reviewed roster and an application-owned selector. Route only on trusted configuration and the counts in `RouteContext`. An unsupported route stops generation. Replaying a committed turn requires no selection. Limit the previous exchanges visible to the model with `Runtime::with_history_bytes`. See [routing and shared history cases](../../docs/specs/063-turn-composition/step-control.md).

@@ -27,7 +27,10 @@ import type {
   ToolChoice,
   LanguageModel,
 } from "ai";
-import type { AgentTool } from "./request.js";
+import type { AgentTool, AgentTurn } from "./request.js";
+import type { ResolvedGateway } from "./gateway.js";
+import { frameSkillsForPrompt } from "./skills-loader.js";
+import { modelId, toolGroups, validateStepPlan, type CacheOptions } from "./step-policy.js";
 import type {
   StopCondition,
   PrepareStep,
@@ -311,3 +314,49 @@ function toAiToolChoice(
 
 /** The v7 `LanguageModel` a per-step model swap resolves to (kept vendor-internal). */
 export type PrepareStepResultModel = LanguageModel;
+
+/** 063 FR-007–009. Project one decision onto the next model call. */
+export function prepareModelStep(
+  turn: AgentTurn, gateway: ResolvedGateway, gate: PolicyGateHook,
+  route: { used?: string }, cacheOptions?: CacheOptions,
+): PrepareStepFunction<AiToolSet> {
+  const planStep = turn.planStep!;
+  if (turn.prepareStep) throw new Error("Conflicting model step policies");
+  let next = 0;
+  let unavailable = false;
+  return async ({ messages, initialMessages }) => {
+    if (unavailable) throw new Error("Model step unavailable");
+    unavailable = true;
+    turn.signal?.throwIfAborted();
+    const first = initialMessages[0];
+    if (initialMessages.length !== 1 || first?.role !== "user" || typeof first.content !== "string" ||
+        messages[0]?.role !== "user") throw new Error("Unsupported conversation layout");
+    const history = toolGroups(messages);
+    const plan = await planStep(Object.freeze({
+      step: next++, toolSteps: history.length, contextBytes: Buffer.byteLength(JSON.stringify(messages)),
+    }));
+    turn.signal?.throwIfAborted();
+    validateStepPlan(plan, turn.maxTokens);
+    const skills = [];
+    for (const skill of plan.skills ?? []) {
+      const decision = await gate.check({ kind: "skill", skill: skill.manifest.name, level: 1 });
+      turn.signal?.throwIfAborted();
+      if (decision.allow === true) skills.push(skill);
+    }
+    const metadata = frameSkillsForPrompt(skills);
+    const head = metadata ? { ...first, content: first.content + "\n\n" + metadata } : first;
+    const keep = plan.keepToolSteps ?? history.length;
+    const retained = history.slice(Math.max(0, history.length - keep)).flat();
+    const id = plan.model === undefined ? undefined : modelId(plan.model);
+    const result = {
+      messages: [head, ...retained],
+      ...(id && { model: gateway.model(id) }),
+      ...(plan.maxTokens !== undefined && { maxOutputTokens: plan.maxTokens }),
+      ...(plan.reasoning && { reasoning: plan.reasoning }),
+      ...(plan.cache && cacheOptions && { providerOptions: cacheOptions(plan.cache) }),
+    };
+    route.used = id;
+    unavailable = false;
+    return result;
+  };
+}

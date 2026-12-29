@@ -29,6 +29,7 @@
  * output or interrupted stream still accounts for completed steps (FR-012).
  */
 
+import { bindModel, type CacheOptions } from "./step-policy.js";
 import { generateText, streamText } from "ai";
 import type { ToolSet as AiToolSet } from "ai";
 import type { AgentProvider, GenOpts, Prompt, Output, Delta } from "./tokens.js";
@@ -45,6 +46,7 @@ import {
   buildAgenticToolSet,
   toAiStopWhen,
   toAiPrepareStep,
+  prepareModelStep,
   type LoopEvent,
   type PrepareStepResultModel,
 } from "./tool-loop.js";
@@ -69,6 +71,8 @@ import type { CallCostFields } from "./cost.js";
 
 /** Host hooks the kernel supplies at boot (least-privilege; never read from ever.yml). */
 export interface AgentDeps {
+  /** Optional site-owned mapping of cache hints to provider-specific settings. */
+  cacheOptions?: CacheOptions;
   /** The parsed `agent:` config (config.ts). */
   config: AgentConfig;
   /** By-name handle to the gateway credential (secrets.ts) — resolved lazily, granted at boot. */
@@ -144,6 +148,7 @@ type CallOptions = { readonly prompt: string } & Record<string, unknown>;
  * re-decides the Agent (§75.3).
  */
 export class AiSdkAgent implements AgentProvider {
+  readonly modelSteps = true as const;
   #gatewayKey: string | undefined;
   #keyResolved = false;
 
@@ -195,7 +200,7 @@ export class AiSdkAgent implements AgentProvider {
    * FR-011). Skill metadata (level-1 only) is prepended to the prompt; the body/bundled load lazily.
    * When NONE of the primitives are set the loop is the plain pre-027 path (FR-002, zero added cost).
    */
-  #callOptions(turn: AgentTurn, onEvent: (e: LoopEvent) => void, gw: ResolvedGateway): CallOptions {
+  #callOptions(turn: AgentTurn, onEvent: (e: LoopEvent) => void, gw: ResolvedGateway, route: { used?: string }): CallOptions {
     const gate = this.#gate;
     // Resolve the memory store for the turn: an injected `GenOpts.memory` store wins; otherwise,
     // when memory was opted IN (`providerOptions.memory === true`), mount the creds-free FS-backed
@@ -218,16 +223,18 @@ export class AiSdkAgent implements AgentProvider {
     // surface can't carry (model/tools only) is surfaced via `onDirective` so the runner can apply
     // it — re-framing the prompt fragment for the per-step skills and gating the chosen primitives
     // (FR-011, §16b.3). Without this the directive's `skills`/`memory` would be computed + discarded.
-    const prepareStep = toAiPrepareStep(
-      turn.prepareStep,
-      (d) => this.#resolveStepModel(d, gw),
-      async (step, directive) => {
-        // Apply the per-step skill/memory selection (gating + re-framing); the returned fragment is
-        // surfaced via `onEvent` so the trace/stream observe the per-step skill disclosure in order.
-        const fragment = await this.#onStepDirective(step, directive, gate);
-        if (fragment.length > 0) onEvent({ kind: "tool-result", tool: "skill.step", result: { step, skills: fragment } });
-      },
-    );
+    const prepareStep = turn.planStep
+      ? prepareModelStep(turn, gw, gate, route, this.deps.cacheOptions)
+      : toAiPrepareStep(
+          turn.prepareStep,
+          (d) => this.#resolveStepModel(d, gw),
+          async (step, directive) => {
+            // Apply the per-step skill/memory selection (gating + re-framing); the returned fragment is
+            // surfaced via `onEvent` so the trace/stream observe the per-step skill disclosure in order.
+            const fragment = await this.#onStepDirective(step, directive, gate);
+            if (fragment.length > 0) onEvent({ kind: "tool-result", tool: "skill.step", result: { step, skills: fragment } });
+          },
+        );
     return {
       output: outputSpecFor(turn.outputSchema),
       tools,
@@ -238,7 +245,9 @@ export class AiSdkAgent implements AgentProvider {
       ...(turn.maxTokens !== undefined ? { maxOutputTokens: turn.maxTokens } : {}),
       ...(turn.seed !== undefined ? { seed: turn.seed } : {}),
       ...(turn.signal !== undefined ? { abortSignal: turn.signal } : {}),
-      ...(turn.providerOptions !== undefined ? { providerOptions: turn.providerOptions as never } : {}),
+      // Private selectors and schemas belong to the host. A cache mapper can add reviewed hints.
+      ...(turn.planStep ? { maxRetries: 0 } :
+        turn.providerOptions !== undefined ? { providerOptions: turn.providerOptions as never } : {}),
     } as const;
   }
 
@@ -300,7 +309,7 @@ export class AiSdkAgent implements AgentProvider {
         : "";
     const intent = typeof turn.intent === "string" ? turn.intent : JSON.stringify(turn.intent);
     const data = frameGroundingAsData(turn.grounding);
-    const skills = turn.skills ? frameSkillsForPrompt(turn.skills) : "";
+    const skills = turn.skills && !turn.planStep ? frameSkillsForPrompt(turn.skills) : "";
     return [instructions, intent, skills, data].filter((s) => s.length > 0).join("\n\n");
   }
 
@@ -317,8 +326,9 @@ export class AiSdkAgent implements AgentProvider {
 
     const spend = new TurnSpend();
     try {
-      const gw = await this.#gateway();
-      const base = this.#callOptions(turn, onEvent, gw);
+      const gw = bindModel(await this.#gateway(), turn.model);
+      const route: { used?: string } = {};
+      const base = this.#callOptions(turn, onEvent, gw, route);
 
       // Route hosted-first with per-request failover (FR-006/8). Each attempt runs the tool loop
       // and the Output.object path; the first provider that yields a parseable object wins. An
@@ -349,7 +359,7 @@ export class AiSdkAgent implements AgentProvider {
       });
 
       const usage = withTurnCost(readUsage(raw), spend.total());
-      const structured = this.#finish(turn, plan, span, { modelId, hop, usage });
+      const structured = this.#finish(turn, plan, span, { modelId: route.used ?? modelId, hop, usage });
       return toCoreOutput(structured, turn.outputSchema as never);
     } catch (err) {
       this.#fail(span, err, spend.total());
@@ -375,8 +385,9 @@ export class AiSdkAgent implements AgentProvider {
         const spend = new TurnSpend();
         let settled = false;
         try {
-          const gw = await self.#gateway();
-          const base = self.#callOptions(turn, onEvent, gw);
+          const gw = bindModel(await self.#gateway(), turn.model);
+          const route: { used?: string } = {};
+          const base = self.#callOptions(turn, onEvent, gw, route);
 
           // Failover for the streaming path: bind the first provider that starts a stream. An
           // abort short-circuits the chain (cancel, not a provider failure; conformance C1).
@@ -419,7 +430,7 @@ export class AiSdkAgent implements AgentProvider {
           });
 
           const usage = withTurnCost(await readStreamUsage(result), spend.total());
-          const structured = self.#finish(turn, plan, span, { modelId, hop, usage });
+          const structured = self.#finish(turn, plan, span, { modelId: route.used ?? modelId, hop, usage });
           settled = true;
           const delta = chunkToDelta<unknown>({ kind: "final", output: structured }, turn.outputSchema as never);
           if (delta) yield delta;

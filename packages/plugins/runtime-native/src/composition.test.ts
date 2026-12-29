@@ -29,7 +29,7 @@ function entry(namespace: string, execute: (value: unknown) => unknown): Catalog
   };
 }
 
-function launch(composition: NativeComposition, work: (tools: ToolSet, opts: GenOpts) => Promise<void>, approval = false) {
+function launch(composition: NativeComposition, work: (tools: ToolSet, opts: GenOpts) => Promise<void>, approval = false, stepAware = false) {
   const generate = vi.fn(async (_prompt: unknown, opts?: GenOpts) => {
     await work(opts!.tools!, opts!);
     return makeOutput({
@@ -37,7 +37,7 @@ function launch(composition: NativeComposition, work: (tools: ToolSet, opts: Gen
       schema: { "~standard": { version: 1, vendor: "test", validate: value => ({ value }) } },
     });
   });
-  const runtime = makeNativeRuntime({ generate, async *stream() {} }, {
+  const runtime = makeNativeRuntime({ ...(stepAware && { modelSteps: true as const }), generate, async *stream() {} }, {
     scope: () => owner, store: memorySessionStore(), composition,
     ...(approval && { interactions: {
       id: "v1", ttlMs: 30000,
@@ -157,5 +157,128 @@ describe("private turn composition", () => {
     expect(await finished.promise).toMatchObject({ ok: false });
     expect((await result).status).toBe("cancelled");
     expect(execute).not.toHaveBeenCalled();
+  });
+});
+
+describe("private model step selection", () => {
+  const metrics = (step: number) => ({ step, toolSteps: step, contextBytes: 123 });
+
+  it("fails closed before sending private input to an unsupported provider", async () => {
+    const select = vi.fn(() => ({}));
+    const { sessions, generate } = launch({
+      select, authorize: () => true, planStep: () => ({ namespaces: [] }),
+    }, async () => {});
+    const { conversation } = await sessions.openSession(handle);
+    expect((await conversation.send("private")).status).toBe("failed");
+    expect(generate).not.toHaveBeenCalled();
+    expect(select).not.toHaveBeenCalled();
+  });
+
+  it("requires rediscovery after revocation, re-entry and trimming", async () => {
+    const execute = vi.fn(() => "approved");
+    const { sessions } = launch({
+      select: () => ({ catalog: [entry("public", execute)] }),
+      planStep: (_ctx, { step }) => ({
+        namespaces: step === 1 ? [] : ["public"], ...(step === 3 && { keepToolSteps: 1 }),
+      }),
+      authorize: () => true,
+    }, async (tools, { planStep }) => {
+      const search = () => tools.catalog_search!.execute!(topic);
+      const call = () => tools.catalog_call!.execute!(invocation);
+      const denied = async () => expect(await call()).toMatchObject({ ok: false });
+      await denied();
+      await planStep!(metrics(0));
+      await search();
+      expect(await call()).toEqual({ ok: true, data: "approved" });
+      await planStep!(metrics(1));
+      expect(await search()).toEqual({ ok: true, data: [] });
+      await denied();
+      await planStep!(metrics(2));
+      await denied();
+      await search();
+      await planStep!(metrics(3));
+      await denied();
+      await search();
+      expect(await call()).toMatchObject({ ok: true });
+    }, false, true);
+    const { conversation } = await sessions.openSession(handle);
+    expect((await conversation.send("read")).status).toBe("completed");
+    expect(execute).toHaveBeenCalledTimes(2);
+  });
+
+  it("refuses a pending tool check when a new decision starts", async () => {
+    const execute = vi.fn();
+    const waiting = deferred<void>();
+    const gate = deferred<boolean>();
+    const { sessions } = launch({
+      select: () => ({ catalog: [entry("public", execute)] }),
+      planStep: () => ({ namespaces: ["public"] }),
+      authorize: (_ctx, grant) => {
+        if (grant.kind === "discover") return true;
+        waiting.resolve();
+        return gate.promise;
+      },
+    }, async (tools, { planStep }) => {
+      await planStep!(metrics(0));
+      await tools.catalog_search!.execute!(topic);
+      const old = tools.catalog_call!.execute!(invocation);
+      await waiting.promise;
+      await planStep!(metrics(1));
+      gate.resolve(true);
+      expect(await old).toMatchObject({ ok: false });
+    }, false, true);
+    const { conversation } = await sessions.openSession(handle);
+    expect((await conversation.send("read")).status).toBe("completed");
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("stops a failed selection, an unknown grant, excessive steps and budget widening", async () => {
+    for (const planStep of [
+      () => ({ namespaces: ["missing"] }),
+      () => ({ namespaces: [], skills: ["unknown"] }),
+      () => ({ namespaces: [], maxTokens: 2049 }),
+      () => ({ namespaces: [], keepToolSteps: -1 }),
+      () => { throw new Error("host secret"); },
+      () => ({ namespaces: [] }),
+    ]) {
+      const { sessions } = launch({
+        select: () => ({}), maxSteps: 1, authorize: () => true, planStep,
+      }, async (_tools, opts) => {
+        await opts.planStep!(metrics(0));
+        await opts.planStep!(metrics(1));
+      }, false, true);
+      const { conversation } = await sessions.openSession(handle);
+      const reply = await conversation.send("private");
+      expect(reply.status).toBe("failed");
+      expect(JSON.stringify(reply)).not.toContain("host secret");
+    }
+  });
+
+  it("retains complete UTF-8 exchanges up to the byte ceiling and preserves receipts", async () => {
+    const prompts: string[] = [];
+    const size = Buffer.byteLength(JSON.stringify([{ user: "世界", assistant: "done" }]));
+    for (const maxHistoryBytes of [size, size - 1]) {
+      const host = makeNativeRuntime({
+        async generate(prompt) {
+          prompts.push(JSON.stringify(prompt));
+          return makeOutput({
+            plan: { type: "text", props: { text: "done" } },
+            schema: { "~standard": { version: 1, vendor: "test", validate: value => ({ value }) } },
+          });
+        },
+        async *stream() {},
+      }, { store: memorySessionStore(), scope: () => owner, limits: { maxHistoryBytes } });
+      const { conversation } = await host.sessions.openSession(handle);
+      const key = { idempotencyKey: "original" };
+      const first = await conversation.send("earlier", key);
+      await conversation.send("世界");
+      await conversation.send("latest");
+      expect(prompts.at(-1)).toContain("latest");
+      expect(prompts.at(-1)).not.toContain("earlier");
+      expect(prompts.at(-1)!.includes("世界")).toBe(maxHistoryBytes === size);
+      expect(await conversation.send("earlier", key)).toEqual(first);
+      expect(conversation.transcript().turns).toHaveLength(3);
+    }
+    expect(prompts).toHaveLength(6);
   });
 });

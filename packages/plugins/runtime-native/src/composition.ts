@@ -1,9 +1,9 @@
 /**
- * 063 FR-001–005. A private, per-turn catalog. Search only discloses metadata.
+ * 063 FR-001–009. A private, per-turn catalog. Search only discloses metadata.
  * A new decision on the validated arguments is required for every execution.
  */
 import type {
-  GenOpts, InstructionPreamble, MemoryStore, ModelRef, SkillRef, ToolDef, ToolSet,
+  GenOpts, ModelStep, ModelStepPlan, InstructionPreamble, MemoryStore, ModelRef, SkillRef, ToolDef, ToolSet,
 } from "@ever-zero/core";
 import type { NativeInteractionContext } from "./interactions.js";
 
@@ -28,11 +28,18 @@ export interface TurnResources {
 }
 
 export type CompositionEvent = Readonly<{
-  operation: "selection" | "search" | "call";
+  operation: "step" | "selection" | "search" | "call";
   outcome: "started" | "completed" | "unavailable";
 }>;
 
+/** Select only names and skill IDs already granted to this turn. */
+export interface StepSelection extends Omit<ModelStepPlan, "skills"> {
+  readonly namespaces: readonly string[];
+  readonly skills?: readonly string[];
+}
+
 export interface NativeComposition {
+  planStep?(ctx: TurnContext, step: ModelStep): StepSelection | Promise<StepSelection>;
   select(ctx: TurnContext): TurnResources | Promise<TurnResources>;
   /** Must decide independently for disclosure and execution. Check the actual resource and caller. */
   authorize(ctx: TurnContext, grant:
@@ -91,7 +98,7 @@ function schema(search: boolean) {
 }
 
 export async function composeTurn(
-  policy: NativeComposition, ctx: TurnContext, ensureActive: () => void,
+  policy: NativeComposition, ctx: TurnContext, ensureActive: () => void, maxTokens: number,
 ): Promise<GenOpts> {
   const maxSteps = policy.maxSteps ?? 8;
   const maxOperations = policy.maxOperations ?? 12;
@@ -130,8 +137,60 @@ export async function composeTurn(
   }
   emit("selection", "completed");
 
+  // A new decision invalidates in-flight work, even if a namespace returns in a later step.
+  const decide = policy.planStep?.bind(policy);
+  const known = new Set([...catalog.values()].map(item => item.namespace));
+  let allowed = decide ? new Set<string>() : known;
+  let epoch = 0;
+  let deciding = false;
+  const skills = new Map<string, SkillRef>();
+  if (decide) {
+    for (const skill of selected.skills ?? []) {
+      if (!bounded(skill.id, 128) || skills.has(skill.id) || skills.size >= 64) throw new Error("Invalid skill");
+      skills.set(skill.id, skill);
+    }
+  }
+  const planStep: GenOpts["planStep"] = decide && (async metrics => {
+    active();
+    if (deciding || metrics.step !== epoch || epoch >= maxSteps) throw new Error("Step unavailable");
+    deciding = true;
+    epoch++;
+    allowed = new Set();
+    emit("step", "started");
+    try {
+      const plan = await decide(context(), Object.freeze({ ...metrics }));
+      active();
+      const names = new Set(plan.namespaces);
+      const ids = new Set(plan.skills);
+      if (!Array.isArray(plan.namespaces) || plan.namespaces.length !== names.size ||
+          (plan.skills !== undefined && (!Array.isArray(plan.skills) || ids.size !== plan.skills.length)) ||
+          [...names].some(n => !known.has(n)) || [...ids].some(id => !skills.has(id))) {
+        throw new Error("Unknown selection");
+      }
+      const { keepToolSteps: keep, maxTokens: tokens, model, reasoning, cache } = plan;
+      if ((keep !== undefined && (!Number.isSafeInteger(keep) || keep < 0 || keep > 64)) ||
+          (tokens !== undefined && (!Number.isSafeInteger(tokens) || tokens < 1 || tokens > maxTokens))) {
+        throw new Error("Invalid step limits");
+      }
+      if (keep !== undefined && keep < metrics.toolSteps) visible.clear();
+      for (const name of visible) if (!names.has(catalog.get(name)!.namespace)) visible.delete(name);
+      allowed = names;
+      deciding = false;
+      emit("step", "completed");
+      return {
+        model, reasoning, cache, maxTokens: tokens, keepToolSteps: keep,
+        skills: [...ids].map(id => skills.get(id)!),
+      };
+    } catch {
+      emit("step", "unavailable");
+      throw new Error("Step unavailable");
+    }
+  });
+
   let operations = 0;
-  function operation(kind: "search" | "call", action: (args: Record<string, unknown>) => Promise<unknown>) {
+  function operation(kind: "search" | "call", action: (
+    args: Record<string, unknown>, check: () => void,
+  ) => Promise<unknown>) {
     const inputSchema = schema(kind === "search");
     return {
       name: "catalog_" + kind, source: "wired" as const, inputSchema,
@@ -140,13 +199,18 @@ export async function composeTurn(
         : "Call a previously discovered tool by its exact qualified name and JSON input object.",
       async execute(args: unknown) {
         try {
-          active();
+          const started = epoch;
+          const check = () => {
+            active();
+            if (deciding || started !== epoch || (decide && epoch === 0)) throw new Error("Inactive step");
+          };
+          check();
           if (++operations > maxOperations) throw new Error("Operation limit");
           emit(kind, "started");
           const input = jsonCopy(args, 8192);
           if (!asRecord(input) || inputSchema["~standard"].validate(input).issues) throw new Error("Bad input");
-          const value = await action(input);
-          active();
+          const value = await action(input, check);
+          check();
           const data = jsonCopy(value, 16_384);
           emit(kind, "completed");
           return { ok: true, data };
@@ -158,32 +222,34 @@ export async function composeTurn(
     };
   }
   const tools: ToolSet = {
-    catalog_search: operation("search", async ({ query }) => {
+    catalog_search: operation("search", async ({ query }, check) => {
       const hits = [];
       const term = String(query).trim().toLowerCase();
-      for (const [name, { usage, tool }] of catalog) {
+      for (const [name, { namespace, usage, tool }] of catalog) {
+        if (!allowed.has(namespace)) continue;
         const description = tool.description ?? "";
         if (!(name + " " + description).toLowerCase().includes(term)) continue;
-        active();
-        const allowed = await policy.authorize(context(), { kind: "discover", name });
-        active();
-        if (allowed !== true) continue;
+        check();
+        const permitted = await policy.authorize(context(), { kind: "discover", name });
+        check();
+        if (permitted !== true) continue;
         hits.push({ name, description, usage });
         if (hits.length >= 8) break;
       }
       for (const hit of hits) visible.add(hit.name);
       return hits;
     }),
-    catalog_call: operation("call", async ({ name, input }) => {
+    catalog_call: operation("call", async ({ name, input }, check) => {
       if (typeof name !== "string" || !visible.has(name)) throw new Error("Unknown tool");
-      const { tool } = catalog.get(name)!;
+      const { namespace, tool } = catalog.get(name)!;
+      if (!allowed.has(namespace)) throw new Error("Inactive namespace");
       const validated = await tool.inputSchema["~standard"].validate(input);
       if (validated.issues) throw new Error("Bad input");
       const payload = jsonCopy(validated.value, 8192);
-      active();
-      const allowed = await policy.authorize(context(), { kind: "invoke", name, input: structuredClone(payload) });
-      active();
-      if (allowed !== true) throw new Error("Not permitted");
+      check();
+      const permitted = await policy.authorize(context(), { kind: "invoke", name, input: structuredClone(payload) });
+      check();
+      if (permitted !== true) throw new Error("Not permitted");
       return tool.execute!(payload);
     }),
   };
@@ -191,7 +257,7 @@ export async function composeTurn(
     ...(catalog.size ? { tools } : {}),
     ...(selected.model !== undefined && { model: selected.model }),
     ...(selected.memory && { memory: selected.memory }),
-    ...(selected.skills && { skills: [...selected.skills] }),
+    ...(planStep ? { planStep } : selected.skills && { skills: [...selected.skills] }),
     ...(selected.instructions && { providerOptions: { instructionPreamble: selected.instructions } }),
     stopWhen: { kind: "stepCount", n: maxSteps },
   };

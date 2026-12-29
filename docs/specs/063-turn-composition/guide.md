@@ -40,6 +40,8 @@ Here the agent, store, identity resolver, inventory registry, access service and
 
 The inference adapter receives two gated tools when the catalog is nonempty. The model calls `catalog_search` with a keyword to receive up to eight authorized entries. It can then call `catalog_call` with a qualified name and an input object. Both operations consume the shared allowance. Failed validation and denied access yield a generic response. An invocation cannot use a name learned in a previous turn without rediscovering it. A tool can still have completed an effect when its result cannot be delivered. Use application-level deduplication for effects.
 
+For a decision before each model call, see [step controls and context limits](./step-control.md). These include the Rust generation router and shared UTF-8 history cases.
+
 ## Operational limits
 
 | Resource | Limit |

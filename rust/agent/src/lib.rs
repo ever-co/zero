@@ -5,6 +5,7 @@
 mod files;
 mod interaction;
 mod provider;
+mod route;
 mod runtime;
 #[cfg(feature = "sqlite")]
 mod sqlite;
@@ -17,6 +18,7 @@ pub use interaction::{
     InteractionPolicy,
 };
 pub use provider::{AgentProvider, ExtractiveAgent, GenerationFailed, Turn};
+pub use route::{RouteContext, RoutedAgent};
 pub use runtime::{
     Error, Inspection, Progress, ProgressStatus, Reply, Runtime, Scope, Status, TranscriptTurn,
 };

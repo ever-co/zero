@@ -93,6 +93,7 @@ export interface AgentTurn<TPlan = unknown> {
   prepareStep?: PrepareStep;
   /** The model FIELD for this turn (gateway provider/model), if the caller pinned one. */
   model?: ModelRef;
+  planStep?: GenOpts["planStep"];
   /** Determinism seed (golden snapshots, §10 keys). */
   seed?: number;
   /** Soft cap on generated tokens (→ AI SDK `maxOutputTokens`). */
@@ -207,6 +208,7 @@ export function toAgentTurn<TPlan = unknown>(
     tools: Array.isArray(slice.tools) ? slice.tools : [],
     tier: normalizeTier(slice.tier),
     ...(o?.model !== undefined ? { model: o.model } : {}),
+    ...(o?.planStep && { planStep: o.planStep }),
     ...(o?.seed !== undefined ? { seed: o.seed } : {}),
     ...(o?.maxTokens !== undefined ? { maxTokens: o.maxTokens } : {}),
     ...(o?.signal !== undefined ? { signal: o.signal } : {}),

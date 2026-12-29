@@ -57,6 +57,27 @@ export interface StructuredPrompt {
   readonly grounding?: unknown;
 }
 
+/** 063 FR-007–009. No provider objects, messages or tool arguments. */
+export interface ModelStep {
+  /** Monotone for this generation, including new attempts and repairs. */
+  readonly step: number;
+  /** UTF-8 bytes of the current serialized message list, before changes. */
+  readonly contextBytes: number;
+  readonly toolSteps: number;
+}
+
+/** One host decision. No setting may increase the turn's output ceiling. */
+export interface ModelStepPlan {
+  readonly model?: ModelRef;
+  readonly skills?: readonly SkillRef[];
+  readonly keepToolSteps?: number;
+  readonly maxTokens?: number;
+  readonly reasoning?: "none" | "minimal" | "low" | "medium" | "high";
+  readonly cache?: "prefer" | "avoid";
+}
+
+export type PlanModelStep = (step: ModelStep) => ModelStepPlan | Promise<ModelStepPlan>;
+
 /**
  * Optional generation options. `model` is the swappable field (§34); `seed` supports
  * reproducible golden snapshots (Principle 3); `signal` carries cancellation (open clarif. C1).
@@ -64,6 +85,8 @@ export interface StructuredPrompt {
 export interface GenOpts {
   /** The swappable model field — NOT a separate contract (§34). */
   readonly model?: ModelRef;
+  /** Opt-in per-call control. Only use with a provider declaring modelSteps. */
+  readonly planStep?: PlanModelStep;
   /** Reproducibility for golden snapshots (Principle 3). */
   readonly seed?: number;
   /** Soft cap on generated tokens. */
@@ -104,6 +127,9 @@ export interface GenOpts {
  * (v2, 027-agentic-primitives §16b; Ever Zero stays out of agent-orchestration scope, §12).
  */
 export interface AgentProvider {
+  /** Explicit opt-in. Adapters must await the host decision before every model step. */
+  readonly modelSteps?: true;
+
   /**
    * Non-streaming generation. Resolves to a SINGLE structured {@link Output} (a typed UI plan /
    * IR), never free-form markup or prose presented as the final response (FR-002, FR-004).

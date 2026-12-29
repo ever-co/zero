@@ -229,3 +229,7 @@ NFR-013 are the offline provider).
 ## License
 
 [Apache-2.0](../../../LICENSE).
+
+## Pinned routes and step decisions
+
+`GenOpts.model` pins the base route for both generation and streaming. Without a pin, the host's default failover chain applies. `AiSdkAgent` supports the optional [model step policy](../../../docs/specs/063-turn-composition/step-control.md). A host can map a cache preference through `AgentDeps.cacheOptions`. Explicit step selection and the legacy `providerOptions.prepareStep` callback cannot be combined.

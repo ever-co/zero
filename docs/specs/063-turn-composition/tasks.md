@@ -5,3 +5,8 @@
 - [x] T003 Exercise overlapping calls, response size limits, cancellation and an escaped handle after settlement.
 - [x] T004 Exercise a failing observer. Ensure events contain no message, principal, arguments, result or exception.
 - [x] T005 Use a real inference adapter to validate the search and call schemas and execute a deterministic multi-step request offline.
+- [x] T006 Assert the actual receiving model in generation and streaming. Check an explicit route refusal and preserve default failover.
+- [x] T007 Exercise step selection before each model call. Check bounds, gate failures, cancellation, unsupported inference adapters and committed replay.
+- [x] T008 Change namespaces and approved skills mid-turn. Verify a stale discovery, a forged call and a pending authorization cannot cross the new boundary.
+- [x] T009 Trim old exchanges and tool groups. Check the resulting model input and replay a receipt from a hidden exchange.
+- [x] T010 Select a reviewed Rust provider before generation. Require a conservative capability intersection. Verify the same whole-exchange byte limits in Rust and TypeScript against the [shared cases](./history-v1.json).

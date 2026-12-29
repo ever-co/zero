@@ -44,7 +44,7 @@ export {
 } from "./schema/standard-schema.js";
 
 // --- Agent seam --------------------------------------------------------------
-export type { AgentProvider, Prompt, StructuredPrompt, GenOpts } from "./agent/agent-provider.js";
+export type { AgentProvider, Prompt, StructuredPrompt, GenOpts, ModelStep, ModelStepPlan, PlanModelStep } from "./agent/agent-provider.js";
 export type { ModelRef, StructuredModelRef } from "./agent/model-field.js";
 export {
   isStructuredModelRef,

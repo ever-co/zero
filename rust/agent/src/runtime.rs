@@ -183,12 +183,32 @@ impl SessionRecord {
     }
 }
 
+// Cost of a UTF-8 string inside the shared JSON data frame, excluding quotes.
+// Count ASCII escapes explicitly so the in-memory runtime needs no JSON dependency.
+fn escaped_bytes(value: &str) -> usize {
+    value
+        .bytes()
+        .map(|b| match b {
+            b'"' | b'\\' | b'\n' | b'\r' | b'\t' | 8 | 12 => 2,
+            0..=31 | b'<' | b'>' | b'&' => 6,
+            _ => 1,
+        })
+        .sum()
+}
+
+fn exchange_bytes(turn: &TranscriptTurn) -> usize {
+    r#"{"user":"","assistant":""}"#.len()
+        + escaped_bytes(&turn.message)
+        + escaped_bytes(turn.reply.text.as_deref().unwrap_or_default())
+}
+
 /// A synchronous session host. The caller owns authorization, deadlines and admission quotas.
 pub struct Runtime<P, S> {
     provider: P,
     store: S,
     policy: Option<Policy>,
     lifetime_ms: Option<u64>,
+    max_history_bytes: usize,
 }
 
 impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
@@ -198,7 +218,17 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             store,
             policy: None,
             lifetime_ms: None,
+            max_history_bytes: i32::MAX as usize,
         }
+    }
+
+    /// Only trim the model's view. The complete exchanges and receipts stay in storage.
+    pub fn with_history_bytes(mut self, bytes: usize) -> Result<Self, Error> {
+        if bytes == 0 || bytes > i32::MAX as usize {
+            return Err(Error::Invalid);
+        }
+        self.max_history_bytes = bytes;
+        Ok(self)
     }
 
     /// Set retention for newly opened sessions only. Restore uses the stored deadline.
@@ -589,6 +619,7 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
         if self.current(&address)?.revision != row.revision {
             return Err(Error::Concurrent);
         }
+        let mut bytes = 2; // JSON array delimiters
         let mut history: Vec<_> = row
             .turns
             .iter()
@@ -596,6 +627,10 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             .filter(|t| matches!(t.state, State::Completed(_)))
             .filter_map(StoredTurn::visible)
             .take(CONTEXT_TURNS)
+            .take_while(|item| {
+                bytes += usize::from(bytes > 2) + exchange_bytes(item);
+                bytes <= self.max_history_bytes
+            })
             .collect();
         history.reverse();
 
