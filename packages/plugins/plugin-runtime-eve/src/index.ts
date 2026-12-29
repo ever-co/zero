@@ -32,6 +32,7 @@ export { plugin, eveRuntimeProvider, PLUGIN_NAME } from "./plugin.js";
 // --- The Eve runtime provider (the class) + its factory ---
 // NOTE: exported as `EveRuntimeProvider` (value) to avoid clashing with the contract's `EveRuntime`
 // TYPE re-exported below; both surfaces are intentional + additive.
+export type { EveCaller, EveCallerAuth } from "./service/caller.js";
 export { EveRuntimeProvider, createEveRuntime } from "./runtime.js";
 export type { EveReloadDirective, WriteArtifact } from "./runtime.js";
 

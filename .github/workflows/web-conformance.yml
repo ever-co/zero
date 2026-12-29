@@ -6,11 +6,13 @@ on:
     paths:
       - "rust/web/**"
       - "packages/runtime/**"
+      - "packages/plugins/kit-html/**"
       - ".github/workflows/web-conformance.yml"
   pull_request:
     paths:
       - "rust/web/**"
       - "packages/runtime/**"
+      - "packages/plugins/kit-html/**"
       - ".github/workflows/web-conformance.yml"
 
 permissions:
@@ -40,6 +42,6 @@ jobs:
           cache: pnpm
       - name: Check TypeScript host and shared policy vectors
         run: |
-          pnpm --filter '@ever-zero/runtime...' install --frozen-lockfile
+          pnpm --filter '@ever-zero/runtime...' --filter '@ever-zero/kit-html...' install --frozen-lockfile
           pnpm --filter '@ever-zero/runtime...' build
-          pnpm --filter @ever-zero/runtime exec vitest run test/web-policy.test.ts test/turn.test.ts test/actions.test.ts test/actions/sqlite-ledger.test.ts test/documents.test.ts
+          pnpm --filter @ever-zero/runtime exec vitest run test/web-policy.test.ts test/turn.test.ts test/actions.test.ts test/actions/sqlite-ledger.test.ts test/documents.test.ts test/web/rendered.test.ts

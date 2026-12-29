@@ -21,7 +21,7 @@ License: **Apache-2.0** — the whole framework, including the `@ever-zero/plugi
 
 Start with [document routes and static export](docs/specs/058-portable-web/documents.md). Keep private mutations behind [server actions](docs/specs/058-portable-web/actions.md) and connect a [conversation](docs/specs/059-agent-operations/application.md) to an authorized session. The [integration catalog](docs/specs/057-optional-integrations/guide.md) is available offline with `0 integrations list`. Run the [local agent example](examples/agent-loopback/) to try an authenticated service turn without cloud credentials.
 
-TypeScript and [Rust](rust/web/) share request, route, action admission and stream fixtures. TypeScript currently hosts rendering, plugins and application execution. See the [roadmap](docs/specs/056-portable-agent-runtime/plan.md) for supported boundaries and pending verification.
+TypeScript and [Rust](rust/web/) serve public and private documents, export HTML, JSON and Markdown, and share request, route, action admission, stream and rendering fixtures. Rust supports a bounded set of 12 components. The TypeScript host also runs the plugin system. Use [durable actions](docs/specs/059-agent-operations/durable-ledger.md) and [queues](docs/specs/061-portable-queues/spec.md) when work must survive a restart. See the [roadmap](docs/specs/056-portable-agent-runtime/plan.md) for supported boundaries and pending verification.
 
 ## 💡 The thesis
 

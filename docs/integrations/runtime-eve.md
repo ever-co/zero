@@ -27,6 +27,17 @@ secrets:
 
 Set `EVE_BASE_URL` to an operator-controlled HTTPS service origin. A reverse proxy prefix or an existing URL ending in `/eve/v1` is supported. Use loopback for local development. If the service uses route bearer authentication, configure `EVE_ROUTE_AUTH_TOKEN` to match it. These names are resolved through the host's grants. A health check can succeed while the session route rejects unauthenticated requests. The environment variable alone does not configure service authentication. Declare an [HTTP channel policy](https://eve.dev/docs/guides/auth-and-route-protection) in `agent/channels/eve.ts` that accepts and validates the selected credential. A route credential identifies the service client. Establish user identity and session ownership separately.
 
+For a shared service, pass a trusted credential source to `createEveRuntime` as its second argument. Bind the callbacks to your host authentication system. `currentVerifiedActor` and `grants` below belong to the application.
+
+```ts
+const runtime = createEveRuntime(ctx, {
+  scope: () => currentVerifiedActor(),
+  authorize: (actor, sessionId) => grants.bearerFor(actor, sessionId),
+})
+```
+
+Return an application, tenant and principal from the scope callback. For a new session the ID is initially absent. The source must check the caller's current access before providing each short-lived credential. The health probe retains a separate credential. If authorization fails, the adapter refuses dispatch. The service must verify the bearer and enforce remote session ownership. See [caller identity](../specs/059-agent-operations/caller-identity.md).
+
 The CLI also reads `providers.agent: eve` with a nested `runtime.eve` options block. Use one options block. Omitting the selection keeps the native default. A URL alone does not choose an operating mode.
 
 | Mode | Who starts the service | What happens at shutdown |
@@ -83,7 +94,7 @@ Resume by ID after authorization and use [reply recovery](../specs/059-agent-ope
 
 ## Local round trip
 
-After installing workspace dependencies and building the framework, run `pnpm --filter @ever-zero-example/agent-loopback start`. This example reserves port 43117 and starts a real supervised project with a deterministic test model, an explicitly configured local shell and a single authenticated test principal. It verifies admission, completion, reattachment, recovery and closure without a hosted model. Production projects need their own channel policy and sandbox definition. A production service build can decline to choose a sandbox even when the local shell package is installed.
+After installing workspace dependencies and building the framework, run `pnpm --filter @ever-zero-example/agent-loopback start`. This example reserves port 43117 and starts a real supervised project with a deterministic test model, an explicitly configured local shell and a single authenticated test principal. It verifies an inline attachment, admission, completion, reattachment, [inspection](../specs/059-agent-operations/conversation-input.md), token totals, recovery and closure without a hosted model. Production projects need their own channel policy and sandbox definition. A production service build can decline to choose a sandbox even when the local shell package is installed.
 
 With immediate run-data expiry a successful end request may retire the journal before the client observes the final event. The adapter treats `session_expired` after an admitted end as terminal. Recovery reads and failed control submissions still report errors.
 

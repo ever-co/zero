@@ -80,10 +80,77 @@ function scenario(outcome = "handled", value: unknown = { plan }) {
     options: { mode: "attach", makeClient: (opts: EveClientOptions) => loadEveClient({ ...opts, fetch: transport }) },
     secret: (key) => key === "EVE_BASE_URL" ? origin : "fixture",
   };
-  return { calls, runtime: createEveRuntime(ctx), ctx };
+  return { calls, runtime: createEveRuntime(ctx), ctx, transport };
 }
 
 describe("installed service transport", () => {
+  it("isolates boot credentials, rotates callers and denies access before network dispatch", async () => {
+    const { ctx, transport } = scenario();
+    const scope = { tenant: "t", principal: "owner", application: "site" };
+    let caller = scope;
+    let token: string | undefined = "first-user";
+    let changeOwner = false;
+    const userRequests: string[] = [];
+    const grantedSessions: Array<string | undefined> = [];
+    const runtime = createEveRuntime(ctx, {
+      scope: () => caller,
+      async authorize(subject, sessionId) {
+        expect(subject).toEqual(scope);
+        grantedSessions.push(sessionId);
+        if (changeOwner) caller = { ...scope, principal: "different" };
+        if (token === "throw") throw new Error("private diagnostic");
+        return token;
+      },
+      async fetch(input, init) {
+        const headers = new Headers(init?.headers);
+        userRequests.push(headers.get("authorization")!);
+        expect(init?.redirect).toBe("error");
+        expect(init?.credentials).toBe("omit");
+        headers.set("authorization", "Bearer fixture");
+        return transport(input, { ...init, headers });
+      },
+    });
+    const h = await runtime.boot(ctx);
+    expect(grantedSessions).toEqual([]);
+    const session = await runtime.sessions.openSession(h);
+    expect(userRequests).toEqual(["Bearer first-user"]);
+    expect(grantedSessions).toEqual([undefined]);
+    token = "rotated";
+    const bound = await runtime.sessions.resumeSession(h, session.id);
+    expect(unwrap(await bound.facet.generate("Read")).plan).toEqual(plan);
+    expect(new Set(userRequests.slice(1))).toEqual(new Set(["Bearer rotated"]));
+    const beforeDenials = userRequests.length;
+    expect(grantedSessions.at(-1)).toBe(session.id);
+
+    for (const field of ["tenant", "application", "principal"]) {
+      caller = { ...scope, [field]: "changed" };
+      await expect(bound.conversation!.inspect!()).rejects.toThrow();
+    }
+    caller = scope;
+    for (token of [undefined, "throw", "not a credential\n"]) {
+      await expect(bound.conversation!.inspect!()).rejects.toThrow(/^(?!.*private diagnostic)/);
+    }
+    token = "late";
+    changeOwner = true;
+    await expect(bound.conversation!.inspect!()).rejects.toThrow();
+    expect(userRequests).toHaveLength(beforeDenials);
+    caller = scope;
+    changeOwner = false;
+    await runtime.sessions.closeSession(bound);
+    expect(new Set(userRequests.slice(beforeDenials))).toEqual(new Set(["Bearer late"]));
+    await runtime.teardown(h);
+  });
+
+  it("rejects a nonlocal cleartext origin before a credentialed probe", async () => {
+    const { ctx, calls } = scenario();
+    const invalid: RuntimeCtx = { ...ctx, secret: key => key === "EVE_BASE_URL" ? "http://agent.example.org/" : "fixture" };
+    const runtime = createEveRuntime(invalid, {
+      scope: () => ({ principal: "p", tenant: "t", application: "a" }), authorize: async () => "unused",
+    });
+    await expect(runtime.boot(invalid)).rejects.toThrow(/HTTPS/);
+    expect(calls).toEqual([]);
+  });
+
   it("binds two renders, attaches by ID, scopes results and closes once", async () => {
     const { runtime, ctx, calls } = scenario();
     const h = await runtime.boot(ctx);

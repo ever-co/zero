@@ -12,6 +12,7 @@
     "test/actions.test.ts",
     "test/actions/sqlite-ledger.test.ts",
     "test/documents.test.ts",
+    "test/web/rendered.test.ts",
     "test/channels-setup.test.ts",
     "test/channels-*.test.ts",
     "test/channels-*.test-d.ts",

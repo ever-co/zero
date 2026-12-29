@@ -13,7 +13,7 @@ See the [capability map](./capabilities.md) for provider ownership and failure c
 | Memory | 027 has a policy-gated note tool over storage. Notes and factual grounding have different trust and retention needs. | Separate caller scopes, persistent and offline providers, explicit writes and forget, no model instructions from stored bytes. |
 | Execution | 054 hosts bounded server runs. 055 tracks durable jobs. A sandbox is neither a workflow nor a browser trust boundary. | Explicitly selected execution backends, denied egress by default, hard deadlines, resource cleanup, truthful failure. |
 | Web | 003/004 handle cached projection. 009/025 cover APIs and app resources. 028/039 cover route changes and risk. | Serve a public document and a private app interaction at stable routes. Vary representations correctly. No cross-principal reuse. Mutations need independent authorization and replay protection. |
-| Language | The TypeScript runtime and Rust crate in `rust/web/` share request, action admission and stream contracts. | Feed identical valid and adversarial inputs through both implementations in CI. Publish the exact subset supported. |
+| Language | The TypeScript runtime and Rust crate in `rust/web/` share request, action admission, stream, document rendering and static export contracts. | Feed identical valid and adversarial inputs through both implementations in CI. Publish the exact subset supported. |
 
 ## Delivery order
 
@@ -23,7 +23,7 @@ See the [capability map](./capabilities.md) for provider ownership and failure c
 4. **Operate across restarts.** Implement 059. Persist session cursors, approvals, scheduled occurrences and run ownership. Exercise a crash during an external effect and resume on a different worker. Never redirect a pending approval to another principal.
 5. **Application platform.** Extend the public site example into an authenticated, tenant-isolated application with server actions, forms, uploads, navigation, streaming and incremental revalidation. Test accessibility, no-script navigation, empty states, errors, cache invalidation, cost and cold-start behavior on two deployment targets.
 
-Stages can overlap when their contracts have independent tests. Track implementation in the [runtime](./tasks.md), [integrations](../057-optional-integrations/tasks.md), [web](../058-portable-web/tasks.md), [operations](../059-agent-operations/tasks.md) and [delegation](../060-agent-delegation/tasks.md) task lists. A release must distinguish an available adapter, an installed integration and a verified live service.
+Stages can overlap when their contracts have independent tests. Track implementation in the [runtime](./tasks.md), [integrations](../057-optional-integrations/tasks.md), [web](../058-portable-web/tasks.md), [operations](../059-agent-operations/tasks.md) [delegation](../060-agent-delegation/tasks.md) and [queue](../061-portable-queues/tasks.md) task lists. A release must distinguish an available adapter, an installed integration and a verified live service.
 
 ## Constitution check
 

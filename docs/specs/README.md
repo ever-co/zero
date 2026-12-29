@@ -1,6 +1,6 @@
 # Ever Zero Specs — Roadmap Index
 
-This directory holds the [Spec Kit](https://github.com/github/spec-kit) feature specs for **Ever Zero**, the AI-native web framework. Each subfolder is a single feature, named `<NNN>-<slug>`, and contains the full Spec Kit set: `spec.md`, `plan.md`, `research.md`, `data-model.md`, `quickstart.md`, `contracts/`, and `tasks.md`. There are 50 feature specs, numbered 001–055; the numbers 020–024 are not used.
+This directory holds the [Spec Kit](https://github.com/github/spec-kit) feature specs for **Ever Zero**, the AI-native web framework. Each subfolder is a single feature, named `<NNN>-<slug>`, and contains the full Spec Kit set: `spec.md`, `plan.md`, `research.md`, `data-model.md`, `quickstart.md`, `contracts/`, and `tasks.md`. The numbers 020–024 are reserved. Later entries use the linked acceptance tasks and implementation guides.
 
 Every feature `spec.md` opens with a metadata line carrying its **Feature Key**, **Product** (`framework` for the open-core engine, `ui` for the optional dashboard), **Status**, and the design-doc references it implements. Many specs are **Draft**; several have advanced as their code landed. The early pair carry an "Implementation Status & Alignment" section — **[006-cli-console](006-cli-console/spec.md)** (*Implemented (core)*) and **[011-scaffolder-init](011-scaffolder-init/spec.md)** (*Implemented (MVP; specs aligned to shipped code)*) — and the whole **[048–055](#dashboard-operational-surfaces--plugin-control-v4)** is now *Implemented* (aligned to shipped code). The per-spec **Status** column in the tables below is the source of truth.
 
@@ -133,6 +133,7 @@ Two swappable execution backends so a project/deployment can choose its compute.
 | [058-portable-web](058-portable-web/spec.md) | Web application and Rust conformance | framework | [Acceptance tasks](058-portable-web/tasks.md) | In progress |
 | [059-agent-operations](059-agent-operations/spec.md) | Durable conversations and agent operations | framework | [Acceptance tasks](059-agent-operations/tasks.md) | In progress |
 | [060-agent-delegation](060-agent-delegation/spec.md) | Scoped agent delegation | framework | [Acceptance tasks](060-agent-delegation/tasks.md) | Implemented |
+| [061-portable-queues](061-portable-queues/spec.md) | Portable job queues | framework | [Acceptance tasks](061-portable-queues/tasks.md) | Implemented |
 
 ## Suggested build order
 

@@ -74,6 +74,7 @@ import {
 } from "./service/supervise.js";
 import { createAttachedService } from "./service/attach.js";
 import type { EveClientApi, EveClientOptions, EveSession } from "./service/eve-client.js";
+import { callerClient, checkServiceOrigin, type EveCallerAuth } from "./service/caller.js";
 import { loadEveClient } from "./service/eve-client.js";
 
 /**
@@ -229,7 +230,10 @@ export class EveRuntimeProvider implements EveRuntime {
   /** Idempotency latch — `teardown`/`dispose` reap exactly once (NFR-008). */
   private tornDown = false;
 
-  constructor(ctx: RuntimeCtx) {
+  private readonly callerAuth?: EveCallerAuth;
+
+  constructor(ctx: RuntimeCtx, callerAuth?: EveCallerAuth) {
+    this.callerAuth = callerAuth;
     this.ctx = ctx;
     this.config = parseEveConfig(ctx.options);
     this.deps = injectedDeps(ctx.options);
@@ -250,9 +254,14 @@ export class EveRuntimeProvider implements EveRuntime {
     void ctx; // boot context already captured at construction; the signature matches the seam.
     this.tornDown = false;
 
-    const makeClient =
+    const factory =
       this.deps.makeClient ??
       ((options: EveClientOptions): Promise<EveClientApi> => loadEveClient(options));
+
+    const makeClient = (options: EveClientOptions) => {
+      if (this.callerAuth) checkServiceOrigin(options.baseUrl);
+      return factory(options);
+    };
 
     if (this.config.mode === "attach" || this.config.mode === "remote") {
       const supervisor = createAttachedService({
@@ -288,10 +297,11 @@ export class EveRuntimeProvider implements EveRuntime {
     // Resolve the running client ONCE against the now-reachable origin (the request facet reuses it).
     try {
       const authHeaders = this.supervisor.authHeaders();
-      this.client = await makeClient({
+      const probe = await makeClient({
         baseUrl: this.supervisor.baseUrl,
         ...(Object.keys(authHeaders).length ? { authHeaders } : {}),
       });
+      this.client = this.callerAuth ? callerClient(this.supervisor.baseUrl, this.callerAuth, probe) : probe;
     } catch (error) {
       await this.supervisor.stop();
       throw error;
@@ -532,6 +542,6 @@ export class EveRuntimeProvider implements EveRuntime {
  * Returns the CONCRETE {@link EveRuntimeProvider} (a superset of the contract `EveRuntime`) so callers
  * also reach the additive {@link EveRuntimeProvider.reloadDirective} (CL-6) — additive, no narrowing.
  */
-export function createEveRuntime(ctx: RuntimeCtx): EveRuntimeProvider {
-  return new EveRuntimeProvider(ctx);
+export function createEveRuntime(ctx: RuntimeCtx, callerAuth?: EveCallerAuth): EveRuntimeProvider {
+  return new EveRuntimeProvider(ctx, callerAuth);
 }
