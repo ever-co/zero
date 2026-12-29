@@ -15,6 +15,7 @@ import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import { makeTmpDir, rmTmpDir, makeEverRepo } from "./fakes.js";
 import { PromptCancelledError, runScaffolder } from "create-ever-zero";
+import * as appPrompt from "../src/detected-app.js";
 
 // Keep the real writer. Supply the answers at the same seam as the standalone binary.
 vi.mock("create-ever-zero", async (importOriginal) => {
@@ -174,8 +175,9 @@ describe("runBare — autodiscover branch (dir with content, no ever.yml)", () =
 });
 
 describe("runBare — offer-init branch (detected app)", () => {
-  it("emits the detected app + the in-place init / migrate hand-off", async () => {
+  it("reports all three choices in CI without changing the app", async () => {
     const dir = await makeTmpDir();
+    vi.stubEnv("CI", "1");
     try {
       await fs.writeFile(path.join(dir, "next.config.js"), "module.exports = {}\n", "utf8");
       chdirTo(dir);
@@ -184,9 +186,73 @@ describe("runBare — offer-init branch (detected app)", () => {
       expect(out.branch).toBe("offer-init");
       expect(out.detectedApp).toBe("next");
       expect(out.hint).toMatch(/0 migrate/);
+      expect(out.hint).toContain("0 shadow");
+      expect(out.choices).toEqual(["init-in-place", "source-migration", "observe-traffic"]);
+      expect(await fs.readdir(dir)).toEqual(["next.config.js"]);
     } finally {
+      vi.unstubAllEnvs();
       await rmTmpDir(dir);
     }
+  });
+});
+
+describe("runBare — interactive existing app choices", () => {
+  let dir: string;
+  let outputTTY: boolean | undefined;
+  let exitCode: typeof process.exitCode;
+
+  beforeEach(async () => {
+    dir = await makeTmpDir();
+    await fs.writeFile(path.join(dir, "astro.config.mjs"), "throw new Error('never load host code')");
+    await fs.writeFile(path.join(dir, "README.md"), "# Existing docs");
+    chdirTo(dir);
+    outputTTY = process.stdout.isTTY;
+    exitCode = process.exitCode;
+    Object.defineProperty(process.stdout, "isTTY", { value: true, configurable: true });
+    vi.stubEnv("CI", undefined);
+  });
+
+  afterEach(async () => {
+    vi.mocked(appPrompt.promptAppChoice).mockRestore();
+    Object.defineProperty(process.stdout, "isTTY", { value: outputTTY, configurable: true });
+    process.exitCode = exitCode;
+    vi.unstubAllEnvs();
+    await rmTmpDir(dir);
+  });
+
+  it("uses the in-place writer only for an explicit init and preserves the app", async () => {
+    const ask = vi.spyOn(appPrompt, "promptAppChoice").mockResolvedValue("init-in-place");
+    await runBare([]);
+    expect(ask).toHaveBeenCalledWith("Astro");
+    expect(await fs.readFile(path.join(dir, "README.md"), "utf8")).toBe("# Existing docs");
+    expect(await fs.readFile(path.join(dir, "astro.config.mjs"), "utf8")).toContain("never load host code");
+    expect((await fs.readdir(dir)).sort()).toEqual([".ever", ".git", "README.md", "astro.config.mjs", "ever.yml"]);
+    expect(logged.join("\n")).toContain("renders alongside");
+    expect(launchConsole).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["source-migration", "0 migrate --help"],
+    ["observe-traffic", "0 shadow --help"],
+    ["cancel", "No files changed"],
+    ["invalid", "No files changed"],
+  ] as const)("handles %s without writing or starting a service", async (choice, message) => {
+    vi.spyOn(appPrompt, "promptAppChoice").mockResolvedValue(choice);
+    await runBare([]);
+    expect(logged.join("\n")).toContain(message);
+    expect((await fs.readdir(dir)).sort()).toEqual(["README.md", "astro.config.mjs"]);
+    expect(launchConsole).not.toHaveBeenCalled();
+    if (choice === "cancel") expect(process.exitCode).toBe(130);
+    if (choice === "invalid") expect(process.exitCode).toBe(2);
+  });
+
+  it.each(["stdin", "stdout"] as const)("does not prompt with redirected %s", async (stream) => {
+    const ask = vi.spyOn(appPrompt, "promptAppChoice").mockResolvedValue("init-in-place");
+    Object.defineProperty(process[stream], "isTTY", { value: false, configurable: true });
+    await runBare([]);
+    expect(ask).not.toHaveBeenCalled();
+    expect(JSON.parse(logged.at(-1)!).choices).toHaveLength(3);
+    expect((await fs.readdir(dir)).sort()).toEqual(["README.md", "astro.config.mjs"]);
   });
 });
 

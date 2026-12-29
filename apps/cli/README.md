@@ -16,7 +16,15 @@ cancels setup before any files are written.
 
 With redirected input or output, or when `CI` is set, the empty-folder command
 prints JSON and leaves the folder unchanged. Run `0 init` for in-place setup
-without prompts. Existing content and detected apps still get a read-only hint.
+without prompts. A content-only folder still gets a read-only hint.
+
+In an existing Next.js or Astro app, run `0` (`zero` in PowerShell) in a terminal.
+Choose **a** to add `.ever/` and `ever.yml` in one commit, creating a local Git
+repository if needed. **b** shows how to start a source migration with a separate
+destination. **c** points to `0 shadow --help` for traffic observation from an
+initialized repo. Neither choice starts a migration or contacts an origin.
+Press Enter or Ctrl-C to cancel. In CI or with redirected input or output, you
+get the three choices as JSON and the app stays untouched.
 
 The `0` binary: conventional verbs (oclif) + the teaching commands + the Ink agentic console. It
 carries **no model vendor** — every teaching/loop/why intent reaches the model through the resolved

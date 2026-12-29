@@ -50,6 +50,28 @@ describe("resolveRepoContext — the two-register FS gate (FR-003/FR-004)", () =
     expect(decideBareBranch(repo).kind).toBe("offer-init");
   });
 
+  it.each(["next.config", "next.config.cjs", "next.config.cts", "next.config.mts", "next.config.json"])(
+    "uses the shared detector for %s alongside existing docs",
+    async (name) => {
+      await fs.mkdir(path.join(dir, "docs"));
+      await fs.writeFile(path.join(dir, name), "throw new Error('must never run')");
+      const repo = await resolveRepoContext(dir);
+      expect(repo.detectedApp).toBe("next");
+      expect(decideBareBranch(repo).kind).toBe("offer-init");
+    },
+  );
+
+  it("recognizes Astro from peer dependencies without loading the host app", async () => {
+    await fs.writeFile(path.join(dir, "package.json"), JSON.stringify({ peerDependencies: { astro: "*" } }));
+    expect((await resolveRepoContext(dir)).detectedApp).toBe("astro");
+  });
+
+  it("leaves a disabled config with malformed package metadata on the content path", async () => {
+    await fs.writeFile(path.join(dir, "next.config.backup"), "");
+    await fs.writeFile(path.join(dir, "package.json"), "null");
+    expect((await resolveRepoContext(dir)).dirState).toBe("has-content");
+  });
+
   it("detects an Astro app by an astro dependency in package.json", async () => {
     await fs.writeFile(
       path.join(dir, "package.json"),

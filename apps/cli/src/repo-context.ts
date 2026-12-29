@@ -35,26 +35,11 @@ async function exists(p: string): Promise<boolean> {
   }
 }
 
-/** Detect a pre-existing framework by a cheap signal scan (NOT the full feature-011 detector). */
+/** Use feature 011's filesystem signals while preserving the CLI's public framework tokens. */
 async function detectApp(cwd: string): Promise<DetectedApp> {
-  // next.config.* | astro.config.* are the conventional unambiguous signals (§24.7).
-  for (const f of ["next.config.js", "next.config.mjs", "next.config.ts"]) {
-    if (await exists(path.join(cwd, f))) return "next";
-  }
-  for (const f of ["astro.config.mjs", "astro.config.ts", "astro.config.js"]) {
-    if (await exists(path.join(cwd, f))) return "astro";
-  }
-  // package.json dependency sniff — read-only, best-effort.
-  try {
-    const pkgRaw = await fs.readFile(path.join(cwd, "package.json"), "utf8");
-    const pkg = JSON.parse(pkgRaw) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> };
-    const deps = { ...(pkg.dependencies ?? {}), ...(pkg.devDependencies ?? {}) };
-    if (deps["next"]) return "next";
-    if (deps["astro"]) return "astro";
-  } catch {
-    /* no package.json or unreadable — not a detected app via this signal. */
-  }
-  return null;
+  const { detectApp: detect } = await import("create-ever-zero");
+  const { framework } = await detect(cwd);
+  return framework === "nextjs" ? "next" : framework;
 }
 
 /** Resolve the repo context for a cwd — the load-bearing two-register gate (no model call). */

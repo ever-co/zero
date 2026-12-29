@@ -72,20 +72,33 @@ original three-row table omitted. `apps/cli/src/repo-context.ts` (`resolveRepoCo
 respectively. `ever-repo` is decided first (a lone `ever.yml` without `.ever/` is NOT an Ever Zero repo).
 The module path is `dispatch.ts` + `repo-context.ts`, not the plan's `bare/dispatch.ts`.
 
-**Detected-app prompt** (§71.2 verbatim):
-```
-· detected Next.js (next.config.mjs) · Contentful SDK · DATABASE_URL in env
-? Ever Zero found an app here. (a) init in place  (b) full source migration  (c) just observe traffic
-```
-Choice **(a)** → in-place init (this feature). **(b)** → spec 015 (source migration). **(c)** →
-spec 014 (shadow). Only (a) is implemented here.
+**Detected-app prompt** (§71.2, example)
 
-**Open:** overlap precedence (content + app) `[CL-1]`; non-Next/Astro fallthrough `[CL-3]`;
-"empty" definition `[CL-5]`; eager-vs-lazy indexing + consent `[CL-6]`.
+```text
+Ever Zero detected Next.js in this folder.
+  a) Initialize here and commit .ever/ and ever.yml (create a local Git repo if needed)
+  b) Full source migration — show the next command
+  c) Observe traffic only — show the next command
+Choose a, b or c, or press Enter to cancel:
+```
+
+The shared detector reads framework markers without evaluating app code. The app
+takes precedence over content (CL-1). Only **a** runs setup. **b** prints
+`0 migrate --help` for a separate destination (spec 015). **c** prints
+`0 shadow --help` for an initialized repo and an origin the user controls (spec 014).
+Neither starts the operation. Enter and Ctrl-C cancel with exit 130. Any other
+unrecognized answer exits 2. All three of these exits leave the folder untouched.
+
+With redirected input or output or with `CI` set, the CLI prints a JSON object with
+`branch` set to `offer-init`, `detectedApp` set to `next` or `astro`, a `hint` and
+the `choices` array `["init-in-place", "source-migration", "observe-traffic"]`.
+It never waits for input or runs setup in this mode.
+
+Content-only folders still receive a read-only hint pending the indexing and consent decision (CL-6).
 
 ---
 
-## 3. `0 init` — initialize in place, no new repo
+## 3. `0 init` — initialize in the current folder
 
 **Purpose:** "Initialize Ever Zero in place in the current repo (in-place init, §24.7) without
 scaffolding a new one" (§70.1). FR-017.
@@ -98,25 +111,19 @@ scaffolding a new one" (§70.1). FR-017.
 
 **Postconditions (testable):**
 - A `.ever/` folder and a root `ever.yml` are added to the **current** repo (FR-013).
-- **No** new repository is created (FR-015); **nothing** existing is modified or deleted —
-  byte-for-byte preservation of every pre-existing file (FR-014, NFR-004).
+- Setup uses the current repository. If the folder has no Git repository,
+  the setup choice explicitly includes creating a local one there (FR-015).
+  Existing app files are preserved byte for byte (FR-014, NFR-004).
 - Reports that Ever Zero renders alongside the existing app (FR-016).
 - Identical effect to bare-`0` choice (a), via the same `initInPlace()` (research D8/D10).
 
-**As built (drift) — two complementary in-place paths:**
-- **Engine `initInPlace()`** (`apps/create-ever-zero/src/onramp/scaffold.ts`) is the create-only writer
-  that bare-`0` **detected-app choice (a)** routes to. It adds the full `.ever/` skeleton
-  (`instructions.md` with the `IN_PLACE_INSTRUCTIONS_NOTE`, `state.json`, `kit/`, `journal/`, `evals/`)
-  + a root `ever.yml`, byte-for-byte non-destructive, one local commit (FR-013..FR-016, NFR-004). This
-  path matches every postcondition above and the in-place note ("initialized in place… your app is
-  untouched").
-- **CLI `0 init` verb** (`apps/cli/src/commands/init.ts`) is a separate register: it scaffolds
-  `.ever/instructions.md` + the teaching journal IN PLACE via `RepoMemoryOps.init()` and writes a
-  minimal `ever.yml`. It is **idempotent** — on an already-initialized repo it is a no-op that reports
-  "already an Ever Zero repo" (CL-2) — and it returns a structured `VerbResult` rather than printing the
-  §71.2 verbatim success lines below. (See research.md "Known gaps / follow-ups" #2/#3: converging the
-  CLI verb onto the engine `initInPlace`, and surfacing the verbatim lines, is the M2 follow-up.)
-- Both paths honor "add only, never modify/delete the host app; no new repository" (FR-013/14/15/16).
+**Shared implementation**
+
+Both entry points call `initInPlace()` in `apps/create-ever-zero/src/onramp/scaffold.ts`.
+The writer adds `ever.yml` and the full `.ever/` skeleton with `instructions.md`,
+`state.json`, `kit/`, `journal/` and `evals/` in one local commit. The interactive
+choice prints the success lines. The explicit `0 init` command returns them in
+its structured `report` field.
 
 **Open:** re-run over existing `.ever/` `[CL-2]` — *resolved per register:* `0 init` idempotent no-op;
 engine `scaffold` refuse-to-overwrite; bare `0` opens the console (FR-024).
