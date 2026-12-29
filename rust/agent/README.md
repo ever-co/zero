@@ -22,3 +22,5 @@ For [private progress](../../docs/specs/059-agent-operations/progress.md) implem
 Use [native continuations](../../docs/specs/062-rust-agent/continuations.md) for private questions and approvals. `Runtime::with_interactions` requires a policy version and deadline. `pending`, `respond`, `withdraw` and `cancel` each require authenticated scope. A provider must explicitly support token ceilings before the host may request a budget.
 
 The [file contract](../../docs/specs/062-rust-agent/attachments.md) covers inline text evidence and replay. A provider explicitly opts in through `accepts_files`. Use `send_files` for current input and `files` for retained descriptors.
+
+For a [release and restore drill](../../docs/specs/059-agent-operations/maintenance.md), set the lifetime on new sessions, join all workers, use `into_store()` and snapshot to a fresh protected file. The stored deadline survives reopening.

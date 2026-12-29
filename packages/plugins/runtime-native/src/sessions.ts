@@ -3,6 +3,7 @@
  * its verified caller. Session history is untrusted context, separate from facts.
  */
 import { createHash, randomUUID } from "node:crypto";
+import { createCallbackGate } from "./maintenance.js";
 import { composeTurn, type NativeComposition } from "./composition.js";
 import { progressCursor, describeInteraction, conversationTextTypes, prepareConversationFiles, runtimeCapabilityProvided, unwrap } from "@ever-zero/core";
 import type {
@@ -62,6 +63,8 @@ export interface NativeSession extends Session {
 }
 
 export interface NativeSessionRuntime extends RuntimeProvider {
+  /** Stop new session admissions and await in-process conversation work. */
+  drain(signal?: AbortSignal): Promise<void>;
   readonly sessions: Omit<SessionFacet, "openSession" | "resumeSession"> & {
     openSession(...args: Parameters<SessionFacet["openSession"]>): Promise<NativeSession>;
     resumeSession(...args: Parameters<SessionFacet["resumeSession"]>): Promise<NativeSession>;
@@ -170,6 +173,7 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
   const ends = new WeakMap<Session, () => void>();
   const live = new Map<string, AbortController>();
   const queues = new Map<string, { tail: Promise<void>; depth: number }>();
+  const gate = createCallbackGate();
   let stopped = false;
 
   function open(id: string, create: boolean): NativeSession {
@@ -417,12 +421,12 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
       queues.set(queueKey, queue);
       queue.depth++;
       const { onAccepted, signal } = opts;
-      const work = queue.tail.then(() => {
+      const work = gate.run(() => queue.tail.then(() => {
         // A detached reader leaves already admitted work intact. An aborted
         // request still waiting for its first reservation has no work to retain.
         signal?.throwIfAborted();
         return deliver(message, keyHash, onAccepted, attachments);
-      });
+      }));
       const release = () => { if (--queue.depth === 0) queues.delete(queueKey); };
       queue.tail = work.then(release, release);
       return observe(work, signal);
@@ -498,7 +502,7 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
       },
       async respond(answers, signal) {
         signal?.throwIfAborted();
-        return observe(respond(answers), signal);
+        return observe(gate.run(() => respond(answers)), signal);
       },
       clear: () => forget(0),
       compact: () => forget(limits.contextTurns),
@@ -536,7 +540,7 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
       sessions: runtimeCapabilityProvided({ durable: store.durable, policy: "queue", steering: false, interactions: !!interactions }),
     },
     sessions: {
-      async openSession(_handle, id: string = randomUUID()) { return open(id, true); },
+      async openSession(_handle, id: string = randomUUID()) { return gate.run(() => open(id, true)); },
       async resumeSession(_handle, id) { return open(id, false); },
       async closeSession(session) {
         const end = ends.get(session);
@@ -544,6 +548,7 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
         end();
       },
     },
+    drain: signal => gate.drain(signal),
     async teardown(handle) {
       stopped = true;
       for (const controller of live.values()) controller.abort();

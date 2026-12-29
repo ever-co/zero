@@ -31,7 +31,8 @@ export {
   NATIVE_RUNTIME_TOKEN_ID,
 } from "./native-runtime.js";
 export type { NativeRuntimeContext } from "./native-runtime.js";
-export { memorySessionStore, sqliteSessionStore } from "./session-store.js";
+export { createCallbackGate, type CallbackGate } from "./maintenance.js";
+export { memorySessionStore, sqliteSessionStore, type SqliteSessionStore } from "./session-store.js";
 export type { NativeSessionStore, NativeTurn, SessionRecord, StoredTurn } from "./session-store.js";
 export type {
   NativeConversation, NativeSession, NativeSessionScope, NativeSessionOptions, NativeSessionRuntime,

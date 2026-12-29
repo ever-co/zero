@@ -10,6 +10,8 @@ use std::sync::{Arc, Mutex};
 pub struct SessionRecord {
     pub(crate) revision: u64,
     pub(crate) ended: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) expires_at_ms: Option<u64>,
     pub(crate) turns: Vec<StoredTurn>,
 }
 

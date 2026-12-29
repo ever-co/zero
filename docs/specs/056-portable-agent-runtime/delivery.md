@@ -19,7 +19,7 @@ Choose the host first. Use a static publisher when the answer comes entirely fro
 
 Use the [integration directory](../057-optional-integrations/guide.md) to choose individual modules. A listed item can have one of several setup paths. A provider project may expose more functionality than the host contract. Keep those calls in the provider project and publish only capabilities that the selected deployment can exercise.
 
-## Remaining work in priority order
+## Delivery checklist in priority order
 
 ### 1. Continue safely after an interruption
 
@@ -27,7 +27,7 @@ Use the [integration directory](../057-optional-integrations/guide.md) to choose
 - [x] **C02. Discover and answer pending input after restart.** Restore bounded [prompt descriptions](../059-agent-operations/conversation-input.md) through a new service handle or a reopened native store. The host still verifies account and budget prerequisites. A foreign caller loses access to both inspection and response.
 - [x] **C03. Preserve intent during concurrent work.** Advertise [queue, steer, detach, interrupt and withdrawal](../059-agent-operations/concurrency.md) separately. The service supports explicit steering. Native TypeScript rejects steering and can withdraw a named prompt. Rust fences late writers and supports prompt withdrawal.
 - [x] **C04. Offer Rust continuations and action receipts.** Native hosts share [input decisions](../062-rust-agent/continuations.md) and [attachment limits](../062-rust-agent/attachments.md). [Action receipts](../059-agent-operations/portable-receipts.md) support cross-language replay and a recovery drill with an interrupted worker. Keep provider storage, runtime language and deployment choice independent.
-- [ ] **C05. Operate sessions across releases.** Drain callbacks, reconcile active work, enforce retention and test restoration of a private backup. Verify cross-tenant access denial before and after the restore.
+- [x] **C05. Operate sessions across releases.** The [local restore tests](../059-agent-operations/maintenance.md) cover callback drain, receipt reconciliation, session expiry, a restored approval and cross-tenant access denial. Each deployment still needs its own exercise across all writers and stores.
 
 ### 2. Finish tool and channel delivery
 

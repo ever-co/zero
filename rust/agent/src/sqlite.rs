@@ -10,6 +10,38 @@ pub struct SqliteStore {
 }
 
 impl SqliteStore {
+    /// Create a verified snapshot in a private host-owned directory. A failed
+    /// copy must be quarantined and cannot be promoted as a valid backup.
+    pub fn snapshot(&mut self, destination: impl AsRef<Path>) -> Result<(), Error> {
+        let path = destination.as_ref();
+        if !path.is_absolute() {
+            return Err(Error::Invalid);
+        }
+        let target = path.to_str().ok_or(Error::Invalid)?;
+        let db = self.db.get_mut().map_err(|_| Error::Storage)?;
+        let mut options = std::fs::OpenOptions::new();
+        options.create_new(true).write(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        drop(options.open(path).map_err(|_| Error::Storage)?);
+        db.execute("VACUUM INTO ?1", [target])
+            .map_err(|_| Error::Storage)?;
+        let copy = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .map_err(|_| Error::Storage)?;
+        let health: String = copy
+            .query_row("PRAGMA quick_check", [], |row| row.get(0))
+            .map_err(|_| Error::Storage)?;
+        if health != "ok" {
+            return Err(Error::Storage);
+        }
+        copy.prepare("SELECT revision,record FROM ever_zero_agent_sessions_v1")
+            .map_err(|_| Error::Storage)?;
+        Ok(())
+    }
+
     /// Open a host-owned private file. The SQLite schema is specific to this
     /// adapter. The shared contract defines observable outcomes.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, Error> {

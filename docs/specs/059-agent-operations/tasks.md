@@ -12,6 +12,8 @@
 
 - [x] T008 Verify [shared action receipts](./portable-receipts.md), interruption and recovery between languages.
 
+- [x] T009 Exercise [maintenance and restore](./maintenance.md) with a late callback, an abandoned turn, expired storage and a refused tenant.
+
 ## Verification boundaries
 
 - T001 covers the shared conversational contract, [private file input](./conversation-input.md), session inspection and two runtime paths. Capability checks remain mandatory for optional controls.

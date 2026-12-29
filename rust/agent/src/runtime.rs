@@ -188,6 +188,7 @@ pub struct Runtime<P, S> {
     provider: P,
     store: S,
     policy: Option<Policy>,
+    lifetime_ms: Option<u64>,
 }
 
 impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
@@ -196,7 +197,22 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             provider,
             store,
             policy: None,
+            lifetime_ms: None,
         }
+    }
+
+    /// Set retention for newly opened sessions only. Restore uses the stored deadline.
+    pub fn with_lifetime(mut self, lifetime_ms: u64) -> Result<Self, Error> {
+        if lifetime_ms == 0 || lifetime_ms > i32::MAX as u64 {
+            return Err(Error::Invalid);
+        }
+        self.lifetime_ms = Some(lifetime_ms);
+        Ok(self)
+    }
+
+    /// Requires exclusive ownership. Join workers before extracting the store.
+    pub fn into_store(self) -> S {
+        self.store
     }
 
     /// Versions are host-owned. A changed policy cannot inherit an open approval.
@@ -224,6 +240,11 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             .load(key)?
             .filter(|row| !row.ended)
             .ok_or(Error::Unavailable)?;
+        if let Some(deadline) = row.expires_at_ms
+            && deadline <= now_ms()?
+        {
+            return Err(Error::Unavailable);
+        }
         if let Some(turn) = row.turns.last_mut()
             && let State::Waiting(pending) = &turn.state
             && pending.interaction.expires_at_ms <= now_ms()?
@@ -235,6 +256,11 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
     }
 
     fn save(&self, key: &[u8; 32], row: &mut SessionRecord) -> Result<(), Error> {
+        if let Some(deadline) = row.expires_at_ms
+            && deadline <= now_ms()?
+        {
+            return Err(Error::Unavailable);
+        }
         let expected = row.revision;
         row.revision = expected.checked_add(1).ok_or(Error::Storage)?;
         if self.store.compare_and_set(key, expected, row)? {
@@ -247,7 +273,17 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
     }
 
     pub fn open(&self, scope: &Scope, session: &str) -> Result<(), Error> {
-        self.save(&scope.key(session)?, &mut SessionRecord::default())
+        let expires_at_ms = match self.lifetime_ms {
+            None => None,
+            Some(ttl) => Some(now_ms()?.checked_add(ttl).ok_or(Error::Invalid)?),
+        };
+        self.save(
+            &scope.key(session)?,
+            &mut SessionRecord {
+                expires_at_ms,
+                ..SessionRecord::default()
+            },
+        )
     }
 
     pub fn send(
@@ -363,6 +399,9 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
                 && !self.provider.enforces_token_limit()
             {
                 return Err(Error::Rejected);
+            }
+            if let Some(deadline) = row.expires_at_ms {
+                pending.interaction.expires_at_ms = pending.interaction.expires_at_ms.min(deadline);
             }
             pending.files = std::mem::take(&mut files);
             state = State::Waiting(pending);

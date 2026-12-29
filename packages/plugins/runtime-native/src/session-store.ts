@@ -67,13 +67,20 @@ export function memorySessionStore(): NativeSessionStore {
   };
 }
 
+export interface SqliteSessionStore extends NativeSessionStore {
+  /** Copy the entire database to a new private file after draining all writers. */
+  snapshot(destination: string): void;
+}
+
 /** A trusted host opens the database outside the facts tree and owns its lifetime. */
-export async function sqliteSessionStore(filename: string): Promise<NativeSessionStore> {
+export async function sqliteSessionStore(filename: string): Promise<SqliteSessionStore> {
   if (!filename.trim()) throw new Error("Expected a SQLite filename");
   const { DatabaseSync } = await import("node:sqlite");
+  const { openSync, closeSync } = await import("node:fs");
+  const { isAbsolute } = await import("node:path");
   const db = new DatabaseSync(filename);
   try {
-    db.exec(`PRAGMA busy_timeout = 5000;
+    db.exec(`PRAGMA busy_timeout = 5000; PRAGMA synchronous = FULL;
     CREATE TABLE IF NOT EXISTS ever_zero_sessions (
       scope TEXT NOT NULL, id TEXT NOT NULL, version INTEGER NOT NULL, record TEXT NOT NULL,
       PRIMARY KEY (scope, id)
@@ -85,6 +92,21 @@ export async function sqliteSessionStore(filename: string): Promise<NativeSessio
       WHERE scope = ? AND id = ? AND version = ?`);
     return {
       durable: filename !== ":memory:",
+      snapshot(destination) {
+        if (!db.isOpen || !isAbsolute(destination) || destination.includes("\0")) {
+          throw new Error("Expected an absolute snapshot path and open database");
+        }
+        // Reserve a new owner-only file. The parent must be controlled by the host.
+        closeSync(openSync(destination, "wx", 0o600));
+        db.prepare("VACUUM INTO ?").run(destination);
+        const copy = new DatabaseSync(destination, { readOnly: true });
+        try {
+          if (copy.prepare("PRAGMA quick_check").get()?.quick_check !== "ok" ||
+              !copy.prepare("SELECT 1 FROM sqlite_schema WHERE name='ever_zero_sessions'").get()) {
+            throw new Error("Session snapshot is incomplete");
+          }
+        } finally { copy.close(); }
+      },
       load(scope, id) {
         const row = get.get(scope, id);
         if (!row) return undefined;
