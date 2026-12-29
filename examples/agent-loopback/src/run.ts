@@ -1,6 +1,6 @@
 /** 056 FR-001–004, 059 FR-001. Real service and client, deterministic model. */
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { unwrap, type RuntimeCtx } from "@ever-zero/core";
 import { createEveRuntime } from "@ever-zero/plugin-runtime-eve";
@@ -15,7 +15,13 @@ const ctx: RuntimeCtx = {
   secret: name => name === "EVE_ROUTE_AUTH_TOKEN" ? token : undefined,
 };
 
-const runtime = createEveRuntime(ctx);
+let principal = "reader";
+const runtime = createEveRuntime(ctx, {
+  scope: () => ({ application: "guide", tenant: "local", principal }),
+  // Give each test user their own route credential. On fresh attachment we
+  // deliberately exercise service membership enforcement as a second boundary.
+  authorize: async actor => createHmac("sha256", token).update(actor.principal).digest("base64url"),
+});
 const handle = await runtime.boot(ctx);
 try {
   const session = await runtime.sessions.openSession(handle);
@@ -31,6 +37,14 @@ try {
   assert.equal(reply.status, "completed");
   assert.equal(reply.text, "local-ready");
   assert.deepEqual(receipts, [reply.receipt]);
+  principal = "guest";
+  const refused = (error: unknown) => error instanceof Error && "status" in error &&
+    (error.status === 403 || error.status === 404);
+  await assert.rejects(session.conversation.inspect!(), refused);
+  const guest = await runtime.sessions.resumeSession(handle, session.id);
+  await assert.rejects(guest.conversation!.inspect!(), refused);
+  console.log("Rejected an existing handle and a fresh attachment for the other reader.");
+  principal = "reader";
   const resumed = await runtime.sessions.resumeSession(handle, session.id);
   const saved = await resumed.conversation?.recover?.(reply.receipt);
   assert.equal(saved?.text, reply.text);

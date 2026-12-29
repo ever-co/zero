@@ -14,3 +14,5 @@ A service health check and an interactive user operate with different grants. A 
 Run the installed service client with a deterministic HTTP transport. Distinguish probe and caller credentials. Rotate the caller token, reattach and read using the latest grant. Switch caller on an existing handle, revoke access during credential resolution and test missing credentials. No denied operation may dispatch to the service. Test closure under the original caller.
 
 [Private conversation actions](./application.md) · [Session requirements](./spec.md)
+
+The `examples/agent-loopback` service also checks two distinct user identities on one running project. The first opens a session with an inline document. A second authenticated user must be unable to read the original session, including through a newly attached handle. A failed authorization must leave the original receipt readable to its owner. The test uses an in-memory credential source and the actual HTTP channel with a deterministic model.
