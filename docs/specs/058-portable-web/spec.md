@@ -30,6 +30,14 @@ credential presence and route isolation flag. Never pass credential values to th
 The TypeScript host runs this policy inside `Runtime.handle`. The Rust library exposes the same
 decision and dispatches to host-supplied handlers. Host code must perform login, authorization,
 validation and credential handling outside the data repo. The web conformance job exercises
-both hosts with the same tab-separated fixture file. Mutation handling remains a separate milestone.
+both hosts with the same tab-separated fixture file.
+
+## Mutation admission v1
+
+The host registers [server actions](./actions.md) separately from document handling. Both
+languages check method, same-origin policy, verified identity, explicit grants, CSRF and
+idempotency key shape. The TypeScript handler additionally validates the JSON body, audits
+the operation, deduplicates concurrent requests and invalidates affected public views.
+Host-owned authentication, business authorization and durable effect storage remain required.
 
 [Turn stream contract](./turn-stream.md) · [Delivery plan](../056-portable-agent-runtime/plan.md) · [Acceptance tasks](./tasks.md)

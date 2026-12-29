@@ -31,6 +31,14 @@ generation, plan writes, trace persistence and promotion. Other paths retain the
 all aliases of a private path and keep tenant and credential data out of URLs. If a separate
 proxy serves a route, enforce its access and cache policy there too.
 
+## Server actions
+
+Bind a separate POST endpoint with [`createServerAction`](../../docs/specs/058-portable-web/actions.md).
+The host supplies session checks, CSRF verification, a Standard Schema, audit, business logic
+and view invalidation. The handler requires explicit grants and a scoped idempotency key.
+Use `createMemoryActionLedger` for one process only. Share a durable `ActionLedger` and
+deduplicate business writes across replicas.
+
 ## Turn delivery
 
 Use [`createTurnConsumer`](../../docs/specs/058-portable-web/turn-stream.md) to check a normalized

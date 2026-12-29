@@ -2,6 +2,7 @@
 //! The host owns authentication and projection. Never pass token or cookie values into the policy.
 #![forbid(unsafe_code)]
 
+pub mod actions;
 pub mod turn;
 
 #[derive(Debug, Copy, Clone)]
