@@ -11,7 +11,8 @@
   - [x] Exercise deterministic public export with the existing tier-zero and audience table shapes.
   - [x] Exercise plan validation and routing, [scoped recovery with two stores](../062-rust-agent/spec.md) and [public static deployment](./static-files.md) on both hosts.
   - [x] Compare the library's three exported files byte for byte and stage public documents with two deployment providers.
-  - [ ] Follow up on hosted dynamic deployments, persistent private actions on Rust and verified callback delivery.
+  - [x] Replay [private action receipts](../059-agent-operations/portable-receipts.md) across Rust and TypeScript workers.
+  - [ ] Follow up on hosted dynamic deployments and verified callback delivery.
 - [x] T006 Serve and export documents in Rust (FR-006).
   - [x] Implement a bounded UIPlan subset with HTML kit projections and escaping.
   - [x] Bind route resolution, authorization, load and projection to real HTTP types.

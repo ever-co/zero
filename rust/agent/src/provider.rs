@@ -5,6 +5,8 @@ use std::collections::BTreeSet;
 pub struct Turn<'a> {
     pub message: &'a str,
     pub receipt: &'a str,
+    /// Untrusted evidence for this generation only. Never resolve a filename.
+    pub files: &'a [crate::Attachment],
     /// Optional untrusted answer and host-approved ceiling for this turn only.
     pub continuation: Option<&'a crate::Continuation>,
     /// Up to eight completed, retained prior exchanges, oldest first.
@@ -16,6 +18,11 @@ pub struct GenerationFailed;
 
 pub trait AgentProvider: Send + Sync {
     fn generate(&self, turn: Turn<'_>) -> Result<String, GenerationFailed>;
+
+    /// Hosts must explicitly opt in to file processing.
+    fn accepts_files(&self) -> bool {
+        false
+    }
 
     /// Budget continuations are rejected unless the provider enforces the ceiling.
     fn enforces_token_limit(&self) -> bool {

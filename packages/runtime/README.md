@@ -332,3 +332,5 @@ Call `traceConversation(controls, telemetry)` when binding a private conversatio
 A document application exposes `await app.exportStaticFiles(paths)`. Stage its file table with the chosen deployment provider. [Public site files](../../docs/specs/058-portable-web/static-files.md) describes the shared TypeScript and Rust contract.
 
 [Private progress](../../docs/specs/059-agent-operations/progress.md) passes through `traceConversation` without exporting cursors, previews, tool activity or receipts.
+
+The SQLite action ledger supports [shared receipts with Rust](../../docs/specs/059-agent-operations/portable-receipts.md). On a single host, use one database, matching retention and the same trusted action and conversation bindings.

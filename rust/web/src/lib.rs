@@ -4,6 +4,8 @@
 
 pub mod actions;
 pub mod application;
+#[cfg(feature = "sqlite")]
+pub mod ledger;
 pub mod plan;
 pub mod routes;
 pub mod turn;

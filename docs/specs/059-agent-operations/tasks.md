@@ -10,6 +10,8 @@
 
 - [x] T007 Verify [concurrent actions](./concurrency.md) and support only the scope advertised by each provider.
 
+- [x] T008 Verify [shared action receipts](./portable-receipts.md), interruption and recovery between languages.
+
 ## Verification boundaries
 
 - T001 covers the shared conversational contract, [private file input](./conversation-input.md), session inspection and two runtime paths. Capability checks remain mandatory for optional controls.

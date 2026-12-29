@@ -33,8 +33,9 @@ jobs:
         working-directory: rust/web
         run: |
           cargo +stable fmt --check
-          cargo +stable clippy --locked --all-targets -- -D warnings
+          cargo +stable clippy --locked --all-targets --all-features -- -D warnings
           cargo +stable test --locked
+          cargo +stable test --locked --all-features
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -45,3 +46,7 @@ jobs:
           pnpm --filter '@ever-zero/runtime...' --filter '@ever-zero/kit-html...' install --frozen-lockfile
           pnpm --filter '@ever-zero/runtime...' build
           pnpm --filter @ever-zero/runtime exec vitest run test/web-policy.test.ts test/turn.test.ts test/actions.test.ts test/actions/sqlite-ledger.test.ts test/documents.test.ts test/web/rendered.test.ts
+
+      - name: Replay private receipts across TypeScript and Rust workers
+        working-directory: rust/web
+        run: cargo +stable test --locked --features sqlite --test ledger -- --ignored

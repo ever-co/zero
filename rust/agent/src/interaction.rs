@@ -11,6 +11,7 @@ pub struct InteractionContext<'a> {
     pub session: &'a str,
     pub receipt: &'a str,
     pub message: &'a str,
+    pub files: &'a [crate::FileInfo],
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -90,6 +91,8 @@ pub(crate) struct Policy {
 pub(crate) struct Pending {
     pub version: String,
     pub interaction: Interaction,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<crate::Attachment>,
 }
 
 pub(crate) fn now_ms() -> Result<u64, Error> {
@@ -141,6 +144,7 @@ impl Policy {
         let expires_at_ms = now_ms()?.checked_add(self.ttl_ms).ok_or(Error::Invalid)?;
         Ok(Some(Box::new(Pending {
             version: self.version.clone(),
+            files: Vec::new(),
             interaction: Interaction {
                 id: Uuid::new_v4().to_string(),
                 receipt: ctx.receipt.to_owned(),

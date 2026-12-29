@@ -2,6 +2,7 @@
 //! All generated responses are untrusted text.
 #![forbid(unsafe_code)]
 
+mod files;
 mod interaction;
 mod provider;
 mod runtime;
@@ -9,6 +10,7 @@ mod runtime;
 mod sqlite;
 mod store;
 
+pub use files::{Attachment, FileInfo, FileInput};
 pub use interaction::{
     Answer, Choice, Continuation, InputKind, InputRequest, Interaction, InteractionContext,
     InteractionPolicy,

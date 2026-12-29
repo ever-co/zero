@@ -1,3 +1,4 @@
+use crate::files::Prepared;
 use crate::interaction::{Policy, now_ms};
 use crate::store::{State, StoredTurn};
 use crate::{AgentProvider, GenerationFailed, SessionRecord, SessionStore, Turn};
@@ -270,13 +271,66 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
         key: &str,
         accepted: impl FnOnce(&str) -> bool,
     ) -> Result<Reply, Error> {
+        self.submit(scope, session, message, key, None, accepted)
+    }
+
+    /// Validate every file before admission. Replaying a receipt requires the same evidence.
+    pub fn send_files(
+        &self,
+        scope: &Scope,
+        session: &str,
+        message: &str,
+        key: &str,
+        files: &[crate::FileInput<'_>],
+        accepted: impl FnOnce(&str) -> bool,
+    ) -> Result<Reply, Error> {
+        self.submit(
+            scope,
+            session,
+            message,
+            key,
+            Some(Prepared::new(files)?),
+            accepted,
+        )
+    }
+
+    pub fn files(
+        &self,
+        scope: &Scope,
+        session: &str,
+        receipt: &str,
+    ) -> Result<Vec<crate::FileInfo>, Error> {
+        let row = self.current(&scope.key(session)?)?;
+        Ok(row
+            .turns
+            .into_iter()
+            .find(|t| t.receipt == receipt && !matches!(t.state, State::Forgotten))
+            .map(|t| t.files)
+            .unwrap_or_default())
+    }
+
+    fn submit(
+        &self,
+        scope: &Scope,
+        session: &str,
+        message: &str,
+        key: &str,
+        prepared: Option<Prepared>,
+        accepted: impl FnOnce(&str) -> bool,
+    ) -> Result<Reply, Error> {
+        let file_hash = prepared.as_ref().map(|p| p.digest);
+        let mut files = prepared.map(|p| p.files).unwrap_or_default();
+        let info: Vec<_> = files.iter().map(|f| f.info.clone()).collect();
         checked(message, MESSAGE_BYTES)?;
         checked(key, 256)?;
         let address = scope.key(session)?;
         let mut row = self.current(&address)?;
         let key: [u8; 32] = Sha256::digest(key.as_bytes()).into();
         if let Some(prior) = row.turns.iter().find(|t| t.key == key) {
-            if prior.message != message || matches!(prior.state, State::Forgotten) {
+            if prior.message != message
+                || prior.file_hash != file_hash
+                || matches!(prior.state, State::Forgotten)
+            {
                 return Err(Error::Conflict);
             }
             if !accepted(&prior.receipt) {
@@ -291,13 +345,17 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             return Err(Error::Limit);
         }
 
+        if !files.is_empty() && !self.provider.accepts_files() {
+            return Err(Error::Rejected);
+        }
         let receipt = Uuid::new_v4().to_string();
         let mut state = State::Running;
         if let Some(policy) = &self.policy
-            && let Some(pending) = policy.issue(&InteractionContext {
+            && let Some(mut pending) = policy.issue(&InteractionContext {
                 scope,
                 session,
                 receipt: &receipt,
+                files: &info,
                 message,
             })?
         {
@@ -306,6 +364,7 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             {
                 return Err(Error::Rejected);
             }
+            pending.files = std::mem::take(&mut files);
             state = State::Waiting(pending);
         }
         row.turns.push(StoredTurn {
@@ -314,6 +373,8 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             message: message.to_owned(),
             state,
             answer: None,
+            files: info,
+            file_hash,
             preview: None,
         });
         self.save(&address, &mut row)?;
@@ -325,7 +386,7 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
                 Err(Error::Journal)
             };
         }
-        self.generate(address, row, None, recorded)
+        self.generate(address, row, None, recorded, &files)
     }
 
     /// The caller can inspect a prompt only under the policy that issued it.
@@ -403,9 +464,13 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             session,
             receipt: &last.receipt,
             message: &last.message,
+            files: &last.files,
         };
         let next = answer.resolve(&prompt.request)?;
         if next.is_some() {
+            if !last.files.is_empty() && !self.provider.accepts_files() {
+                return Err(Error::Rejected);
+            }
             if !policy.checks.validate(&ctx, prompt, &answer) {
                 return Err(Error::Rejected);
             }
@@ -434,9 +499,18 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             self.save(&address, &mut row)?;
             return Ok(reply);
         }
+        let files = p.files.clone();
+        if files.len() != last.files.len()
+            || files
+                .iter()
+                .zip(&last.files)
+                .any(|(f, info)| &f.info != info)
+        {
+            return Err(Error::Storage);
+        }
         last.state = State::Running;
         self.save(&address, &mut row)?;
-        self.generate(address, row, next, true)
+        self.generate(address, row, next, true, &files)
     }
 
     fn generate(
@@ -445,6 +519,7 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
         mut row: SessionRecord,
         continuation: Option<Continuation>,
         recorded: bool,
+        files: &[crate::Attachment],
     ) -> Result<Reply, Error> {
         let turn = row.active().ok_or(Error::Stale)?;
         let receipt = turn.receipt.clone();
@@ -469,6 +544,7 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             Turn {
                 message: &message,
                 continuation: continuation.as_ref(),
+                files,
                 receipt: &receipt,
                 history: &history,
             },
@@ -597,6 +673,8 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             turn.message = String::new();
             turn.preview = None;
             turn.answer = None;
+            turn.file_hash = None;
+            turn.files.clear();
             turn.state = State::Forgotten;
         }
         self.save(&address, &mut row)

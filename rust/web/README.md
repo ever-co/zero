@@ -53,3 +53,5 @@ Run `cargo test --locked --manifest-path rust/web/Cargo.toml` from the repositor
 ## Static file hosting
 
 Call `app.export_static_files(&["/"])` to return a sorted UTF-8 file table for a reviewed public route. Both the directory and Build Output providers can stage the serialized table. See [public site files](../../docs/specs/058-portable-web/static-files.md).
+
+Enable the optional `sqlite` feature for [portable private action receipts](../../docs/specs/059-agent-operations/portable-receipts.md). A Rust worker can recognize a completed TypeScript action, resume invalidation or help reconcile an interrupted worker after host verification.

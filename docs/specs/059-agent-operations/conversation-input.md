@@ -38,3 +38,5 @@ A native policy can require a named connection or request a bounded output-token
 Never send a raw provider request to the browser. Exclude authorization URLs, codes, callback addresses, caller identity, provider metadata, tool arguments and delegated origins. A sign-in description uses a generic prompt. Send the user through the host's authenticated connection flow separately. Keep unsupported kinds and malformed descriptions out of the list. An ID without a displayable prompt requires a separate host interface.
 
 An advertised choice confers no authority. Resolve the caller and session again before answering. Use the ID from the current view and exactly one of `optionId` or `text`. The current approval policy must still allow the action, and a connection or spending requirement still needs independent verification. Never store these responses in public output or telemetry.
+
+The [Rust attachment host](../062-rust-agent/attachments.md) and native TypeScript runtime execute the same 26 admission cases. Both support [versioned input decisions](../062-rust-agent/continuations.md).

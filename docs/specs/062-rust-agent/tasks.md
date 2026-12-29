@@ -7,9 +7,9 @@
 - [x] T004 Run the offline local retrieval example with a replaceable provider.
 - [x] T005 Check formatting, lint, locked builds, tests and the memory-only build.
 - [x] T006 Run the same JSON cases through the TypeScript session adapter.
-
 - [x] T007 Reopen a progress cursor after writer loss and reject a stale preview after close.
 - [x] T008 Test native continuations and withdrawal with both stores, policy replacement, expiry, replay and a concurrent decision. Execute shared cases in TypeScript and Rust.
+- [x] T009 Run shared attachment decisions, approval restart and content-bound replay in both languages.
 
 The 29 shared cases run in order on fresh in-memory and SQLite stores in each
 language. A further [21 continuation cases](./continuations-v1.json) cover answers, rejections, withdrawal, cancellation, owner changes, verification and replay on both stores. Rust coverage includes an offline provider, a journal write failure,

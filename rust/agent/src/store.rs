@@ -29,6 +29,10 @@ pub(crate) struct StoredTurn {
     pub preview: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub answer: Option<[u8; 32]>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<crate::FileInfo>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_hash: Option<[u8; 32]>,
 }
 
 #[derive(Clone, Serialize, Deserialize)]

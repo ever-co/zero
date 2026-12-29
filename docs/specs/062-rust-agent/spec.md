@@ -20,6 +20,7 @@ See the [public site and private reading desk](./site.md) for a running applicat
 | FR-007 Portability | Rust and TypeScript consume the same [conversation vectors](./conversation-v1.json). Storage formats and provider implementations remain independent. |
 | FR-008 Progress | A [preview](../059-agent-operations/progress.md) is scoped to one delivery. It is absent from history and disappears at settlement. |
 | FR-009 Continuation | A host may require an approval, bounded question, named account check or allowance before generation. The [continuation](./continuations.md) survives a restart and consumes one answer under the issuing policy version. |
+| FR-010 Files | [Private text attachments](./attachments.md) bind admission and replay to exact content and remain outside later history. |
 
 ## Boundaries
 

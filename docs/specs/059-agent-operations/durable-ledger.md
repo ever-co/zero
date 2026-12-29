@@ -65,3 +65,5 @@ Exercise two independent connections and reopening a file. Verify one mutation,
 conflict and scope isolation, bounded results and capacity, interrupted execution,
 stale writer rejection, failed and expired invalidation, recovery after restart,
 and a private conversation action that rechecks access on replay.
+
+The optional [Rust storage adapter](./portable-receipts.md) can coordinate the same receipt file across local application workers. Each host authenticates the request and owns its HTTP response headers.
