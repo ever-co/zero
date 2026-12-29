@@ -2,16 +2,20 @@
 :root { color-scheme: light; color: #233d35; background: #f7f5eb; font: 1rem/1.5 system-ui, sans-serif; }
 body { margin: 0 auto; max-width: 43rem; padding: 1.5rem clamp(1.2rem, 5vw, 3rem); }
 header { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: .75rem; border-bottom: 2px solid; padding-bottom: 1rem; }
-a { color: inherit; text-underline-offset: .25em; font-weight: 650; }
+a { color: inherit; text-underline-offset: .25em; font-weight: 600; }
 header span, footer, #hint { color: #50635c; font-size: .92rem; }
 h1, h2 { font: normal clamp(2.7rem, 8vw, 4.6rem)/1.07 Georgia, serif; margin: .72em 0; letter-spacing: -.04em; }
 h2 { font-size: 1.85rem; margin-top: 2rem; }
-h3, label, legend { display: block; font-size: 1.125rem; font-weight: 650; margin: 0; }
+h3, label, legend { display: block; font-size: 1.125rem; font-weight: 600; margin: 0; }
 fieldset, legend { border: 0; padding: 0; margin: 0; }
 legend { margin-bottom: 1rem; }
-textarea { display: block; box-sizing: border-box; width: 100%; padding: 1rem; margin-top: .55rem; background: #fffef9; color: inherit; border: 1px solid #718279; border-radius: .35rem; resize: vertical; font: inherit; }
-#hint { margin: .5rem 0 1.1rem; }
-button { min-height: 3rem; padding: .6rem 1.2rem; border: 1px solid #184f40; border-radius: .35rem; color: white; background: #184f40; font: inherit; font-weight: 650; cursor: pointer; }
+textarea { display: block; box-sizing: border-box; width: 100%; padding: 1rem; margin-top: .5rem; background: #fffef9; color: inherit; border: 1px solid #718279; border-radius: .5rem; resize: vertical; font: inherit; }
+#hint { margin: .5rem 0 1rem; }
+#note-hint { display: block; color: #50635c; font-size: .875rem; font-weight: 400; }
+#notes { display: block; width: 100%; margin: .5rem 0 1.25rem; font: inherit; color: #50635c; }
+#notes::file-selector-button { font: inherit; color: #184f40; background: transparent; padding: .5rem .75rem; margin-right: .75rem; min-height: 2.75rem; border: 1px solid; border-radius: .5rem; cursor: pointer; }
+#notes::file-selector-button:hover { background: #fffef9; }
+button { min-height: 3rem; padding: .5rem 1.25rem; border: 1px solid #184f40; border-radius: .5rem; color: white; background: #184f40; font: inherit; font-weight: 600; cursor: pointer; }
 .secondary { background: transparent; color: #184f40; }
 button:hover { color: white; background: #12392e; }
 :focus-visible { outline: 3px solid #af4a23; outline-offset: 3px; }

@@ -42,16 +42,16 @@ const BODY_LIMIT = 65_536;
 const JSON_TYPE = /^application\/json(?:[ \t]*;[ \t]*charset=(?:utf-8|"utf-8"))?$/i;
 const BUSINESS_STATUS = { conflict: 409, "not-found": 404, rejected: 422, forbidden: 403 } as const;
 
-async function readBody(request: Request): Promise<Uint8Array<ArrayBuffer> | undefined> {
+export async function readBody(request: Request, limit = BODY_LIMIT): Promise<Uint8Array<ArrayBuffer> | undefined> {
   const reader = request.body?.getReader();
   if (!reader) return new Uint8Array();
-  const bytes = new Uint8Array(BODY_LIMIT);
+  const bytes = new Uint8Array(limit);
   let length = 0;
   try {
     while (true) {
       const part = await reader.read();
       if (part.done) return bytes.subarray(0, length);
-      if (length + part.value.byteLength > BODY_LIMIT) {
+      if (length + part.value.byteLength > limit) {
         void reader.cancel().catch(() => {});
         return undefined;
       }

@@ -1,7 +1,7 @@
-use crate::library::{ARTICLE, Conversations, Library, Reader, SESSION, documents};
+use crate::library::{Conversations, Library, LibraryAgent, Reader, SESSION, documents};
 use ever_zero_agent::{
-    Answer, Error, ExtractiveAgent, InputKind, InputRequest, Interaction, InteractionContext,
-    InteractionPolicy, MemoryStore, Runtime, Scope,
+    Answer, Error, InputKind, InputRequest, Interaction, InteractionContext, InteractionPolicy,
+    MemoryStore, Runtime, Scope,
 };
 use ever_zero_web::conversation::ConversationAction;
 use ever_zero_web::{
@@ -14,6 +14,7 @@ use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use uuid::Uuid;
 
+mod notes;
 mod questions;
 
 const TENANT: &str = "central";
@@ -54,7 +55,7 @@ impl InteractionPolicy for Review {
 
 fn agent() -> Arc<Conversations> {
     Arc::new(
-        Runtime::new(ExtractiveAgent::new(ARTICLE), MemoryStore::default())
+        Runtime::new(LibraryAgent, MemoryStore::default())
             .with_interactions("review-v1", 120000, Review)
             .expect("fixed review policy"),
     )
@@ -124,7 +125,14 @@ impl Site {
                 reader: Reader {
                     name,
                     scope,
-                    grants: &["desk", "ask", "ask.view", "ask.respond", "ask.cancel"],
+                    grants: &[
+                        "desk",
+                        "ask",
+                        "ask.upload",
+                        "ask.view",
+                        "ask.respond",
+                        "ask.cancel",
+                    ],
                 },
             });
         }
@@ -205,6 +213,9 @@ impl Site {
         let Some(member) = member else {
             return reject(403);
         };
+        if action == ConversationAction::Send && notes::multipart(request) {
+            return self.upload(request, body, member, Some(&auth));
+        }
         if !one(request, "content-type").is_some_and(|v| v.eq_ignore_ascii_case("application/json"))
             || request.headers().contains_key(header::CONTENT_ENCODING)
         {

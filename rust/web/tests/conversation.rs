@@ -182,3 +182,62 @@ fn input_cannot_redirect_a_prompt_or_replace_account_verification() {
     );
     assert_eq!(call(Respond, &host, deny), Err(409));
 }
+
+#[test]
+fn uploads_check_permission_and_content_before_replay() {
+    use ever_zero_agent::{FileInput, GenerationFailed};
+    use ever_zero_web::uploads::{ConversationForm, FormProof};
+    struct Notes;
+    impl AgentProvider for Notes {
+        fn accepts_files(&self) -> bool {
+            true
+        }
+        fn generate(&self, turn: Turn<'_>) -> Result<String, GenerationFailed> {
+            assert_eq!(turn.files[0].text, "Cedar");
+            Ok("Read".into())
+        }
+    }
+
+    let host = Runtime::new(Notes, MemoryStore::default());
+    host.open(&actor(), "thread").unwrap();
+    let mut form = ConversationForm {
+        message: "Reading?",
+        files: vec![FileInput {
+            filename: "note.txt",
+            media_type: "text/plain",
+            data: b"Cedar",
+        }],
+        proof: Some(FormProof {
+            csrf: "verified",
+            key: "operation",
+        }),
+    };
+    let mut credentials = auth(Send);
+    assert_eq!(
+        ConversationAction::submit_form(
+            &credentials,
+            &host,
+            &actor(),
+            "thread",
+            &form,
+            |_| panic!()
+        ),
+        Err(403)
+    );
+    credentials.identity.as_mut().unwrap().grants = &["ask", "ask.upload"];
+    let send = |input: &ConversationForm<'_>, allowed| {
+        ConversationAction::submit_form(&credentials, &host, &actor(), "thread", input, |_| allowed)
+    };
+    assert_eq!(send(&form, false), Err(403));
+    assert!(host.inspect(&actor(), "thread").unwrap().turns.is_empty());
+    assert_eq!(send(&form, true).unwrap()["text"], "Read");
+    assert_eq!(send(&form, false), Err(403));
+    assert_eq!(send(&form, true).unwrap()["text"], "Read");
+    form.files[0].data = b"Maple";
+    assert_eq!(send(&form, true), Err(409));
+    form.files.clear();
+    assert_eq!(send(&form, true), Err(409));
+    form.proof.as_mut().unwrap().key = "different";
+    assert_eq!(send(&form, true), Err(400));
+    assert_eq!(host.inspect(&actor(), "thread").unwrap().turns.len(), 1);
+}

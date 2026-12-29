@@ -14,6 +14,7 @@ export interface ConversationStore {
   getSnapshot(): ConversationState;
   subscribe(listener: () => void): () => void;
   send(message: string, operation?: string): Promise<void>;
+  upload?(message: string, files: readonly File[], operation?: string): Promise<void>;
   resume(operation: string): Promise<void>;
   respond(answer: Answer, key?: string): Promise<void>;
   cancel(key?: string): Promise<void>;
@@ -129,6 +130,13 @@ export function createConversationStore(
       if (active || state.status === "awaiting-input") throw new ConversationError("conflict");
       await run(operation, signal => transport.send(operation, message, signal), true);
     },
+    ...(transport.upload && {
+      async upload(message: string, files: readonly File[], operation: string = crypto.randomUUID()) {
+        if (active || state.status === "awaiting-input") throw new ConversationError("conflict");
+        const selected = [...files];
+        await run(operation, signal => transport.upload!(operation, message, selected, signal), true);
+      },
+    }),
     async resume(operation) {
       if (!transport.view) throw new ConversationError("unavailable");
       await run(operation, signal => transport.view!(operation, signal));

@@ -17,6 +17,7 @@ export type ConversationView =
 
 export interface ConversationTransport {
   send(operation: string, message: string, signal: AbortSignal): Promise<ConversationView>;
+  upload?(operation: string, message: string, files: readonly File[], signal: AbortSignal): Promise<ConversationView>;
   view?(operation: string, signal: AbortSignal): Promise<ConversationView>;
   cancel?(operation: string, key: string, signal: AbortSignal): Promise<ConversationView>;
   respond?(operation: string, answer: Answer, key: string, signal: AbortSignal): Promise<ConversationView>;
@@ -105,7 +106,7 @@ export interface ActionTransportOptions {
   readonly url: string;
   readonly csrf: (signal: AbortSignal) => string | Promise<string>;
   readonly fetch?: (request: Request) => Promise<Response>;
-  readonly controls?: readonly ("view" | "cancel" | "respond")[];
+  readonly controls?: readonly ("view" | "cancel" | "respond" | "upload")[];
 }
 
 /** Cookie authentication stays in the browser. Refresh CSRF for each observation and command. */
@@ -116,15 +117,32 @@ export function actionTransport(options: ActionTransportOptions): ConversationTr
   if ((globalThis.location && globalThis.location.origin !== target.origin) ||
       (target.protocol !== "https:" && !(target.protocol === "http:" && local)) ||
       target.href !== target.origin + target.pathname || target.pathname.endsWith("/")) invalid();
-  const post = async (path: string, data: object, key: string, signal: AbortSignal) => {
+  const post = async (path: string, data: object, key: string, signal: AbortSignal, files?: readonly File[]) => {
     try {
       signal.throwIfAborted();
       operationKey(key);
+      let payload: BodyInit;
+      const headers = new Headers({ "idempotency-key": key });
+      if (files) {
+        if (files.length < 1 || files.length > 8) return invalid();
+        const form = new FormData();
+        form.append("message", value((data as { message: string }).message, 8192));
+        let remaining = 2_097_152;
+        for (const file of files) {
+          if (!(file instanceof File) || !file.name || !file.type || !file.size || file.size > remaining) return invalid();
+          remaining -= file.size;
+          form.append("file", file);
+        }
+        payload = form;
+      } else {
+        headers.set("content-type", "application/json");
+        payload = JSON.stringify(data);
+      }
       const token = await csrf(signal);
+      headers.set("x-csrf-token", value(token, 4096));
       signal.throwIfAborted();
       const result = await send(new Request(target.href + path, {
-        method: "POST", body: JSON.stringify(data), signal,
-        headers: { "content-type": "application/json", "x-csrf-token": value(token, 4096), "idempotency-key": key },
+        method: "POST", body: payload, signal, headers,
         cache: "no-store", credentials: "same-origin", mode: "same-origin", redirect: "error", referrerPolicy: "same-origin",
       }));
       if (result.redirected || result.status !== 200 ||
@@ -132,7 +150,7 @@ export function actionTransport(options: ActionTransportOptions): ConversationTr
         void result.body?.cancel().catch(() => {});
         if (result.status === 401 || result.status === 403) throw new ConversationError("denied");
         if (result.status === 409) throw new ConversationError("conflict");
-        if (result.status === 422 || result.status === 400) invalid();
+        if ([400, 413, 415, 422].includes(result.status)) invalid();
         throw new ConversationError("unavailable");
       }
       return await body(result);
@@ -143,6 +161,9 @@ export function actionTransport(options: ActionTransportOptions): ConversationTr
   };
   return {
     send: (op, message, signal) => post("", { message: value(message, 8192) }, op, signal),
+    ...(controls.includes("upload") && {
+      upload: (op, message, files, signal) => post("", { message }, op, signal, files),
+    }),
     ...(controls.includes("view") && {
       view: (op, signal) => post("/view", { operation: operationKey(op) }, crypto.randomUUID(), signal),
     }),

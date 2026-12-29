@@ -49,6 +49,9 @@ impl Site {
         if one(req, "origin") != Some(self.origin.as_str()) {
             return reject(403);
         }
+        if !decision && super::notes::multipart(req) {
+            return self.upload(req, body, member, None);
+        }
         if req.headers().contains_key(header::CONTENT_ENCODING)
             || !one(req, "content-type").is_some_and(|media| {
                 media.eq_ignore_ascii_case("application/x-www-form-urlencoded")
@@ -117,6 +120,15 @@ impl Site {
         if !response.status().is_success() {
             return response;
         }
+        self.redirect_after(member, key, decision)
+    }
+
+    pub(super) fn redirect_after(
+        &self,
+        member: &Member,
+        key: &str,
+        decision: bool,
+    ) -> Response<String> {
         if !decision
             && let Ok(Some(prompt)) = self.conversations.pending(&member.reader.scope, SESSION)
             && self
@@ -130,7 +142,7 @@ impl Site {
             let Ok(mut saved) = member.question_key.lock() else {
                 return reject(503);
             };
-            *saved = Some(key.clone());
+            *saved = Some(key.to_owned());
         }
         let mut redirect = page(303, String::new());
         redirect.headers_mut().insert(
@@ -177,11 +189,13 @@ impl Site {
             }
         } else {
             format!(
-                r#"<form method="post" action="/questions">{state}
+                r#"<form method="post" action="/questions" enctype="multipart/form-data">{state}
 <label for="question">Ask the library</label>
 <textarea name="message" id="question" rows="3" maxlength="1600" required aria-describedby="hint"
  placeholder="When does the reading room open?"></textarea>
 <p id="hint">Ask about opening times, library cards or the garden.</p>
+<label for="notes">Reading notes <span id="note-hint">Optional · .txt files, 64 KiB total</span></label>
+<input id="notes" type="file" name="file" multiple accept=".txt,text/plain" aria-describedby="note-hint">
 <button type="submit">Ask a question</button></form>"#
             )
         };

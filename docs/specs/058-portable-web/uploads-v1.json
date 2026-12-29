@@ -1,0 +1,245 @@
+[
+  {
+    "name": "client",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk--",
+    "expected": {
+      "message": "ask",
+      "files": [
+        [
+          "a.txt",
+          "text/plain",
+          "oak"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "html",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"key\"\r\n\r\none\r\n--Desk\r\nContent-Disposition: form-data; name=\"csrf\"\r\n\r\nproof\r\n--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk--\r\n",
+    "expected": {
+      "message": "ask",
+      "files": [
+        [
+          "a.txt",
+          "text/plain",
+          "oak"
+        ]
+      ],
+      "proof": {
+        "key": "one",
+        "csrf": "proof"
+      }
+    }
+  },
+  {
+    "name": "none",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"key\"\r\n\r\none\r\n--Desk\r\nContent-Disposition: form-data; name=\"csrf\"\r\n\r\nproof\r\n--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\"\r\nContent-Type: application/octet-stream\r\n\r\n\r\n--Desk--",
+    "expected": {
+      "message": "ask",
+      "files": [],
+      "proof": {
+        "key": "one",
+        "csrf": "proof"
+      }
+    }
+  },
+  {
+    "name": "optional",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"key\"\r\n\r\none\r\n--Desk\r\nContent-Disposition: form-data; name=\"csrf\"\r\n\r\nproof\r\n--Desk--",
+    "expected": {
+      "message": "ask",
+      "files": [],
+      "proof": {
+        "key": "one",
+        "csrf": "proof"
+      }
+    }
+  },
+  {
+    "name": "ordered",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"q.csv\"\r\nContent-Type: text/csv\r\n\r\n1,2\r\n3,4\r\n--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk--",
+    "expected": {
+      "message": "ask",
+      "files": [
+        [
+          "q.csv",
+          "text/csv",
+          "1,2\r\n3,4"
+        ],
+        [
+          "a.txt",
+          "text/plain",
+          "oak"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "message-last",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"note.md\"\r\nContent-Type: text/markdown\r\n\r\n🌲\r\n--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nZürich?\r\n--Desk--",
+    "expected": {
+      "message": "Zürich?",
+      "files": [
+        [
+          "note.md",
+          "text/markdown",
+          "🌲"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "header case",
+    "wire": "--Desk\r\ncontent-disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\ncontent-disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\nContent-Type: TEXT/PLAIN\r\n\r\noak\r\n--Desk--",
+    "expected": {
+      "message": "ask",
+      "files": [
+        [
+          "a.txt",
+          "text/plain",
+          "oak"
+        ]
+      ]
+    }
+  },
+  {
+    "name": "empty",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\nContent-Type: text/plain\r\n\r\n\r\n--Desk--",
+    "expected": null
+  },
+  {
+    "name": "empty and file",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\"\r\nContent-Type: application/octet-stream\r\n\r\n\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk--",
+    "expected": null
+  },
+  {
+    "name": "two empty",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\"\r\nContent-Type: application/octet-stream\r\n\r\n\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\"\r\nContent-Type: application/octet-stream\r\n\r\n\r\n--Desk--",
+    "expected": null
+  },
+  {
+    "name": "missing filename",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"\r\nContent-Type: text/plain\r\n\r\nx\r\n--Desk--",
+    "expected": null
+  },
+  {
+    "name": "duplicate message",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk--",
+    "expected": null
+  },
+  {
+    "name": "duplicate proof",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk\r\nContent-Disposition: form-data; name=\"key\"\r\n\r\none\r\n--Desk\r\nContent-Disposition: form-data; name=\"csrf\"\r\n\r\nproof\r\n--Desk\r\nContent-Disposition: form-data; name=\"key\"\r\n\r\none\r\n--Desk\r\nContent-Disposition: form-data; name=\"csrf\"\r\n\r\nproof\r\n--Desk--",
+    "expected": null
+  },
+  {
+    "name": "mixed proof",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk\r\nContent-Disposition: form-data; name=\"key\"\r\n\r\none\r\n--Desk--",
+    "expected": null
+  },
+  {
+    "name": "unsupported field",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk\r\nContent-Disposition: form-data; name=\"admin\"\r\n\r\nyes\r\n--Desk--",
+    "expected": null
+  },
+  {
+    "name": "missing message",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk--",
+    "expected": null
+  },
+  {
+    "name": "empty message",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\n   \r\n--Desk--",
+    "expected": null
+  },
+  {
+    "name": "no data",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk--",
+    "expected": null
+  },
+  {
+    "name": "unknown part header",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\nContent-ID: a\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk--",
+    "expected": null
+  },
+  {
+    "name": "duplicate media type",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\nContent-Type: text/plain\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk--",
+    "expected": null
+  },
+  {
+    "name": "missing type",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\n\r\noak\r\n--Desk--",
+    "expected": null
+  },
+  {
+    "name": "path",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"../a\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk--",
+    "expected": null
+  },
+  {
+    "name": "absolute",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"C:\\note.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk--",
+    "expected": null
+  },
+  {
+    "name": "reserved",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"com1.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk--",
+    "expected": null
+  },
+  {
+    "name": "duplicate filename",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"A.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk--",
+    "expected": null
+  },
+  {
+    "name": "invalid media",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.html\"\r\nContent-Type: text/html\r\n\r\nx\r\n--Desk--",
+    "expected": null
+  },
+  {
+    "name": "nul",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\nContent-Type: text/plain\r\n\r\no\u0000k\r\n--Desk--",
+    "expected": null
+  },
+  {
+    "name": "extra bytes",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk--data",
+    "expected": null
+  },
+  {
+    "name": "bad terminator",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk-",
+    "expected": null
+  },
+  {
+    "name": "preamble",
+    "wire": "x--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk--",
+    "expected": null
+  },
+  {
+    "name": "incomplete headers",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\nContent-Type: text/plain\r\noak\r\n--Desk--",
+    "expected": null
+  },
+  {
+    "name": "opaque header",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename*=\"a.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk--",
+    "expected": null
+  },
+  {
+    "name": "bad line breaks",
+    "wire": "--Desk\nContent-Disposition: form-data; name=\"message\"\n\nask\n--Desk\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\nContent-Type: text/plain\n\noak\n--Desk--",
+    "expected": null
+  },
+  {
+    "name": "wrong boundary",
+    "wire": "--Other\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Other\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Other--",
+    "expected": null
+  },
+  {
+    "name": "too many files",
+    "wire": "--Desk\r\nContent-Disposition: form-data; name=\"message\"\r\n\r\nask\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"0.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"1.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"2.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"3.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"4.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"5.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"6.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"7.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk\r\nContent-Disposition: form-data; name=\"file\"; filename=\"8.txt\"\r\nContent-Type: text/plain\r\n\r\noak\r\n--Desk--",
+    "expected": null
+  }
+]

@@ -12,6 +12,7 @@ on:
       - "examples/agent-loopback/**"
       - "examples/portable-app/**"
       - "docs/specs/058-portable-web/forms*"
+      - "docs/specs/058-portable-web/uploads*"
       - "packages/plugins/plugin-runtime-eve/**"
       - "packages/plugins/runtime-native/**"
       - "packages/plugins/provider-ai-sdk/**"
@@ -39,6 +40,7 @@ on:
       - "examples/agent-loopback/**"
       - "examples/portable-app/**"
       - "docs/specs/058-portable-web/forms*"
+      - "docs/specs/058-portable-web/uploads*"
       - "packages/plugins/plugin-runtime-eve/**"
       - "packages/plugins/runtime-native/**"
       - "packages/plugins/provider-ai-sdk/**"
@@ -97,8 +99,8 @@ jobs:
           pnpm --filter '@ever-zero-example/agent-loopback...' --filter '@ever-zero-example/portable-app...' --filter '@ever-zero/plugin-conversation-channel...' --filter '@ever-zero/plugin-api-accounts...' --filter '@ever-zero/plugin-agent-delegation...' --filter '@ever-zero/provider-ai-sdk...' --filter ever-zero-monorepo install --frozen-lockfile
           pnpm --filter '@ever-zero-example/agent-loopback^...' build
           pnpm --filter '@ever-zero-example/portable-app^...' build
-          pnpm --filter @ever-zero/runtime exec vitest run test/action-form.test.ts
-          cargo +stable test --locked --manifest-path rust/web/Cargo.toml --test forms
+          pnpm --filter @ever-zero/runtime exec vitest run test/action-form.test.ts test/uploads.test.ts
+          cargo +stable test --locked --manifest-path rust/web/Cargo.toml --features conversation --test forms --test uploads
           pnpm --filter @ever-zero-example/portable-app smoke
           pnpm --filter @ever-zero/runtime-native test
           pnpm --filter @ever-zero/plugin-agent-protocols typecheck

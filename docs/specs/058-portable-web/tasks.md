@@ -22,3 +22,5 @@
 - [x] T007 Exercise [site presentation](./site.md) in both languages. Validate host settings, metadata, fallback pages and redirect admission. Check stream cancellation and exported bytes.
 
 - [x] T008 Exercise [script-independent forms](./forms.md) through both application hosts.
+
+- [x] T009 Deliver [private uploads](./uploads.md) through the browser, TypeScript and Rust hosts, and an explicitly enabled conversation provider.

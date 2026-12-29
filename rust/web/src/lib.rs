@@ -17,6 +17,8 @@ pub mod site;
 #[cfg(feature = "transfer")]
 pub mod transfer;
 pub mod turn;
+#[cfg(feature = "conversation")]
+pub mod uploads;
 
 #[derive(Debug, Copy, Clone)]
 pub struct WebRequest<'a> {

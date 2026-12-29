@@ -17,9 +17,10 @@ async function dispatch(input: IncomingMessage, origin: string, app: ReturnType<
   const chunks: Buffer[] = [];
   let size = 0;
   if (method === "POST") {
+    const limit = url === "/ask" && /^multipart\/form-data;/i.test(headers.get("content-type") ?? "") ? 98_304 : 32_768;
     for await (const chunk of input.iterator({ destroyOnReturn: false })) {
       size += chunk.length;
-      if (size > 32_768) return reply(413, "Request too large", { connection: "close" });
+      if (size > limit) return reply(413, "Request too large", { connection: "close" });
       chunks.push(chunk);
     }
   }

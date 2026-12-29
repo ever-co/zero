@@ -1,6 +1,8 @@
 //! The document source receives only a verified identity. Its public input
 //! doubles as the local agent's corpus. Private turns never enter that corpus.
-use ever_zero_agent::{ExtractiveAgent, MemoryStore, Runtime, Scope};
+use ever_zero_agent::{
+    AgentProvider, ExtractiveAgent, GenerationFailed, MemoryStore, Runtime, Scope, Turn,
+};
 use ever_zero_web::{
     application::{DocumentApplication, DocumentSource, LoadContext},
     plan::{Document, DocumentError},
@@ -15,7 +17,23 @@ pub const ARTICLE: [&str; 3] = [
     "The garden closes at sunset.",
 ];
 
-pub type Conversations = Runtime<ExtractiveAgent, MemoryStore>;
+pub type Conversations = Runtime<LibraryAgent, MemoryStore>;
+
+pub struct LibraryAgent;
+
+impl AgentProvider for LibraryAgent {
+    fn accepts_files(&self) -> bool {
+        true
+    }
+
+    fn generate(&self, turn: Turn<'_>) -> Result<String, GenerationFailed> {
+        if turn.files.is_empty() {
+            return ExtractiveAgent::new(ARTICLE).generate(turn);
+        }
+        let notes = ExtractiveAgent::new(turn.files.iter().map(|file| file.text.as_str()));
+        notes.generate(turn)
+    }
+}
 
 pub struct Reader {
     pub name: &'static str,

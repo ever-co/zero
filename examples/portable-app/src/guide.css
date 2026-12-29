@@ -48,7 +48,7 @@ button, .button {
   transition: background-color 120ms ease-out;
 }
 button:hover, .button:hover { background-color: var(--ink) }
-a:focus-visible, button:focus-visible, textarea:focus-visible { outline: 3px solid var(--pine); outline-offset: 4px }
+a:focus-visible, button:focus-visible, textarea:focus-visible, input:focus-visible { outline: 3px solid var(--pine); outline-offset: 4px }
 form, .actions { margin-top: 24px }
 .actions form { margin: 0 }
 .actions button { color: var(--pine); background: transparent; text-decoration: underline; text-underline-offset: 4px }
@@ -57,7 +57,11 @@ ol { list-style: none; padding: 0 }
 li { padding: 24px 0; border-bottom: 1px solid var(--rule) }
 li p { margin: 0 0 8px; white-space: pre-wrap }
 li p:last-child { padding-left: 16px; border-left: 4px solid var(--pine); color: var(--ink); margin: 0 }
-strong, label { font-weight: 600 }
+strong, label, button { font-weight: 600 }
+#note-hint { display: block; font-size: 14px; color: var(--muted); font-weight: 400 }
+#notes { display: block; width: 100%; margin: 8px 0 20px; font: inherit; color: var(--muted) }
+#notes::file-selector-button { font: inherit; color: var(--pine); background: transparent; padding: 8px 12px; margin-right: 12px; min-height: 44px; border: 1px solid; border-radius: 8px; cursor: pointer }
+#notes::file-selector-button:hover { background: white }
 @media (max-width: 640px) {
   body { padding: 0 20px }
   nav > a:first-child { font-size: 20px }

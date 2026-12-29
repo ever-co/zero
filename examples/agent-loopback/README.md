@@ -31,3 +31,5 @@ The reading desk uses the same [site settings](../../docs/specs/058-portable-web
 The [browser store](../../docs/specs/067-conversation-clients/guide.md) uses local application requests to watch a preview and detach. A fresh reader recovers the answer. Responding to a new question journals the continuation delivery, then a third store restores the result. Browser requests run in process and the service runs over loopback HTTP.
 
 The [protocol scenario](../../docs/specs/068-agent-protocols/guide.md) serves two optional authenticated routes. The reader discovers an A2A task interface, receives a reply, restores it, answers a question and cancels another. The installed MCP client reads a public skill and invokes one allowlisted lookup. The guest cannot call that tool. Never add a private procedure to this fixture's published skill tree.
+
+The browser scenario delivers [a private text file](../../docs/specs/058-portable-web/uploads.md) through the service. It checks recovery, denial for another identity and a repeat submission with one accepted attachment descriptor. It uses synthetic evidence only.

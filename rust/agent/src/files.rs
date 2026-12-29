@@ -97,3 +97,8 @@ impl Prepared {
         })
     }
 }
+
+/// Apply native attachment admission before an application presents its approval policy.
+pub fn validate_files(input: &[FileInput<'_>]) -> Result<(), Error> {
+    Prepared::new(input).map(|_| ())
+}

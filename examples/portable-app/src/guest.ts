@@ -8,7 +8,7 @@ const action = "guide.ask";
 
 // A guest owns exactly one ephemeral runtime and session. No shared mutable caller.
 export async function openNotebook(origin: string, isActive: (r: Request) => boolean, refresh: () => Promise<void>) {
-  const identity = { tenantId: "lake", principalId: randomUUID(), grants: [action] };
+  const identity = { tenantId: "lake", principalId: randomUUID(), grants: [action, action + ".upload"] };
   const store = memorySessionStore();
   const runtime = makeNativeRuntime(offline, {
     store, scope: () => ({ application: "field-guide", tenant: identity.tenantId, principal: identity.principalId }),
@@ -22,6 +22,13 @@ export async function openNotebook(origin: string, isActive: (r: Request) => boo
     url: origin + "/ask", action, binding: session.id,
     ledger: createMemoryActionLedger({ maxEntries: 100 }),
     authenticate: request => isActive(request) ? identity : null,
+    uploads: {
+      html: true, mediaTypes: ["text/plain"], maxBytes: 65_536,
+      verify(actor, files) {
+        return actor.principalId === identity.principalId && files.every(file =>
+          /\.txt$/i.test(file.filename) && !/[\0-\x08\x0b\x0c\x0e-\x1f]/.test(new TextDecoder("utf-8", { fatal: true }).decode(file.data)));
+      },
+    },
     verifyCsrf: token => token === csrf,
     resolve: async actor => actor.tenantId === identity.tenantId && actor.principalId === identity.principalId
       ? session.conversation : undefined,

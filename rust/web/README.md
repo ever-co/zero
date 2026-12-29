@@ -67,3 +67,5 @@ The `conversation` feature adds [private actions](../../docs/specs/067-conversat
 Under `sqlite`, construct a `changes::Change` from host-validated inputs, a fixed canonical URL and a sorted map of scalar fields. Use `review` to show the authorized operator the normalized JSON and store the approved digest with an expiry. Implement `changes::Host` with independent identity, account and transport providers. Call `execute` with the original input and a shared ledger. Restrict HTTP delivery to that exact destination. Reconcile ambiguous outcomes with the upstream operation before issuing another key.
 
 See [the wire format](../../docs/specs/065-api-connections/portable-writes.md). To exercise the two-process test, build the TypeScript runtime and REST plugin, then run `cargo test --locked --all-features --manifest-path rust/web/Cargo.toml --test changes -- --ignored`.
+
+The optional `conversation` feature supports [private multipart submissions](../../docs/specs/058-portable-web/uploads.md) with `parse_conversation_form` and `ConversationAction::submit_form`. The host checks the session and token, binds the retry key and supplies a verifier for the file contents.

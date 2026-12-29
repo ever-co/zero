@@ -340,3 +340,5 @@ Use `transferConversation(input, host)` to deliver a [reviewed reply excerpt](..
 For full HTML documents, pass `site` to `createDocumentApplication`. The [site contract](../../docs/specs/058-portable-web/site.md) covers titles, descriptions, local aliases and fallback pages. Body cancellation propagates to the fragment stream.
 
 Use `createConversationEndpoint` for [private browser conversations](../../docs/specs/067-conversation-clients/guide.md). In addition to the message action, the host mounts separately authorized read, cancel and response handlers. A private admission chain keeps recovery scoped to one operation.
+
+Enable [private file input](../../docs/specs/058-portable-web/uploads.md) on a conversation action with `uploads`. Set an explicit byte ceiling, media types and content verifier. The reader needs both the action and its `.upload` grant. Keep the existing JSON route for text alone.

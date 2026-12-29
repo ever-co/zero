@@ -74,3 +74,5 @@ cargo test --locked --manifest-path rust/examples/site-agent/Cargo.toml chromium
 ```
 
 [Form admission and privacy](../../../docs/specs/058-portable-web/forms.md)
+
+Attach [private reading notes](../../../docs/specs/058-portable-web/uploads.md) to search up to eight plain text files with a combined limit of 64 KiB. Try a note containing “The garden hosts Cedar Gate readings.” and ask “Review first: What does the garden host?” Reload the desk before approving. A later question without a file searches the public library articles.

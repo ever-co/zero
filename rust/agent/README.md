@@ -51,3 +51,5 @@ Supply the authenticated scope, immutable limits and host executor in the applic
 ## Select a provider for each generation
 
 `RoutedAgent` accepts a reviewed roster and an application-owned selector. Route only on trusted configuration and the counts in `RouteContext`. An unsupported route stops generation. Replaying a committed turn requires no selection. Limit the previous exchanges visible to the model with `Runtime::with_history_bytes`. See [routing and shared history cases](../../docs/specs/063-turn-composition/step-control.md).
+
+Use `validate_files` for preflight checks before accepting [private text attachments](../../docs/specs/058-portable-web/uploads.md). `send_files` enforces these limits again and requires an opted-in generator.

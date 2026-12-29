@@ -12,7 +12,7 @@ mod sqlite;
 mod store;
 pub mod tasks;
 
-pub use files::{Attachment, FileInfo, FileInput};
+pub use files::{Attachment, FileInfo, FileInput, validate_files};
 pub use interaction::{
     Answer, Choice, Continuation, InputKind, InputRequest, Interaction, InteractionContext,
     InteractionPolicy,

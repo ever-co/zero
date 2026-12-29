@@ -74,6 +74,10 @@ export function application(origin: string): {
     }
     if (request.method !== "POST") return reply(405, "Form submission required", { allow: path === "/start" ? "GET, POST" : "POST" });
     if (request.headers.get("origin") !== origin) return reply(403, "Invalid form origin");
+    if (path === "/ask" && /^multipart\/form-data;/i.test(request.headers.get("content-type") ?? "")) {
+      if (!visitor) return reply(401, "Please open a notebook");
+      return afterQuestion(await visitor.send(request));
+    }
     if (!/^application\/x-www-form-urlencoded(?:; *charset=utf-8)?$/i.test(request.headers.get("content-type") ?? "") ||
       request.headers.has("content-encoding")) return reply(415, "Expected a form");
     const names = path === "/ask" ? ["message", "csrf", "key"] : ["csrf"];
@@ -109,10 +113,14 @@ export function application(origin: string): {
       },
       body: JSON.stringify({ message: fields.message }),
     }));
+    return afterQuestion(result);
+  }
+
+  async function afterQuestion(result: Response) {
     await result.body?.cancel();
     if (!result.ok) {
       if (result.status === 409) return reply(409, "That form was already sent. Reopen the notebook to ask another question.");
-      if (result.status === 422) return reply(422, "Enter a question of up to 8,192 bytes.");
+      if (result.status === 422) return reply(422, "Enter a question of up to 8,192 bytes and use plain text notes up to 64 KiB total.");
       return reply(result.status, "The guide could not accept this question.");
     }
     return redirect("/app");

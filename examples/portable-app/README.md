@@ -66,3 +66,5 @@ scoped session store, a shared action ledger and a private audit sink.
 [Server actions](../../docs/specs/058-portable-web/actions.md)
 
 The application uses the same [bounded form parser](../../docs/specs/058-portable-web/forms.md) as the Rust reading desk. The [browser checks](../../rust/examples/site-agent/README.md#use-the-html-desk) exercise both live applications using temporary local identities.
+
+Attach [private trail notes](../../docs/specs/058-portable-web/uploads.md) to ask about a line from a .txt file. The offline guide finds a matching word in the current notes and quotes a short excerpt. Try “Where is the bird hide?” with a line containing “The bird hide is near the weir.” The form accepts up to eight files and 64 KiB in total.

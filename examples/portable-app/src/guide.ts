@@ -24,11 +24,21 @@ function kitNode({ type, props, children }: z.infer<typeof node>): UINode {
 }
 
 // The native session supplies its latest message as JSON following the history block.
-// This offline adapter matches only that question against the same public guide data.
+// A matching line from the current attachments takes precedence over the public guide.
+// User text is JSON-escaped by the native session and cannot supply its own file block.
 function answer(prompt: Prompt) {
   const input = typeof prompt === "string" ? prompt : String(prompt.intent);
   const line = input.split("\n").findLast(s => s.startsWith("Message: "));
   const question: string = line ? JSON.parse(line.slice(9)) : "";
+  const block = input.split("\n").findLast(s => s.startsWith("<file-data>") && s.endsWith("</file-data>"));
+  if (block) {
+    const notes = z.array(z.object({ text: z.string() })).parse(JSON.parse(block.slice(11, -12)));
+    const terms = question.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) ?? [];
+    for (const note of notes) {
+      const match = note.text.split(/\r?\n/).find(s => terms.some(term => s.toLowerCase().includes(term)));
+      if (match) return "From your notes · " + [...match.trim()].slice(0, 320).join("");
+    }
+  }
   const selected = /short|willow|river|easy|boardwalk/i.test(question) ? walks[0]
     : /long|ridge|juniper|lookout|climb/i.test(question) ? walks[1] : undefined;
   return selected ? `${selected.name} · ${summary(selected)}. ${selected.description}`

@@ -10,7 +10,7 @@ const home = await desk();
 assert.equal(home.status, 200);
 await home.text();
 const transport = actionTransport({
-  url: origin + "/ask", controls: ["view", "respond", "cancel"],
+  url: origin + "/ask", controls: ["view", "respond", "cancel", "upload"],
   csrf: () => home.headers.get("x-csrf-token"),
   fetch(request) {
     // Node supplies the test identity and same-origin header. A browser supplies its own origin.
@@ -47,3 +47,17 @@ await next.resume("review");
 assert.equal(next.getSnapshot().status, "completed");
 next.dispose();
 assert.match(await (await desk()).text(), /Questions submitted: 2/);
+const evidence = new File(["The garden hosts Cedar Gate readings."], "garden.txt", { type: "text/plain" });
+const uploads = createConversationStore(transport);
+for (let i = 0; i < 2; i++) {
+  await uploads.upload("Which garden?", [evidence], "note");
+  assert.equal(uploads.getSnapshot().text, "The garden hosts Cedar Gate readings.");
+}
+await uploads.upload("Which garden?", [new File(["Updated"], "garden.txt", { type: "text/plain" })], "note");
+assert.equal(uploads.getSnapshot().status, "conflict");
+await uploads.send("Which garden?", "note");
+assert.equal(uploads.getSnapshot().status, "conflict");
+await uploads.resume("note");
+assert.equal(uploads.getSnapshot().text, "The garden hosts Cedar Gate readings.");
+assert.match(await (await desk()).text(), /Questions submitted: 3/);
+uploads.dispose();

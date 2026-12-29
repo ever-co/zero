@@ -45,6 +45,19 @@ This configuration needs no SQLite dependency. Each native session preserves its
 
 The loopback example uses a synchronous listener. A concurrent host is required to interrupt a running generation over HTTP. The Rust worker test stops an active generation in a separate thread and verifies that a late response cannot replace the cancellation.
 
+## Attach files
+
+Add `"upload"` to the transport's `controls` only when the server has enabled [private uploads](../058-portable-web/uploads.md) and the reader is permitted to use them. The control is optional on the store. Keep the same store for your current reader and dispose it on sign-out.
+
+```ts
+if (!store.upload) throw new Error("File input unavailable")
+const operation = crypto.randomUUID()
+await store.upload(question, Array.from(picker.files ?? []), operation)
+picker.value = ""
+```
+
+Use ordinary `send` for text alone. For files the client generates a fresh multipart boundary and sends the CSRF token and key as headers. Send only authorized `File` values. If the connection breaks, call `resume(operation)` with the view control enabled. The store holds the operation and its projected result. It never writes selected files to browser storage. A server may return a private answer that quotes an excerpt. Treat that answer as untrusted text.
+
 ## Verify a browser build
 
 Run `pnpm --filter @ever-zero/plugin-conversation-client run test:browser` after building the package and installing the matching Playwright Chromium headless shell. Five small application entry points live in the package's `test/browser` directory. They import the published JavaScript surfaces. Each build checks that the other view bindings stayed out of its bundle.

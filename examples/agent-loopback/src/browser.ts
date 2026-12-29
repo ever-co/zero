@@ -15,9 +15,16 @@ export async function browserScenario(sessions: SessionFacet, handle: RuntimeHan
   const endpoint = createConversationEndpoint({
     url, action: "ask", binding: randomUUID(), ledger: createMemoryActionLedger(),
     authenticate: () => principal() === "reader" ? {
-      tenantId: "local", principalId: principal(), grants: ["ask", "ask.view", "ask.respond"],
+      tenantId: "local", principalId: principal(), grants: ["ask", "ask.view", "ask.respond", "ask.upload"],
     } : null,
     verifyCsrf: token => token === csrf,
+    uploads: {
+      mediaTypes: ["text/plain"], maxBytes: 65_536,
+      verify(actor, files) {
+        return actor.principalId === "reader" && files.length === 1 &&
+          new TextDecoder().decode(files[0]!.data) === "Approved local attachment";
+      },
+    },
     resolve: async () => (await sessions.resumeSession(handle, session.id)).conversation,
     receipts: async (_, operation) => receipts.get(operation),
     continued(_, operation, previous, next) {
@@ -32,7 +39,7 @@ export async function browserScenario(sessions: SessionFacet, handle: RuntimeHan
     audit() {}, invalidate() {}, invalidateControl() {},
   });
   const transport = actionTransport({
-    url, csrf: () => csrf, controls: ["view", "respond"],
+    url, csrf: () => csrf, controls: ["view", "respond", "upload"],
     fetch(request) {
       request.headers.set("origin", origin);
       return endpoint(request);
@@ -73,7 +80,25 @@ export async function browserScenario(sessions: SessionFacet, handle: RuntimeHan
     const reconnected = open();
     await reconnected.resume(paused.operation);
     assert.deepEqual(reconnected.getSnapshot(), final);
+    const upload = randomUUID();
+    assert(reconnected.upload);
+    const file = new File(["Approved local attachment"], "field.txt", { type: "text/plain" });
+    await reconnected.upload("Check", [file], upload);
+    assert.deepEqual(reconnected.getSnapshot(), { status: "completed", operation: upload, text: "local-ready" });
+    const check = open();
+    await reader.run("guest", () => check.resume(upload));
+    assert.equal(check.getSnapshot().status, "denied");
+    await check.resume(upload);
+    assert.deepEqual(check.getSnapshot(), reconnected.getSnapshot());
+    await reconnected.upload("Check", [file], upload);
+    const view = await session.conversation?.inspect?.();
+    assert.deepEqual(view?.turns.filter(turn => turn.files.length).map(turn => turn.files), [
+      [{ filename: "field.txt", mediaType: "text/plain", size: file.size }],
+    ]);
+    assert(!JSON.stringify(view).includes("Approved local attachment"));
+    check.dispose();
     reconnected.dispose();
+    console.log("Delivered one private browser attachment and recovered it by operation key.");
     console.log("Reconnected a browser store to one service answer and resumed a question.");
   } finally {
     original.dispose();

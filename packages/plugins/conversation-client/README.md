@@ -44,3 +44,5 @@ pnpm --filter @ever-zero/plugin-conversation-client run test:browser
 ```
 
 The test compiles the browser entry points separately. Each fixture mounts its own subscription, submits an authenticated question on an ephemeral loopback host and reloads the document. The test checks that untrusted markup stays text, recovery reads the original answer and one question produces one inference. The client entry points and Playwright runner are under `test/browser` in the source repository.
+
+For [private file input](../../../docs/specs/058-portable-web/uploads.md), enable the optional `upload` control on a compatible host. Use `store.upload(question, files, operation)` when available. Reconnect with the operation key. Leave file selection and persistence under reader control.

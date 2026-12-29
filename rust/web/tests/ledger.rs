@@ -158,6 +158,7 @@ fn cross_language_receipts() {
     let path = tmp.path().join("ledger");
     let node = |mode: &str, id: &str| {
         let result = Command::new("node")
+            .args(["--import", "tsx"])
             .arg(concat!(
                 env!("CARGO_MANIFEST_DIR"),
                 "/tests/action-worker.mjs"

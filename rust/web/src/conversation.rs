@@ -115,16 +115,7 @@ impl ConversationAction {
         }
     }
 
-    /// The caller checks the exact URL and request media type. Deliver the result as
-    /// private, no-store JSON. Retry observations by the original operation key.
-    pub fn execute<P: AgentProvider, S: SessionStore>(
-        self,
-        auth: &ActionAuthorization<'_>,
-        runtime: &Runtime<P, S>,
-        scope: &Scope,
-        session: &str,
-        body: &[u8],
-    ) -> Result<Value, u16> {
+    fn authorize(self, auth: &ActionAuthorization<'_>, scope: &Scope) -> Result<(), u16> {
         let status = authorize_action(auth);
         if status != 200 {
             return Err(status);
@@ -136,6 +127,55 @@ impl ConversationAction {
         {
             return Err(403);
         }
+        Ok(())
+    }
+
+    /// The host verifies a CSRF and retry key from exactly one source and checks the content
+    /// before delivery. The optional file grant never replaces the ordinary send grant.
+    pub fn submit_form<P: AgentProvider, S: SessionStore>(
+        auth: &ActionAuthorization<'_>,
+        runtime: &Runtime<P, S>,
+        scope: &Scope,
+        session: &str,
+        form: &crate::uploads::ConversationForm<'_>,
+        verify: impl FnOnce(&[ever_zero_agent::FileInput<'_>]) -> bool,
+    ) -> Result<Value, u16> {
+        Self::Send.authorize(auth, scope)?;
+        let key = auth.idempotency_key.ok_or(400u16)?;
+        if form.proof.as_ref().is_some_and(|p| p.key != key) {
+            return Err(400);
+        }
+        let reply = if form.files.is_empty() {
+            runtime.send(scope, session, form.message, key)
+        } else {
+            if !auth
+                .identity
+                .as_ref()
+                .is_some_and(|actor| actor.grants.contains(&"ask.upload"))
+                || !verify(&form.files)
+            {
+                return Err(403);
+            }
+            runtime.send_files(scope, session, form.message, key, &form.files, |_| true)
+        }
+        .map_err(error)?;
+        match reply.status {
+            Status::Failed => Err(502),
+            _ => view(runtime, scope, session, &reply.receipt).map_err(error),
+        }
+    }
+
+    /// The caller checks the exact URL and request media type. Deliver the result as
+    /// private, no-store JSON. Retry observations by the original operation key.
+    pub fn execute<P: AgentProvider, S: SessionStore>(
+        self,
+        auth: &ActionAuthorization<'_>,
+        runtime: &Runtime<P, S>,
+        scope: &Scope,
+        session: &str,
+        body: &[u8],
+    ) -> Result<Value, u16> {
+        self.authorize(auth, scope)?;
         if body.len() > 65_536 {
             return Err(413);
         }

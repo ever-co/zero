@@ -34,9 +34,11 @@ function notebook({ csrf, conversation }: Notebook) {
   return `<ol aria-label="Conversation">${turns.map(turn => `<li>
 <p><strong>You</strong> · ${escapeHtml(turn.message)}</p>
 <p><strong>Guide</strong> · ${escapeHtml(turn.text ?? "No answer available")}</p></li>`).join("")}</ol>
-<form action="/ask" method="post" id="question">${hidden("csrf", csrf)}${hidden("key", randomUUID())}
+<form action="/ask" method="post" id="question" enctype="multipart/form-data">${hidden("csrf", csrf)}${hidden("key", randomUUID())}
 <label for="message">Ask the guide</label>
 <textarea id="message" name="message" rows="3" maxlength="1600" placeholder="Which walk is shorter?" required></textarea>
+<label for="notes">Trail notes <span id="note-hint">Optional · .txt files, 64 KiB total</span></label>
+<input id="notes" type="file" name="file" multiple accept=".txt,text/plain" aria-describedby="note-hint">
 <button>Send question</button></form>
 <div class="actions"><span>Guest session · 15 minutes</span>
 <form action="/logout" method="post">${hidden("csrf", csrf)}<button>Sign out</button></form></div>`;

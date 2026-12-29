@@ -45,6 +45,13 @@ async function inspect(page, name, enabled) {
   }
 }
 
+async function notes(page, text) {
+  const field = page.locator('input[name="file"]');
+  await field.focus();
+  assert.ok(await field.evaluate(node => node === document.activeElement));
+  await field.setInputFiles({ name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from(text) });
+}
+
 async function trail(enabled) {
   const page = await pageFor(enabled);
   await page.goto(guide.origin + "/");
@@ -57,6 +64,17 @@ async function trail(enabled) {
   await page.reload();
   assert.equal(await page.locator("ol li").count(), 1);
   await inspect(page, "trail", enabled);
+  await page.getByRole("textbox").fill("Which walk has a bird hide?");
+  await notes(page, "Willow walk has a <mark>bird hide</mark> beside the weir.");
+  await submit(page, "Send question");
+  const latest = page.locator("ol li").last();
+  assert.match(await latest.innerText(), /From your notes · Willow walk has a <mark>bird hide<\/mark>/);
+  assert.equal(await page.locator("mark").count(), 0);
+  await page.getByRole("textbox").fill("Which walk has a bird hide?");
+  await submit(page, "Send question");
+  assert.doesNotMatch(await latest.innerText(), /beside the weir/);
+  assert.doesNotMatch(await (await page.goto(guide.origin + "/")).text(), /beside the weir|type="file"/);
+  await page.goto(guide.origin + "/app");
   await submit(page, "Sign out");
   assert.equal((await page.goto(guide.origin + "/app")).status(), 403);
   await page.close();
@@ -68,6 +86,7 @@ async function library(enabled) {
   const question = "Review first: When does the garden close? <mark>" + (enabled ? "one" : "two") + "</mark>";
   const editor = page.getByRole("textbox", { name: "Ask the library" });
   await editor.fill(question);
+  await notes(page, "The garden closes after the <mark>Cedar Gate</mark> reading.");
   await submit(page, "Ask a question");
   await page.getByText("Submit this question to the reading desk?").waitFor();
   await page.reload();
@@ -76,12 +95,17 @@ async function library(enabled) {
   await page.reload();
   const item = page.getByRole("listitem").filter({ hasText: question });
   assert.equal(await item.count(), 1);
-  assert.match(await item.innerText(), /The garden closes at sunset/);
+  assert.match(await item.innerText(), /The garden closes after the <mark>Cedar Gate<\/mark> reading/);
   await inspect(page, "library", enabled);
   const other = await pageFor(enabled, process.env.TEST_OTHER);
   await other.goto(origin + "/questions");
   assert.equal(await other.getByRole("listitem").count(), 0);
   await other.close();
+  assert.doesNotMatch(await (await page.goto(origin + "/")).text(), /Cedar Gate|type="file"/);
+  await page.goto(origin + "/questions");
+  await editor.fill("When does the garden close?");
+  await submit(page, "Ask a question");
+  assert.match(await page.getByRole("listitem").first().innerText(), /The garden closes at sunset/);
   await editor.fill("Review first: Which room?");
   await submit(page, "Ask a question");
   await submit(page, "Decline");
