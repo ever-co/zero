@@ -40,6 +40,18 @@ describe('markdownProjection — fact-only agent-markdown (§5, FR-014)', () => 
     const source: ContentSource = { title: 'X', route: '/x', kind: 'page', markdown: 'y' };
     expect(markdownProjection(source).body).toBe(markdownProjection(source).body);
   });
+
+  it('projects Windows Markdown identically to LF before checking the body', () => {
+    const source: ContentSource = {
+      title: 'Jobs', route: '/jobs', kind: 'page',
+      description: 'Open\r\nroles', markdown: 'First  \r\nsecond\r\n\r\nthird',
+    };
+    const projected = markdownProjection(source);
+    expect(projected.body).toBe('# Jobs\n\n> Open\nroles\n\nFirst  \nsecond\n\nthird');
+    expect(() => provenanceGuard.assertGrounded(projected)).not.toThrow();
+    const invalid = markdownProjection({ ...source, markdown: 'First\rsecond' });
+    expect(() => provenanceGuard.assertGrounded(invalid)).toThrow(UngroundedProjectionError);
+  });
 });
 
 describe('provenanceGuard.sanitizeInbound — real structured sanitizer (FR-014, §5)', () => {
