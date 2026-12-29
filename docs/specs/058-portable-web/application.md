@@ -1,6 +1,6 @@
 # A local website and a private agent
 
-The [portable app](../../../examples/portable-app) is a fictional trail guide. A reader can
+The portable app in `examples/portable-app` is a fictional trail guide. A reader can
 browse the same grounded routes as HTML, JSON and Markdown, then ask a private trail guide
 about a walk. The application runs on loopback with an offline source and no credentials.
 

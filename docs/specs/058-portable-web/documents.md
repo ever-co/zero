@@ -70,7 +70,7 @@ the older exact-path `webRoutes` option or shadow dispatch.
 
 ## Run the Rust application
 
-The [Rust example](../../../rust/web/examples/documents.rs) mounts a home page and a
+The Rust example in `rust/web/examples/documents.rs` mounts a home page and a
 parameterized note under a shared `Main` layout. It uses a local content source. Run these
 commands from the repository root in separate terminals.
 
@@ -140,7 +140,7 @@ Treat it as data and disable raw HTML if displaying it through a Markdown proces
 The Rust host is synchronous. Agent execution, session storage, persistent caching,
 deployment and other rendering modes stay outside this handler.
 
-The two runtimes share [request cases](../../../packages/runtime/test/web/rendered-v1.json)
-and a [complete example artifact](../../../packages/runtime/test/web/rendered-artifact-v1.json).
+The two runtimes share request cases in `packages/runtime/test/web/rendered-v1.json`
+and a complete example artifact in `packages/runtime/test/web/rendered-artifact-v1.json`.
 They check the HTML kit's actual rendered bytes, response status, content type, caching,
 method rejection and empty HEAD bodies.

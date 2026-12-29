@@ -84,3 +84,5 @@ See [Document applications](./documents.md) for a working host configuration and
    markup-like input, plus denied, malformed and failed requests.
 
 [Turn stream contract](./turn-stream.md) · [Delivery plan](../056-portable-agent-runtime/plan.md) · [Acceptance tasks](./tasks.md)
+
+The [trail guide](./application.md) exercises the TypeScript application host. The [reading desk](../062-rust-agent/site.md) uses the Rust web and conversation crates.

@@ -49,7 +49,7 @@
     "provides": [],
     "needs": {
       "network": [
-        "queues.vercel.region"
+        "*.vercel-queue.com"
       ],
       "secrets": [
         "VERCEL_OIDC_TOKEN"

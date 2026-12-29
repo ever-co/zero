@@ -45,6 +45,7 @@ describe("managed polling", () => {
     const receipt = await queue.publish(job);
     expect(await queue.publish(job)).toEqual(receipt);
     const [url, init] = http.mock.calls[0]!;
+    expect(new URL(String(url)).origin).toBe("https://iad1.vercel-queue.com");
     expect(String(url)).toMatch(/\/zero_[a-f0-9]{64}$/);
     const headers = new Headers(init?.headers);
     expect(headers.get("Vqs-Idempotency-Key")).toBe(receipt.operationId);

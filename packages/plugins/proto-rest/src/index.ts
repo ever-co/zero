@@ -154,3 +154,7 @@ export type {
 
 /** Package version marker (pre-alpha). */
 export const VERSION = "0.0.0";
+
+export { createReadOperation } from "./connection.js";
+export type { ApiCaller, ApiCredential, ReadOperation } from "./connection.js";
+export type { OperationScalar } from "./operation.js";

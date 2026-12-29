@@ -5,6 +5,8 @@ generation provider and retain receipts across restarts. A trusted host resolves
 the application, tenant and principal on every call. A session ID or receipt by
 itself never grants access.
 
+See the [public site and private reading desk](./site.md) for a running application.
+
 ## Contract v1
 
 | Requirement | Observable result |

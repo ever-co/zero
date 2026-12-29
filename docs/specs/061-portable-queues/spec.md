@@ -15,11 +15,11 @@ An authenticated producer can hand off a web rebake or agent task by reference. 
 
 Workers poll explicitly. Each scope has one logical consumer group. Delivery is at least once. Ordering, fan-out, cross-region failover and automatic pruning are outside this contract. The host owns authentication, secret rotation, storage retention, schema migrations and idempotent downstream execution. Queueing alone never clears the policy gate or publishes a result.
 
-See the [local worker guide](../../../packages/plugins/queue/README.md) and [managed polling guide](../../../packages/plugins/queue-vercel/README.md).
+See the local worker guide in `packages/plugins/queue/README.md` and the managed polling guide in `packages/plugins/queue-vercel/README.md`.
 
 ## Native scheduler integration
 
-**FR-007** Compose the native SQLite scheduler (059 FR-004) with the public queue contract in a [runnable host](../../../examples/scheduled-queue/README.md). Bind application, tenant and principal to a trusted resolver. The scheduler may dispatch only a reviewed static page refresh. Keep untrusted schedule text out of queue jobs. Renew the lease before publishing and reuse the occurrence ID on every retry. A delivered tick means durable handoff. The page may still be pending.
+**FR-007** Compose the native SQLite scheduler (059 FR-004) with the public queue contract in a runnable host in `examples/scheduled-queue`. Bind application, tenant and principal to a trusted resolver. The scheduler may dispatch only a reviewed static page refresh. Keep untrusted schedule text out of queue jobs. Renew the lease before publishing and reuse the occurrence ID on every retry. A delivered tick means durable handoff. The page may still be pending.
 
 **FR-008** Resolve each queued reference against durable occurrence data for that same owner. Recheck authorization and retirement after rendering. Commit each page version once per occurrence and operation. A late older version must never displace a newer one. A redelivery after lost acknowledgement must observe the existing effect. Keep asynchronous work outside SQLite write transactions.
 

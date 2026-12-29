@@ -4,7 +4,7 @@ Optional managed transport for the [portable queue contract](../queue/README.md)
 
 ## Bind a worker
 
-Install this package and `@ever-zero/queue` in the host. Configure an explicit region and grant outbound access to that regional queue service only. Resolve the named identity from the host at each operation. The adapter rejects blank credentials and a local broker override. It never accepts a destination from a job.
+Install this package and `@ever-zero/queue` in the host. Configure an explicit region and grant outbound access to that regional queue service only. The package lists the provider domain pattern for discovery. Resolve it to the selected host, for example `iad1.vercel-queue.com` for `iad1`, when setting network policy. Resolve the named identity from the host at each operation. The adapter rejects blank credentials and a local broker override. It never accepts a destination from a job.
 
 ```ts
 import { vercelQueue } from "@ever-zero/plugin-queue-vercel";

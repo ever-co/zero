@@ -136,6 +136,8 @@ Two swappable execution backends so a project/deployment can choose its compute.
 | [061-portable-queues](061-portable-queues/spec.md) | Portable job queues | framework | [Acceptance tasks](061-portable-queues/tasks.md) | Implemented |
 | [062-rust-agent](062-rust-agent/spec.md) | Rust agent runtime | framework | [Acceptance tasks](062-rust-agent/tasks.md) | Implemented |
 | [063-turn-composition](063-turn-composition/spec.md) | Private tool discovery and turn composition | framework | [Acceptance tasks](063-turn-composition/tasks.md) | Implemented |
+| [064-scoped-recall](064-scoped-recall/spec.md) | Scoped recall providers | framework | [Acceptance tasks](064-scoped-recall/tasks.md) | Implemented |
+| [065-api-connections](065-api-connections/spec.md) | Scoped API reads | framework | [Acceptance tasks](065-api-connections/tasks.md) | Implemented |
 
 ## Suggested build order
 

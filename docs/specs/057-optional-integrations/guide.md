@@ -1,5 +1,7 @@
 # Install and use an optional integration
 
+For a native agent, [grant selected API reads](../065-api-connections/guide.md), [bind a private recall provider](../064-scoped-recall/spec.md) or [connect a private tool catalog](../063-turn-composition/guide.md). These host libraries can run without a service project.
+
 Start with `0 integrations list`. This offline command returns the ID, display name, group, installation mode and MCP endpoint when applicable. Use the complete ID to distinguish, for example, a chat channel from an API connection with the same name.
 
 ```sh

@@ -1,6 +1,6 @@
 # A Rust site with a private reading desk
 
-The [loopback example](../../../rust/examples/site-agent/README.md) composes the
+The loopback example in `rust/examples/site-agent` composes the
 web and conversation contracts in one host. Its public library article and
 extractive provider read the same host-owned sentences. The provider has no
 access to reader profiles, credentials or other readers' exchanges.

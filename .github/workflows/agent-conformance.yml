@@ -5,6 +5,8 @@ on:
     branches: [main, develop]
     paths:
       - "rust/agent/**"
+      - "rust/web/**"
+      - "rust/examples/site-agent/**"
       - "docs/specs/062-rust-agent/**"
       - "packages/plugins/runtime-native/**"
       - "packages/core/src/runtime/**"
@@ -12,6 +14,8 @@ on:
   pull_request:
     paths:
       - "rust/agent/**"
+      - "rust/web/**"
+      - "rust/examples/site-agent/**"
       - "docs/specs/062-rust-agent/**"
       - "packages/plugins/runtime-native/**"
       - "packages/core/src/runtime/**"
@@ -39,6 +43,13 @@ jobs:
           cargo +stable test --locked --no-default-features
           cargo +stable test --locked --all-features
           cargo +stable run --locked --example offline
+      - name: Exercise public and private Rust routes
+        working-directory: rust/examples/site-agent
+        run: |
+          cargo +stable fmt --check
+          cargo +stable clippy --locked --all-targets -- -D warnings
+          cargo +stable test --locked
+          cargo +stable run --locked -- export
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
