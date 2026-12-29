@@ -1,105 +1,44 @@
 ---
 title: Optional integrations
 sidebar_position: 1
-description: "Ever Zero is its own AI-native web & agent framework that can ALSO integrate select external OSS projects through opt-in plugins, behind swappable seams — never by copying them. This page lists the available integrations and states the philosophy."
+description: "Choose runtime, memory, sandbox, integration and delivery providers for an Ever Zero application."
 ---
 
 # Optional integrations
 
-Ever Zero is **its own framework** — an AI-native web framework (an Agent renders each web
-response from a data repo of facts) **and** an agent framework (the same facts define and run
-autonomous agents), both **native** on Zero's own runtime, from one **code-free** data repo.
-Everything described elsewhere in these docs is a native Zero capability.
-
-On top of that native foundation, Zero can **ALSO integrate a small set of external
-open-source projects** — through **opt-in plugins**, **behind swappable seams**. It does this
-the way an editor supports a file format, or the way Zero's deploy layer already supports a
-managed host behind `DeployTargetRef`: by **selecting** an implementation in `ever.yml`,
-resolved once at boot. Zero **never copies, vendors, forks, or derives from** any of these
-projects — it uses only their **public surface** (package / SDK / CLI / protocol, or
-documented file conventions), and the **native Zero path always stays the default**.
-
-> **The litmus test for this whole section:** Zero is its own framework that *can also*
-> run or integrate these OSS tools via optional plugins. If a
-> sentence here ever reads as "Zero is X re-skinned," it is wrong: every integration is an
-> external project plugged in behind a seam, opt-in, with the native path untouched.
+A project starts on the native runtime. A host can choose its inference adapter, conversation runtime, memory, sandbox, queue and deployment independently. The [site and agent guide](../guides/site-and-agent.md) shows working local applications in TypeScript and Rust.
 
 ## The philosophy
 
-Every integration on this page obeys the same rules. These are not aspirations; they are the
-binding shape of each integration plugin.
-
-- **Native first, integrations opt-in.** A fresh, code-free project boots and renders on the
-  **native Zero runtime** with zero integration wiring. No integration is ever a default
-  (**OSS-only defaults**). An integration engages **only** when you select it in `ever.yml`;
-  installing the package alone does nothing.
-- **Behind a swappable seam (Principle 8).** Each integration plugs in behind a **typed seam**
-  that `@ever-zero/core` owns — the runtime seam, the generation/materialization seam, the
-  governance seam, and so on. **The core owns the interface; a plugin owns the choice.** For
-  the winner-take-all seams, **exactly one implementation wins per environment**, selected by
-  token in `ever.yml` and **resolved once at boot by `@ever-zero/kernel`** — *swap it, never fork
-  the core.*
-- **Public surface only — never a copy.** Zero reaches an external project **only** through its
-  published package / SDK / CLI / protocol, or its **documented file conventions**. It does
-  **not** import an internal subpath, vendor source, fork, or reimplement the project's code;
-  the project's internals stay the project's. No external type crosses a `@ever-zero/core` seam.
-- **Each is an external OSS project Zero *integrates*.** Every integration below names the
-  external project together with **its own license**, and presents it as something Zero
-  **integrates**, never as something Zero imitates or is derived from.
-- **Facts stay facts; code is never required (Principle 1).** Several integrations target a
-  runtime whose authored unit is **code**. That makes **no** difference to your data repo: it
-  stays declarative facts. When a selected target needs code, the integration declares a
-  **required-artifacts manifest** and hands off to the **generation / materialization layer**
-  (`docs/specs/037-generation-layer/`), which produces those artifacts as **gated build
-  artifacts** — cached outside the repo, optionally committed as a clearly-marked reviewable
-  artifact like a lockfile, **never the source of truth, never required**.
-- **Least privilege, secrets by name (Principle 9).** Each integration declares the resources
-  it needs (network hosts, secrets, filesystem scope) under least privilege; the kernel grants
-  only those. **Secrets are referenced by name** and resolved through the secrets provider —
-  never stored in `ever.yml`, never inlined into a generated artifact (a value that looks like
-  an inlined secret fails loud).
-- **Untrusted until the gate clears (Principle 6).** Anything an integration produces or
-  receives — a generated artifact, a runtime's stream/message content — is **`Untrusted`**
-  until the **policy gate** clears it. An integration introduces no path that marks output
-  trusted or bypasses the gate, and external content is fed as **data, never a new prompt**.
-- **Honest seams — reported, never faked.** An integration reports what it can and cannot do.
-  Capabilities a target lacks in the active mode are surfaced as a typed, attributable "not
-  provided" (or `partial`); env-gated legs report a typed `pending` status rather than
-  fabricating a URL or a result. A fresh checkout's default test suite is green **without**
-  credentials.
+- Keep facts and reviewed teaching in the data repository. Install executable modules in the host or in an isolated provider project.
+- Resolve named credentials inside the host and grant only the required accounts, operations, network destinations and files. Authenticate the active reader before loading a private session.
+- Treat generated output, recalled notes and connection results as untrusted data. Apply the normal policy gate and schema validation before using a result.
+- Select each provider through its public interface. The host checks optional capabilities before displaying a control. Preserve the existing session binding across retries.
 
 ## How an integration is selected
 
-Integrations are selected like every other plugin — through the kernel's declarative-selection
-waterfall. The kernel never opens `ever.yml` itself; the host/CLI parses it and passes the
-selection in. Two shapes occur:
+The kernel selects one implementation for each required provider token. Contributions such as additional export targets can accumulate. Some libraries provide factories that a trusted host must instantiate explicitly. Installing a dependency by itself does not activate a service.
 
-- **A winner-take-all seam** (the runtime, a compliance framework) is selected as a
-  **provider**: one implementation wins for that seam.
-- **An accumulating contribution** (recognizing a layout convention; adding an export target)
-  is selected as an **extension** or invoked by a CLI verb; contributions accumulate.
-
-```yaml
-# ever.yml — every integration is OPT-IN. Omit it and the native path wins (the OSS default).
-# A token is matched as @ever-zero/plugin-X / ever-plugin-X / X (the kernel's provider model).
-
-providers:
-  agent: "@ever-zero/plugin-runtime-eve"   # winner-take-all: one runtime wins per environment
-
-extensions:
-  - "@ever-zero/plugin-opengap"            # accumulating: recognize an external layout convention
-
-compliance:
-  frameworks:
-    - "@ever-zero/compliance-sec"          # opt in a compliance framework behind the risk-tier engine
-
-secrets:                              # NAMES only — never values (Principle 9)
-  model: AI_GATEWAY_API_KEY
-```
+To use the native runtime explicitly, set `runtime: native` in `ever.yml`. For an independently running service, follow the [Eve provider configuration](./runtime-eve.md). The [Flue provider](./runtime-flue.md) runs its generated agent module in process. Grant each runtime the resources required by its selected features.
 
 ## Installable agent integrations
 
-Use the [optional integration guide](../specs/057-optional-integrations/guide.md) to choose among channels, connections, extensions, memory engines and instrumentation. `0 integrations list` reads the offline catalog. Use `0 integrations plan <id>` to inspect one item before installation. Read the [service provider guide](./runtime-eve.md) for an attached or supervised deployment.
+```sh
+0 integrations list
+0 integrations list --all
+0 integrations plan channel/slack
+```
+
+The [catalog guide](../specs/057-optional-integrations/guide.md) covers channels, connections, extensions, memory engines and instrumentation. The default listing contains 135 entries. The extended inventory adds 17 tools and setup variants. Of the 152 entries, 146 have registry installation plans. Six require an operator to select a configuration, review an extension or prepare a separate application. Inspect a plan before installing it.
+
+| Need | Host choices |
+|---|---|
+| A private conversation | [Native or service sessions](../specs/059-agent-operations/spec.md) in TypeScript and [local text sessions](../specs/062-rust-agent/usage.md) in Rust |
+| A tool or external operation | [Turn catalog](../specs/063-turn-composition/guide.md), [MCP client](../specs/057-optional-integrations/guide.md) or [a scoped API read](../specs/065-api-connections/guide.md) |
+| Agent memory | Native note storage with SQLite, Redis or private Blob. Separate [recall](../specs/064-scoped-recall/spec.md) through a local index, Supermemory or Mem0 |
+| Hosted isolation | E2B, Daytona or the Vercel Sandbox provider under the host's sandbox policy |
+| Durable work | [Queue transport](../specs/061-portable-queues/spec.md) through SQLite or the Vercel Queues provider, alongside the selected runner |
+| Multiple agents | [Delegation](../specs/060-agent-delegation/spec.md) with scoped capabilities and bounded work |
 
 ## Available integrations
 
@@ -114,15 +53,6 @@ contract, configuration, honest-seams list, and boundaries.
 | **OpenGap-standard recognition** | `@ever-zero/plugin-opengap` | **OpenGap** — the git-native MD/YAML open standard for defining an agent as a repository (MIT / Apache-2.0); reference CLI `opengap`, reference runtime GitAgent | Layout-recognition seam (`ProjectLayoutRef`) | `docs/specs/045-opengap-recognition/` |
 | **Export adapters** | `@ever-zero/export-*` (e.g. `-claude-code`, `-openai`, `-gemini`, `-crewai`, `-cursor`, `-copilot`, `-codex`, `-github`) | One-way export of a Zero agent into an **external agent framework's own artifact** (each project's public conventions/tooling only) | Generation/materialization seam (`MaterializationProviderRef`) — the deterministic special case | `docs/specs/046-export-adapters/` |
 | **SEC compliance controls** | `@ever-zero/compliance-sec` | The **U.S. SEC** regulatory framework (Reg BI, Reg S-P, Rule 17a-4) — a regulator, encoded as declarative control data | Governance / risk-tier seam (`GovernanceProvider`) | `docs/specs/047-compliance-sec/` |
-
-> **Status: implemented.** The seams these integrations plug into all ship today: the runtime seam
-> (`docs/specs/035-runtime-provider/`), the layout-recognition seam
-> (`docs/specs/036-agent-layout-recognition/`), the generation/materialization layer
-> (`docs/specs/037-generation-layer/`), the channel seam (`docs/specs/038-channels/`), and the
-> risk-tier governance engine (`docs/specs/039-risk-tiers/`) are all marked **Implemented** in
-> `docs/specs/README.md`. Each integration package (043–047) is **Implemented** in this repository (not on npm yet),
-> and stands on its own specification. Every integration is opt-in and additive — the native path is
-> shipped and unaffected throughout.
 
 ### Runtimes: Eve and Flue
 
@@ -217,10 +147,4 @@ extensible: other regulators are future packages behind the same seam. See
 
 ## What stays native (not on this page)
 
-Most of what Zero does has **no** external integration and never will need one — it is native:
-the web-and-agent rendering pipeline, the data repo of facts, the Agent and the request-path
-`AgentProvider`, the plugin kernel, the `.ever/` layout, instruction files, Agent-Skills, tools
-and sub-agents, the policy gate and sandbox, memory, and the `0` CLI. The integrations on this
-page are **additive** options layered on that native foundation. Choosing none of them is the
-normal, fully-supported case; choosing one never rewrites your data repo, never touches
-`@ever-zero/core`, and never costs you a capability you did not opt into.
+Public routing, document rendering, request admission, agent contracts, the policy gate and the CLI belong to the framework. See the [capability map](../specs/056-portable-agent-runtime/capabilities.md) for what changes when a provider changes.

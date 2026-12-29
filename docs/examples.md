@@ -5,7 +5,16 @@ sidebar_position: 6
 
 # Examples
 
-The [`examples/`](https://github.com/ever-co/zero/tree/develop/examples) folder holds four runnable examples that exercise the real framework packages end-to-end. Each has its own README with run instructions and an honest "what's real vs mocked" note.
+Start with [A public site with a private agent](./guides/site-and-agent.md) to run a site, export its public pages, and ask questions in an authenticated session. Both hosts have offline examples.
+
+| Example | What it exercises | Verification from the workspace root |
+|---|---|---|
+| [TypeScript trail guide](./specs/058-portable-web/application.md) | Public HTML, JSON and Markdown, guest sessions, CSRF, private answers, replay and logout | `pnpm --filter @ever-zero-example/portable-app test` |
+| [Rust reading desk](./specs/062-rust-agent/site.md) | A native article server, local text retrieval, distinct readers and private history | `cargo test --locked --manifest-path rust/examples/site-agent/Cargo.toml` |
+| [Authenticated service](./integrations/runtime-eve.md) | Two readers, file input, usage, recovery and structured rendering with a deterministic test model | `pnpm --filter @ever-zero-example/agent-loopback start` |
+| [Scheduled publication](./specs/061-portable-queues/spec.md) | Local SQLite scheduler, queued work, interrupted publication and retry with two workers | `pnpm --filter @ever-zero-example/scheduled-queue test` |
+
+Install the workspace and build the TypeScript dependencies before running the pnpm commands. The Rust examples use stable Rust with Cargo. See the [examples directory](https://github.com/ever-co/zero/tree/develop/examples) for additional projects.
 
 ## hello-ever
 

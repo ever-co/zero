@@ -67,8 +67,8 @@ is to *reuse the npm ecosystem*, never to rebuild Node.
 | Concern | Choice |
 | --- | --- |
 | Transport / host | Nitro v3 (h3 v2) — portable across Node, Bun, Deno, and edge via deploy presets; streaming and unstorage built in (§43) |
-| Inference adapter | Vercel AI SDK 6 + AI Gateway as one `AgentProvider`; structured `Output` gives constrained decoding |
-| Render-time tool loop | AI SDK 6 `ToolLoopAgent` with `stopWhen` (budget) and `prepareStep` (per-step skill/tool/memory selection) — the §16b loop |
+| Inference adapter | Vercel AI SDK 7 + AI Gateway as one `AgentProvider`; structured `Output` gives constrained decoding |
+| Render-time tool loop | AI SDK 7 `generateText` / `streamText` with `stopWhen` (budget) and `prepareStep` (per-step skill/tool/memory selection) — the §16b loop |
 | Component DSL & Tier-2 engine | **json-render** (Apache-2.0) — a Zod catalog whose `catalog.prompt()` constrains the decode, a streamable JSON IR, and shipped renderers |
 | Projection & hydration | json-render IR lowers to **Solid** signal islands by default (React second); inert HTML + signal islands, never iframes (§9.4) |
 | Warm/build & cache | Vite for warm-time pre-generation and bundling; edge KV + vector store for the two-layer cache; deployable to Fluid Compute / edge functions |
@@ -201,11 +201,11 @@ Python remains deferred (§18).
 
 | Concern | MVP choice | Alternatives behind the interface |
 | --- | --- | --- |
-| Language / runtime | TypeScript on Node 24 LTS (Bun / Deno too) | one ecosystem for Agent + web + CLI; web-standard runtime |
+| Language / runtime | TypeScript on Node 26.15.1+ and stable Rust | Native application hosts with shared conformance tests |
 | Build / dev | Vite 8 (Rolldown + Oxc) | the vinext foundation; HMR + Environment API |
 | Server / deploy | Nitro v3 (h3 v2, Rolldown) | no Hono — h3 routes; deploy-anywhere (Node/Bun/Deno/CF/Vercel) |
 | Plugin kernel | hookable + a typed token registry | tapable; awilix lifetimes; Backstage-style refs |
-| Model provider | Vercel AI SDK 6 + AI Gateway | LangGraph, Mastra, vLLM/Ollama, WebLLM |
+| Model provider | Vercel AI SDK 7 + AI Gateway | LangGraph, Mastra, vLLM/Ollama, WebLLM |
 | Structured output | AI SDK Output + Zod (validate / repair) | XGrammar / llguidance via vLLM/SGLang/Ollama |
 | Compile generated TSX | Oxc (oxc-transform) | shares the build transformer — not SWC (§9.3) |
 | CLI | oclif (verbs) + Ink 7 (console) | citty if cold-start matters |
@@ -216,15 +216,8 @@ Python remains deferred (§18).
 
 *Table 21 — The MVP reference stack. Every "choice" is the default behind an interface the architecture already defined; none is load-bearing for the design.*
 
-:::info Runtimes: develop on Node, deploy on any of the three
-Ever Zero targets **Node 24 (Active LTS), Bun, and Deno** — with an honest split. *Deploying*
-to Bun or Deno is first-class from day 0: Nitro ships production `bun`, `deno-server`, and
-`deno-deploy` presets, and every Ever Zero dependency (unstorage, Better Auth, AI SDK,
-json-render, isomorphic-git) is runtime-agnostic. The *dev server and build* run best on
-Node 24, because Vite does not yet bless Bun/Deno for `0 dev`. The one native binary, Oxc
-(`oxc-transform`), ships a WASM fallback for runtimes where its NAPI build will not load.
-So the shipped site runs natively on whichever runtime you deploy to; the authoring tool
-stays on Node.
+:::info Development and deployment runtimes
+The TypeScript workspace requires Node 26.15.1 or later for development and builds. Choose deployment presets according to the host and the plugins in use. For example, a Node SQLite worker requires `node:sqlite`. The standalone Rust web and conversation crates use Cargo. See the [examples](../examples.md) for running each host.
 :::
 
 ### Monorepo layout
@@ -243,7 +236,7 @@ packages/
   plugin           base classes / interfaces every plugin builds on (kernel loads them)
   plugins/
     ui                 the 0 ui dashboard — OPTIONAL plugin (0 add ui); an Ever Zero app (§67)
-    provider-ai-sdk    default AgentProvider (AI SDK 6 + Gateway); -langchain/-claude later
+    provider-ai-sdk    default AgentProvider (AI SDK 7 + Gateway); -langchain/-claude later
     git-github · git-gitlab · git-generic        GitProvider adapters
     proto-rest · proto-graphql · proto-mcp-apps       protocol extensions
     deploy-node · deploy-vercel · deploy-cloudflare    (Bun/Deno are Nitro presets)

@@ -55,7 +55,7 @@ selected by token in `ever.yml` — swap it, never fork the core (Constitution P
 
 | Seam | Interface (token) | Default provider |
 |------|-------------------|------------------|
-| Agent | `AgentProviderRef` | AI SDK v6 + AI Gateway (hosted-first) |
+| Agent | `AgentProviderRef` | AI SDK 7 + AI Gateway (hosted-first) |
 | Grounding | `GroundingProviderRef` | retrieval over the data repo |
 | Decode (optional) | `DecodeBackendRef` | constrained-decoding backend |
 | Render engine (UI IR) | `RenderEngineRef` | `@ever-zero/kit-html` (json-render-style IR) |
@@ -94,7 +94,7 @@ exercise the real packages end-to-end. The tables below highlight the core famil
 
 | Package | Purpose |
 |---------|---------|
-| [`@ever-zero/provider-ai-sdk`](packages/plugins/provider-ai-sdk/) | Default `AgentProvider`, backed by the Vercel AI SDK v6 (+ AI Gateway, hosted-first). The model is one config field of the Agent, never the contract. |
+| [`@ever-zero/provider-ai-sdk`](packages/plugins/provider-ai-sdk/) | Default `AgentProvider`, backed by the Vercel AI SDK 7 (+ AI Gateway, hosted-first). The model is one config field of the Agent, never the contract. |
 | [`@ever-zero/kit-html`](packages/plugins/kit-html/) | The default render kit: a json-render-style IR + Zod catalog, the inert-HTML renderer (Solid-island hook points, no iframes), the pre-compile **policy gate** (banned patterns, allowlists, budgets, SRI), and the site/app/mobile lowering seam. |
 | [`@ever-zero/git-github`](packages/plugins/git-github/) | `GitProvider` for GitHub: isomorphic-git (data plane) + Octokit (capability-flagged control plane); plus a read-only GitHub `DataSource`. Facts only. |
 | [`@ever-zero/git-gitlab`](packages/plugins/git-gitlab/) | `GitProvider` for GitLab: isomorphic-git + Gitbeaker (MR-as-PR). The swap-proof second provider. |
@@ -278,7 +278,7 @@ set (force either way with `EVER_AGENT_OFFLINE`).
 
 ## 🚀 Quickstart
 
-Requires **Node 24+** and **pnpm 9** (see `package.json` `engines` / `packageManager`).
+Requires **Node 26.15.1 or later** and **pnpm 9.15.0** (see `package.json` `engines` / `packageManager`).
 The monorepo is orchestrated by **Turborepo** (`turbo.json`) — every root script below is a
 `turbo run` pipeline with `^build` dependency ordering and caching.
 

@@ -19,7 +19,7 @@ Exactly **three** things are fixed. Everything else sits behind a typed interfac
 
 | Seam | Interface (token) | Default provider |
 |------|-------------------|------------------|
-| Agent | `AgentProviderRef` | AI SDK v6 + AI Gateway (hosted-first) |
+| Agent | `AgentProviderRef` | AI SDK 7 + AI Gateway (hosted-first) |
 | Grounding | `GroundingProviderRef` | retrieval over the data repo |
 | Decode (optional) | `DecodeBackendRef` | constrained-decoding backend |
 | Render engine (IR / Tier-2 engine) | `RenderEngineRef` | `json-render` (bundled in `@ever-zero/runtime`) |

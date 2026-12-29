@@ -1,9 +1,9 @@
 /** 057 FR-001/002. Only an explicit operator command may run an optional installer. */
 import { spawn } from "node:child_process";
-import { readFile, realpath, stat } from "node:fs/promises";
+import { lstat, open, readFile, realpath, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join, relative, isAbsolute, sep } from "node:path";
-import { resolveIntegration } from "@ever-zero/catalog";
+import { listIntegrations, resolveIntegration } from "@ever-zero/catalog";
 
 export function planIntegration(id: string) {
   const item = resolveIntegration(id);
@@ -94,4 +94,57 @@ export async function installIntegration(id: string, cwd: string, target: string
   const exit = await run(join(dirname(file), "bin", "eve.js"), plan.args, project);
   if (exit !== 0 && exit !== 2) throw new Error("Provider installation failed. Review the build project before retrying.");
   return { ...plan, status: exit === 2 ? "needs-input" as const : "installed" as const };
+}
+
+/** 057 FR-006. Report provider ID drift. No registry content is executable or persisted. */
+export function checkRegistry(index: unknown) {
+  function invalid(): never { throw new Error("Invalid service registry index."); }
+  if (!index || typeof index !== "object" || !("name" in index) || index.name !== "eve" ||
+      !("items" in index) || !Array.isArray(index.items) || !index.items.length || index.items.length > 4096) {
+    return invalid();
+  }
+  const supplied = new Set<string>();
+  for (const item of index.items) {
+    if (!item || typeof item !== "object" || typeof item.name !== "string" ||
+        !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}\/[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(item.name) ||
+        supplied.has(item.name)) return invalid();
+    supplied.add(item.name);
+  }
+  const directory = listIntegrations("", { all: true });
+  const comparable = directory.filter(item => item.installation === "registry" || item.installation === "configure");
+  const expected = new Set(comparable.map(item => item.id));
+  const added = [...supplied].filter(name => !expected.has(name)).sort();
+  const missing = [...expected].filter(name => !supplied.has(name)).sort();
+  return {
+    provider: "eve", status: added.length || missing.length ? "changed" : "current",
+    supplied: supplied.size, expected: expected.size, external: directory.length - expected.size,
+    installable: comparable.filter(item => item.installation === "registry").length,
+    configuration: comparable.filter(item => item.installation === "configure").length,
+    added, missing,
+  } as const;
+}
+
+export async function inspectRegistryFile(filename: string) {
+  const maxBytes = 2 * 1024 * 1024;
+  const invalid = () => new Error("Expected a local service registry JSON file up to 2 MiB.");
+  if (/^[\\/]{2}/.test(filename)) throw invalid();
+  const stat = await lstat(filename).catch(() => undefined);
+  if (!stat?.isFile() || !stat.size || stat.size > maxBytes) throw invalid();
+  const file = await open(filename, "r").catch(() => undefined);
+  if (!file) throw invalid();
+  try {
+    const bytes = Buffer.alloc(stat.size + 1);
+    let used = 0;
+    while (used < bytes.length) {
+      const { bytesRead } = await file.read(bytes, used, bytes.length - used, used);
+      if (!bytesRead) break;
+      used += bytesRead;
+    }
+    if (used !== stat.size) throw invalid();
+    const json = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, used));
+    return checkRegistry(JSON.parse(json));
+  } catch {
+    // JSON parse errors can include the operator's input, which is not a diagnostic.
+    throw invalid();
+  } finally { await file.close(); }
 }

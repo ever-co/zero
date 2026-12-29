@@ -23,7 +23,7 @@ Three runnable apps live in `apps/`, seven foundation libraries in `packages/`, 
 
 | Package | Purpose |
 |---------|---------|
-| [`@ever-zero/provider-ai-sdk`](https://github.com/ever-co/zero/tree/develop/packages/plugins/provider-ai-sdk) | Default `AgentProvider`, backed by the Vercel AI SDK v6 (+ AI Gateway, hosted-first). The model is one config field of the Agent, never the contract. |
+| [`@ever-zero/provider-ai-sdk`](https://github.com/ever-co/zero/tree/develop/packages/plugins/provider-ai-sdk) | Default `AgentProvider`, backed by the Vercel AI SDK 7 (+ AI Gateway, hosted-first). The model is one config field of the Agent, never the contract. |
 | [`@ever-zero/kit-html`](https://github.com/ever-co/zero/tree/develop/packages/plugins/kit-html) | The default render kit: a json-render-style IR + Zod catalog, the inert-HTML renderer (Solid-island hook points, no iframes), the pre-compile **policy gate** (banned patterns, allowlists, budgets, SRI), and the site/app/mobile lowering seam. |
 | [`@ever-zero/git-github`](https://github.com/ever-co/zero/tree/develop/packages/plugins/git-github) | `GitProvider` for GitHub: isomorphic-git (data plane) + Octokit (capability-flagged control plane); plus a read-only GitHub `DataSource`. Facts only. |
 | [`@ever-zero/git-gitlab`](https://github.com/ever-co/zero/tree/develop/packages/plugins/git-gitlab) | `GitProvider` for GitLab: isomorphic-git + Gitbeaker (MR-as-PR). The swap-proof second provider. |
@@ -76,7 +76,16 @@ The default is `provider-ai-sdk`; the rest are **opt-in**, never a default. The 
 | [`@ever-zero/plugin-runner-rivet`](https://github.com/ever-co/zero/tree/develop/packages/plugins/plugin-runner-rivet) | Durable-execution provider (spec 055) binding `DurableExecutionProviderRef` to Rivet's actor model; the only secret is `RIVET_TOKEN` (by name). Opt-in. |
 | [`@ever-zero/plugin-runner-temporal`](https://github.com/ever-co/zero/tree/develop/packages/plugins/plugin-runner-temporal) | Durable-execution provider (spec 055) binding `DurableExecutionProviderRef` to Temporal's workflow model; the only secret is `TEMPORAL_API_KEY` (by name). Opt-in. |
 | [`@ever-zero/plugin-sandbox-agentos`](https://github.com/ever-co/zero/tree/develop/packages/plugins/plugin-sandbox-agentos) | AgentOS in-process VM sandbox (spec 054) behind the `ServerSandbox` seam (`sandbox: agentos`); deny-by-default egress, self-hosted mode creds-free. `node:vm` stays the locked default. |
-| [`@ever-zero/plugin-sandbox-vercel`](https://github.com/ever-co/zero/tree/develop/packages/plugins/plugin-sandbox-vercel) | `@vercel/sandbox` ephemeral Firecracker microVM behind the `ServerSandbox` seam; live runs gate on `VERCEL_TOKEN`. |
+| `@ever-zero/plugin-sandbox-vercel`, `@ever-zero/plugin-sandbox-e2b`, `@ever-zero/plugin-sandbox-daytona` | [Optional hosted sandboxes](./specs/057-optional-integrations/guide.md) for a host-approved task. |
+| `@ever-zero/plugin-runner-workflow` | Workflow provider with run grants, status, cancellation and streams. |
+| `@ever-zero/queue`, `@ever-zero/plugin-queue-vercel` | [Scoped jobs and durable receipts](./specs/061-portable-queues/spec.md) for SQLite or managed workers. |
+| `@ever-zero/plugin-agent-delegation` | [Dispatch](./specs/060-agent-delegation/spec.md) to a permitted child with a shared budget. |
+| `@ever-zero/plugin-recall` | [Read-only retrieval](./specs/064-scoped-recall/spec.md) for a local index, Supermemory or Mem0. |
+| `@ever-zero/catalog` | Offline integration inventory for `0 integrations list` and `0 integrations plan`. |
+
+### Rust crates
+
+The [web host](./specs/058-portable-web/documents.md) and [agent runtime](./specs/062-rust-agent/usage.md) use separate Cargo manifests in `rust/web/` and `rust/agent/`. The [reading desk](./specs/062-rust-agent/site.md) links both crates.
 
 ### Client-execution tier (spec 026)
 

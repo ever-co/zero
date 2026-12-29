@@ -206,3 +206,13 @@ The following IDs identify 135 optional choices. The provider registry handles 1
 - Choose a scoped SQLite, Redis or private object store in the inference adapter. Scope each handle to the authenticated application, tenant and principal. Do not let a prompt supply the namespace.
 - Choose execution independently through [the sandbox contract](../054-server-sandbox-providers/spec.md). An isolated host must support every requested policy limit. Keep the local default unless a reviewed job requires more.
 - Use [the capability map](../056-portable-agent-runtime/capabilities.md) to check which behavior depends on service configuration. The service registry is only one possible installer. It is not loaded by the kernel on every request.
+
+## Check a provider update
+
+Save the optional Eve provider's [registry index](https://eve.dev/r/registry.json) in a local operator workspace. Use the raw JSON file. The CLI needs no credentials for this check.
+
+```sh
+0 integrations check ./registry.json --json
+```
+
+The check compares 150 provider IDs, including four setup variants, and excludes two external projects. Exit code 0 means the sets match. Exit code 2 reports added and missing identifiers for review. Exit code 1 indicates an unreadable or malformed index. The command accepts a regular local file up to 2 MiB. It neither downloads packages nor runs setup. A match says nothing about changed code within a module. Review package versions, permissions and the provider project separately.

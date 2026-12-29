@@ -14,3 +14,7 @@ An application can choose a channel, connection, extension, memory backend or tr
 An offline installation can enumerate integrations without credentials. A selected item yields one unambiguous operation. Credentials stay out of command lines and manifests. Two independently configured memory stores or sandbox backends pass a common test with no hosted service required.
 
 [Delivery plan](../056-portable-agent-runtime/plan.md) · [Acceptance tasks](./tasks.md)
+
+## FR-006 · Keep a provider catalog current
+
+A host can check an operator-supplied service registry index against the offline directory with `0 integrations check <file>`. Validate the provider name and a bounded list of unique category/name identifiers. Count registry installs and separately configured items. Exclude external scaffolds and linked source projects. Report additions and missing items in sorted order. Never install, follow a link, load code, forward any arguments or activate a new grant during this check. Reject invalid or oversized indexes and distinguish drift from malformed input. A successful check concerns identifiers only.
