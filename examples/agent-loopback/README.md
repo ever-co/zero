@@ -33,3 +33,5 @@ The [browser store](../../docs/specs/067-conversation-clients/guide.md) uses loc
 The [protocol scenario](../../docs/specs/068-agent-protocols/guide.md) serves two optional authenticated routes. The reader discovers an A2A task interface, receives a reply, restores it, answers a question and cancels another. The installed MCP client reads a public skill and invokes one allowlisted lookup. The guest cannot call that tool. Never add a private procedure to this fixture's published skill tree.
 
 The browser scenario delivers [a private text file](../../docs/specs/058-portable-web/uploads.md) through the service. It checks recovery, denial for another identity and a repeat submission with one accepted attachment descriptor. It uses synthetic evidence only.
+
+The [sandbox example](../../docs/specs/069-agent-workspace/service.md) opens a trusted local JavaScript environment, writes a fixed public library card, reads it through the bounded file selector and returns one matching line. This development environment has unrestricted networking. The fixture accepts no shell commands, URLs or file paths from a caller.

@@ -86,6 +86,17 @@ async function verifyTransfer() {
   }
 }
 
+async function verifyWorkspace() {
+  const session = await runtime.sessions.openSession(handle);
+  try {
+    assert(session.conversation);
+    const reply = await session.conversation.send("sandbox-shelf", { idempotencyKey: "shelf" });
+    assert.equal(reply.status, "completed");
+    assert.equal(reply.text, "Shelf 19.");
+    console.log("Read selected sandbox evidence through a scoped text workspace.");
+  } finally { await runtime.sessions.closeSession(session); }
+}
+
 async function verifyReader() {
   const session = await runtime.sessions.openSession(handle);
   assert(session.conversation);
@@ -239,6 +250,7 @@ try {
   await reader.run("reader", verifyProgress);
   await reader.run("reader", verifyQuestion);
   await reader.run("reader", verifyReader);
+  await reader.run("reader", verifyWorkspace);
   await reader.run("reader", verifyTransfer);
   await reader.run("reader", () => browserScenario(runtime.sessions, handle));
   await scenario(runtime.sessions, handle);

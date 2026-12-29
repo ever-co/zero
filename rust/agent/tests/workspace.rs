@@ -269,3 +269,69 @@ fn exchange_reviewed_snapshots() {
     drop(store);
     node("reopen");
 }
+
+#[test]
+fn import_is_bounded_and_authorizes_the_whole_selection() {
+    use ever_zero_agent::workspace::read_workspace_files;
+    use std::io::Cursor;
+    let source = "\u{feff}Café 🌿";
+    let files = read_workspace_files(
+        &["b", "a"],
+        |paths| {
+            assert_eq!(paths, &["a", "b"]);
+            Ok(())
+        },
+        |_| Ok(source.as_bytes()),
+    )
+    .unwrap();
+    assert_eq!(files[0].path, "a");
+    assert_eq!(files[1].text, source);
+    let mut checks = 0;
+    assert_eq!(
+        read_workspace_files(
+            &["a"],
+            |_| {
+                checks += 1;
+                if checks == 4 {
+                    Err(Error::Denied)
+                } else {
+                    Ok(())
+                }
+            },
+            |_| Ok(source.as_bytes())
+        ),
+        Err(Error::Denied)
+    );
+    assert_eq!(
+        read_workspace_files::<&[u8]>(&["../a"], |_| Ok(()), |_| panic!()),
+        Err(Error::Invalid)
+    );
+    assert_eq!(
+        read_workspace_files::<&[u8]>(&["a"], |_| Err(Error::Closed), |_| panic!()),
+        Err(Error::Closed)
+    );
+    assert_eq!(
+        read_workspace_files::<&[u8]>(
+            &["a"],
+            |_| Ok(()),
+            |_| Err(std::io::ErrorKind::NotFound.into())
+        ),
+        Err(Error::Storage)
+    );
+    for (bytes, error) in [
+        (vec![255], Error::Invalid),
+        (vec![0], Error::Invalid),
+        (vec![1; 16_385], Error::Limit),
+    ] {
+        assert_eq!(
+            read_workspace_files(&["a"], |_| Ok(()), |_| Ok(Cursor::new(&bytes))),
+            Err(error)
+        );
+    }
+    let names: Vec<_> = (0..17).map(|i| format!("file{i}")).collect();
+    let paths: Vec<_> = names.iter().map(String::as_str).collect();
+    assert_eq!(
+        read_workspace_files(&paths, |_| Ok(()), |_| Ok(Cursor::new(vec![1; 16_384]))),
+        Err(Error::Limit)
+    );
+}

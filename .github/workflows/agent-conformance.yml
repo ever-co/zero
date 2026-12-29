@@ -102,6 +102,8 @@ jobs:
         run: |
           pnpm --filter '@ever-zero-example/agent-loopback...' --filter '@ever-zero-example/portable-app...' --filter '@ever-zero/plugin-conversation-channel...' --filter '@ever-zero/plugin-api-accounts...' --filter '@ever-zero/plugin-agent-delegation...' --filter '@ever-zero/plugin-agent-workspace...' --filter '@ever-zero/provider-ai-sdk...' --filter ever-zero-monorepo install --frozen-lockfile
           pnpm --filter '@ever-zero-example/agent-loopback^...' build
+          pnpm --filter @ever-zero/plugin-runtime-eve exec vitest run test/sandbox.test.ts
+          pnpm --filter @ever-zero-example/agent-loopback typecheck
           pnpm --filter '@ever-zero-example/portable-app^...' build
           pnpm --filter @ever-zero/runtime exec vitest run test/action-form.test.ts test/uploads.test.ts
           cargo +stable test --locked --manifest-path rust/web/Cargo.toml --features conversation --test forms --test uploads

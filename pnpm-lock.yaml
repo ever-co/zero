@@ -405,6 +405,9 @@ importers:
       '@ever-zero/plugin-agent-protocols':
         specifier: workspace:*
         version: link:../../packages/plugins/agent-protocols
+      '@ever-zero/plugin-agent-workspace':
+        specifier: workspace:*
+        version: link:../../packages/plugins/agent-workspace
       '@ever-zero/plugin-conversation-client':
         specifier: workspace:*
         version: link:../../packages/plugins/conversation-client

@@ -4,6 +4,7 @@ import type { ToolDef } from "@ever-zero/core";
 import { WorkspaceError, entries, matches, revision, snapshot, validPath, validText, version } from "./snapshot.js";
 import type { Entry } from "./snapshot.js";
 
+export { readWorkspaceFiles, type Selection, type TextSource } from "./read.js";
 export { WorkspaceError, type Entry } from "./snapshot.js";
 
 const path = z.string().max(192).refine(p => validPath(p));

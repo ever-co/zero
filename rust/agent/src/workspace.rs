@@ -1,6 +1,8 @@
 //! 069 FR-001–004. A host-owned, private collection with staged text changes.
 //! The caller authenticates the scope and checks current grants on every call.
+mod read;
 mod snapshot;
+pub use read::read_workspace_files;
 #[cfg(feature = "sqlite")]
 mod sqlite;
 use serde::{Deserialize, Serialize};

@@ -13,6 +13,7 @@
     "@ever-zero/core": "workspace:*",
     "@ever-zero/kit-html": "workspace:*",
     "@ever-zero/plugin-agent-protocols": "workspace:*",
+    "@ever-zero/plugin-agent-workspace": "workspace:*",
     "@ever-zero/plugin-conversation-client": "workspace:*",
     "@ever-zero/plugin-runtime-eve": "workspace:*",
     "@ever-zero/runtime": "workspace:*",

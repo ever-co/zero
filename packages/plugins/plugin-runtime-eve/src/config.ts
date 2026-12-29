@@ -94,6 +94,7 @@ const SANDBOX_BACKENDS: ReadonlySet<EveSandboxBackend> = new Set<EveSandboxBacke
   "just-bash",
   "docker",
   "microsandbox",
+  "custom",
   "vercel",
 ]);
 
@@ -261,7 +262,7 @@ export function parseEveConfig(options: Record<string, unknown>): EveConfig {
   if (!SANDBOX_BACKENDS.has(sandbox)) {
     throw new EveConfigError(
       `runtime.eve.sandbox "${String(options["sandbox"])}" is not a valid sandbox backend ` +
-        `(expected just-bash | docker | microsandbox | vercel).`,
+        `(expected just-bash | docker | microsandbox | custom | vercel).`,
     );
   }
 

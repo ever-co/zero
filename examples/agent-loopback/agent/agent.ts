@@ -45,6 +45,18 @@ const model = new MockLanguageModelV4({
     }
     const choose = question.includes("choose-library");
     const result = options.prompt.findLast(m => m.role === "tool");
+    const lookup = question.includes("sandbox-shelf");
+    if (lookup && !result) {
+      const tool = options.tools?.find(t => t.name === "shelf" || t.name.endsWith("__shelf"));
+      if (!tool) throw new Error("Missing local shelf lookup");
+      return {
+        stream: simulateReadableStream({ chunks: [
+          { type: "stream-start", warnings: [] },
+          { type: "tool-call", toolCallId: "local-shelf", toolName: tool.name, input: "{}" },
+          { type: "finish", finishReason: toolsDone, usage },
+        ] }),
+      };
+    }
     if (choose && !result) {
       const ask = options.tools?.find(tool => tool.name === "ask_question" || tool.name.endsWith("__ask_question"));
       if (!ask) throw new Error("Missing local question tool");
@@ -57,7 +69,8 @@ const model = new MockLanguageModelV4({
         ] }),
       };
     }
-    const reply = question.includes("steer-library") ? "Revised request."
+    const reply = lookup && JSON.stringify(result ?? "").includes("East room · shelf 19") ? "Shelf 19."
+      : question.includes("steer-library") ? "Revised request."
       : choose && JSON.stringify(result ?? "").includes("Central") ? "Central selected."
       : question.includes("reading room") ? "The reading room opens at nine."
       : question.includes("garden") ? "The garden closes at sunset." : "local-ready";

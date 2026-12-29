@@ -49,3 +49,7 @@ Use [private progress](../../../docs/specs/059-agent-operations/progress.md) on 
 [Concurrent delivery](../../../docs/specs/059-agent-operations/concurrency.md) uses the service's steering policy by default. Choose `policy: "queue"` to wait for an ordinary turn. Cancellation is turn-wide. Inspect receipts to see whether a follow-up joined a running turn.
 
 The optional callback on `respond(answers, signal, onAccepted)` receives the new provider delivery ID before the continued response is read. An application can retain it in a [private operation journal](../../../docs/specs/067-conversation-clients/guide.md).
+
+## Optional sandbox definition
+
+Use `@ever-zero/plugin-runtime-eve/sandbox` only in a service project with the provider SDK installed. The [binding guide](../../../docs/specs/069-agent-workspace/service.md) covers trusted local use, Docker, the optional Vercel Sandbox and a host-provided environment. A client cannot change an active service's isolation policy.

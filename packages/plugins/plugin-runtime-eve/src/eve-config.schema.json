@@ -87,6 +87,7 @@
             "just-bash",
             "docker",
             "microsandbox",
+            "custom",
             "vercel"
           ],
           "default": "just-bash",
