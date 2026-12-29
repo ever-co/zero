@@ -24,12 +24,11 @@ deleted, no IDs reused).
 **Completion map (as built):**
 - **Done (implemented + tested at as-built paths):** T002, T003, T007, T008, T009, T010, T011, T012,
   T013, T014, T015, T016, T017, T018, T019, T020, T021, T022, T023, T024, T025, T026, T027, T028, T029,
-  T030, T031, T032, T033, T034, T035, T036, T037, T040, T041, T043, T044, T045.
+  T030, T031, T032, T033, T034, T035, T036, T037, T040, T041, T042, T043, T044, T045.
 - **Partially done / deferred to M2 (engine home):** T001 (`@ever-zero/core` does not yet `exports`
   `./onramp`; the engine lives in `create-ever-zero` instead — tracked by T046), T004/T005/T006 (tsconfig/
   vitest exist for the as-built packages, not the planned `packages/core/src/onramp` host), T038/T039
-  (oclif/workspace wiring exists; the bare-`0` dispatcher path differs — T020/T035 cover it), T042
-  (perf assertion folded into the unit suites; standalone `classify-perf.test.ts` not separately added).
+  (oclif/workspace wiring exists; the bare-`0` dispatcher path differs — T020/T035 cover it).
 
 ---
 
@@ -151,7 +150,7 @@ deleted, no IDs reused).
 
 - **T041** [P] [DONE] Add the zero-app-code guardrail as a CI assertion — `apps/create-ever-zero/test/no-app-code.test.ts` (e2e) asserting a fresh scaffold output contains no `src/`/component/style/`*.config.ts` file and that the root config is `ever.yml` not `ever.config.ts`, wired into the `test` script so the build fails if a starter file ever leaks in (FR-004, FR-018, NFR-001/NFR-002; plan Complexity & Risks "Principle 1 is the constitutional risk to watch"). Edge case / guardrail.
 
-- **T042** [P] [PARTIAL] Add the branch-decision performance assertion in `packages/core/test/classify-perf.test.ts` — instrument `classifyDirectory` so the branch decision is a pure filesystem scan with **no model call and no network**, asserting it returns within a tight budget on a large fixture so the empty-folder → grounded-site path "feels effortless" (NFR-005, D2). Edge case / perf.
+- **T042** [P] [DONE] Guard the filesystem-only branch decision in `apps/create-ever-zero/test/classify-perf.test.ts` (NFR-005, D2). On 512 Markdown files, allow one listing per directory, at most four concurrent prefixes and at most 130 ms of virtual time with a fixed 1 ms cost per read. The scan requires no model and the test rejects fetch attempts. This measures the work in classification. Time to a live preview is tracked separately in 006 T050.
 
 - **T043** [P] [DONE] Record the six open `[NEEDS CLARIFICATION]` items as tracked TODOs at their decision sites, each linked to research.md — CL-1 overlap precedence (`packages/core/src/onramp/classify-dir.ts`, T027), CL-2 re-run over existing `.ever/` (`packages/core/src/onramp/init-in-place.ts` + `scaffold.ts`, T028/T029), CL-3 non-Next/Astro fallthrough (`packages/core/src/onramp/detect.ts`, T025), CL-4 offline / no Git host (`packages/core/src/onramp/scaffold.ts`, T028/T036), CL-5 "empty" definition (`packages/core/src/onramp/classify-dir.ts`, T027), and CL-6 eager-vs-lazy indexing + consent (`packages/core/src/onramp/autodiscover.ts`, T026). Docs/comments.
 
@@ -246,7 +245,7 @@ T023 (config-names) lands first as it has no deps; these three converge at T027 
 ```
 T040 [P]  READMEs (create-ever-zero + core/onramp)
 T041 [P]  create-ever-zero/test/no-app-code.test.ts  (zero-app-code CI guardrail)
-T042 [P]  core/test/classify-perf.test.ts
+T042 [P]  create-ever-zero/test/classify-perf.test.ts
 T043 [P]  CL-1..CL-6 NEEDS-CLARIFICATION TODOs
 T044 [P]  core/test/onramp-single-source.test.ts
 T045 [P]  core/test/autodiscover-edge.test.ts
