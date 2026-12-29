@@ -8,6 +8,7 @@ pub mod application;
 pub mod changes;
 #[cfg(feature = "conversation")]
 pub mod conversation;
+pub mod forms;
 #[cfg(feature = "sqlite")]
 pub mod ledger;
 pub mod plan;

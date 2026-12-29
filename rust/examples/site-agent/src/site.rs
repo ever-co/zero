@@ -14,6 +14,8 @@ use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use uuid::Uuid;
 
+mod questions;
+
 const TENANT: &str = "central";
 
 const MAX_BODY: usize = 65_536;
@@ -21,6 +23,7 @@ const MAX_BODY: usize = 65_536;
 struct Member {
     authorization: String,
     csrf: String,
+    question_key: std::sync::Mutex<Option<String>>,
     reader: Reader,
 }
 
@@ -117,6 +120,7 @@ impl Site {
             members.push(Member {
                 authorization,
                 csrf: Uuid::new_v4().to_string(),
+                question_key: std::sync::Mutex::new(None),
                 reader: Reader {
                     name,
                     scope,
@@ -142,6 +146,12 @@ impl Site {
         }
         let member = one(request, "authorization")
             .and_then(|value| self.members.iter().find(|m| m.authorization == value));
+        if matches!(
+            request.uri().path(),
+            "/questions" | "/questions/decision" | "/questions.css"
+        ) {
+            return self.questions(request, body, member);
+        }
         let action = match request.uri().path() {
             "/ask" => Some(ConversationAction::Send),
             "/ask/view" => Some(ConversationAction::View),

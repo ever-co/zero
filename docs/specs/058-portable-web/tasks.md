@@ -20,3 +20,5 @@
   - [x] Compare response and artifact fixtures in both languages and exercise a loopback example.
 
 - [x] T007 Exercise [site presentation](./site.md) in both languages. Validate host settings, metadata, fallback pages and redirect admission. Check stream cancellation and exported bytes.
+
+- [x] T008 Exercise [script-independent forms](./forms.md) through both application hosts.

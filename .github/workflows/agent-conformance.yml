@@ -10,6 +10,8 @@ on:
       - "docs/specs/062-rust-agent/**"
       - "docs/specs/059-agent-operations/reading-desk*"
       - "examples/agent-loopback/**"
+      - "examples/portable-app/**"
+      - "docs/specs/058-portable-web/forms*"
       - "packages/plugins/plugin-runtime-eve/**"
       - "packages/plugins/runtime-native/**"
       - "packages/plugins/provider-ai-sdk/**"
@@ -35,6 +37,8 @@ on:
       - "docs/specs/062-rust-agent/**"
       - "docs/specs/059-agent-operations/reading-desk*"
       - "examples/agent-loopback/**"
+      - "examples/portable-app/**"
+      - "docs/specs/058-portable-web/forms*"
       - "packages/plugins/plugin-runtime-eve/**"
       - "packages/plugins/runtime-native/**"
       - "packages/plugins/provider-ai-sdk/**"
@@ -90,8 +94,12 @@ jobs:
           cache: pnpm
       - name: Check both TypeScript session stores
         run: |
-          pnpm --filter '@ever-zero-example/agent-loopback...' --filter '@ever-zero/plugin-conversation-channel...' --filter '@ever-zero/plugin-api-accounts...' --filter '@ever-zero/plugin-agent-delegation...' --filter '@ever-zero/provider-ai-sdk...' --filter ever-zero-monorepo install --frozen-lockfile
+          pnpm --filter '@ever-zero-example/agent-loopback...' --filter '@ever-zero-example/portable-app...' --filter '@ever-zero/plugin-conversation-channel...' --filter '@ever-zero/plugin-api-accounts...' --filter '@ever-zero/plugin-agent-delegation...' --filter '@ever-zero/provider-ai-sdk...' --filter ever-zero-monorepo install --frozen-lockfile
           pnpm --filter '@ever-zero-example/agent-loopback^...' build
+          pnpm --filter '@ever-zero-example/portable-app^...' build
+          pnpm --filter @ever-zero/runtime exec vitest run test/action-form.test.ts
+          cargo +stable test --locked --manifest-path rust/web/Cargo.toml --test forms
+          pnpm --filter @ever-zero-example/portable-app smoke
           pnpm --filter @ever-zero/runtime-native test
           pnpm --filter @ever-zero/plugin-agent-protocols typecheck
           pnpm --filter @ever-zero/plugin-agent-protocols test
@@ -112,13 +120,14 @@ jobs:
           pnpm --filter @ever-zero/plugin-conversation-channel test
           pnpm --filter @ever-zero/plugin-conversation-client typecheck
           pnpm --filter @ever-zero/plugin-conversation-client test
-          cargo +stable test --locked --manifest-path rust/examples/site-agent/Cargo.toml -- --ignored
+          cargo +stable test --locked --manifest-path rust/examples/site-agent/Cargo.toml browser_transport_replays_against_rust -- --ignored
           pnpm --filter @ever-zero-example/agent-loopback exec tsx src/export.ts "$RUNNER_TEMP/reading-desk.json"
       - name: Bundle and mount five private clients in Chromium
         timeout-minutes: 10
         run: |
           pnpm --filter @ever-zero/plugin-conversation-client exec playwright install --with-deps chromium --only-shell
           pnpm --filter @ever-zero/plugin-conversation-client run test:browser
+          cargo +stable test --locked --manifest-path rust/examples/site-agent/Cargo.toml chromium_private_forms -- --ignored
       - name: Check the same application on native and service sessions
         timeout-minutes: 10
         run: pnpm --filter @ever-zero-example/agent-loopback start

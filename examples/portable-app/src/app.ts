@@ -1,7 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import type { DocumentArtifact } from "@ever-zero/runtime";
+import { parseActionForm, type DocumentArtifact } from "@ever-zero/runtime";
 import { guide, publicPaths } from "./guide.js";
 import { openNotebook, secret } from "./guest.js";
 import { start, type Notebook } from "./view.js";
@@ -76,12 +76,10 @@ export function application(origin: string): {
     if (request.headers.get("origin") !== origin) return reply(403, "Invalid form origin");
     if (!/^application\/x-www-form-urlencoded(?:; *charset=utf-8)?$/i.test(request.headers.get("content-type") ?? "") ||
       request.headers.has("content-encoding")) return reply(415, "Expected a form");
-    const fields = new URLSearchParams(await request.text());
     const names = path === "/ask" ? ["message", "csrf", "key"] : ["csrf"];
-    if (fields.size !== names.length || names.some(field => fields.getAll(field).length !== 1)) {
-      return reply(400, "Unexpected form fields");
-    }
-    const csrf = fields.get("csrf")!;
+    const fields = parseActionForm(new Uint8Array(await request.arrayBuffer()), names);
+    if (!fields) return reply(400, "Unexpected form fields");
+    const csrf = fields.csrf!;
     if (path === "/start") {
       const challenge = challenges.get(id);
       if (!challenge || challenge.expires <= Date.now() || challenge.csrf !== csrf) return reply(403, "Reopen the guest form");
@@ -101,7 +99,7 @@ export function application(origin: string): {
       await revoke(id);
       return redirect("/", "");
     }
-    const key = fields.get("key")!;
+    const key = fields.key!;
     if (!/^[\da-f-]{36}$/.test(key)) return reply(400, "Invalid retry key");
     const result = await visitor.send(new Request(origin + "/ask", {
       method: "POST",
@@ -109,7 +107,7 @@ export function application(origin: string): {
         origin, "content-type": "application/json", cookie: request.headers.get("cookie")!,
         "x-csrf-token": csrf, "idempotency-key": key,
       },
-      body: JSON.stringify({ message: fields.get("message") }),
+      body: JSON.stringify({ message: fields.message }),
     }));
     await result.body?.cancel();
     if (!result.ok) {

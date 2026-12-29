@@ -38,6 +38,7 @@ export { authorizeAction } from "./actions/authorize.js";
 export type { ActionAuthorization, ActionIdentity } from "./actions/authorize.js";
 export { createServerAction } from "./actions/handler.js";
 export { transferConversation, type ConversationTransfer, type TransferHost, type TransferStatus } from "./actions/transfer.js";
+export { parseActionForm } from "./actions/form.js";
 export { createConversationEndpoint, type ConversationEndpoint } from "./actions/endpoint.js";
 export { createConversationAction, type ConversationAction } from "./actions/conversation.js";
 export type { ActionAudit, ActionContext, ActionOutcome, ServerAction } from "./actions/handler.js";

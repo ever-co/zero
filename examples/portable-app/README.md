@@ -64,3 +64,5 @@ scoped session store, a shared action ledger and a private audit sink.
 [Application contract](../../docs/specs/058-portable-web/application.md) ·
 [Document routes](../../docs/specs/058-portable-web/documents.md) ·
 [Server actions](../../docs/specs/058-portable-web/actions.md)
+
+The application uses the same [bounded form parser](../../docs/specs/058-portable-web/forms.md) as the Rust reading desk. The [browser checks](../../rust/examples/site-agent/README.md#use-the-html-desk) exercise both live applications using temporary local identities.

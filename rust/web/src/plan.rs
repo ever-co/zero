@@ -202,7 +202,8 @@ impl Node {
     }
 }
 
-pub(crate) fn escape_html(value: &str) -> String {
+/// Escape plain text for host-supplied HTML text or a quoted attribute.
+pub fn escape_html(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     for c in value.chars() {
         match c {

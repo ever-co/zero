@@ -60,3 +60,17 @@ The [library site settings](../../../docs/specs/058-portable-web/library-site-v1
 After building `@ever-zero/plugin-conversation-client`, run `cargo test --locked -- --ignored` here to check private question delivery through the JavaScript action transport over loopback HTTP. The server uses an ephemeral address and a disposable reader. The test verifies replay and changed-input conflict.
 
 The server also mounts `/ask/view`, `/ask/respond` and `/ask/cancel`. Try a message beginning with `Review first: ` to request confirmation before answering. This is a practice interaction and grants no new access. The HTTP test restores a pending prompt in a new store, accepts the answer and recovers it. The listener processes one request at a time. Test interruption with concurrent workers using the [Rust web crate](../../web/README.md).
+
+## Use the HTML desk
+
+The private `/questions` page accepts the same local authorization header as `/desk`. An authenticated host must supply it on each request. The page never asks a reader to paste a credential. It displays the latest eight exchanges, handles ordinary HTML form posts and redirects to a fresh GET after each accepted change. Start a question with `Review first: ` to practice approving or declining it. Questions submitted by another client remain bound to that client for approval.
+
+To check the real forms with two temporary readers, build the TypeScript dependencies of `@ever-zero-example/portable-app` and install the browser used by the conversation client tests. Run these commands from the repository root.
+
+```sh
+pnpm --filter '@ever-zero-example/portable-app^...' build
+pnpm --filter @ever-zero/plugin-conversation-client exec playwright install chromium --only-shell
+cargo test --locked --manifest-path rust/examples/site-agent/Cargo.toml chromium_private_forms -- --ignored
+```
+
+[Form admission and privacy](../../../docs/specs/058-portable-web/forms.md)

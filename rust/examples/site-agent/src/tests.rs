@@ -364,3 +364,75 @@ fn browser_transport_replays_against_rust() {
         }
     }
 }
+
+#[test]
+fn private_browser_forms_reuse_the_authorized_conversation_action() {
+    let host = Fixture::start();
+    let form = |reader| host.request("GET", "/questions", reader, "", "");
+    form(None).private(403);
+    let initial = form(Some(0));
+    initial.private(200);
+    assert!(initial.body.contains("Ask the library"));
+    assert!(initial.headers.contains("form-action 'self'"));
+    let csrf = host.desk(0).csrf().to_owned();
+    let key = Uuid::new_v4().to_string();
+    let headers = format!(
+        "Origin: http://{}\r\nContent-Type: application/x-www-form-urlencoded\r\n",
+        host.address
+    );
+    let data = format!("message=When+does+the+garden+close%3F%20%3Cmark%3E&key={key}&csrf={csrf}");
+    let post = |reader, headers: &str, body: &str| {
+        host.request("POST", "/questions", reader, headers, body)
+    };
+    post(Some(0), "Origin: https://other.example.org\r\n", &data).private(403);
+    post(Some(0), &headers, &data.replace(&csrf, "other")).private(403);
+    post(Some(1), &headers, &data).private(403);
+    post(Some(0), &headers, &format!("{data}&%6Bey=dup")).private(400);
+    post(Some(0), &headers, &format!("{data}&role=user")).private(400);
+    post(Some(0), &headers, &data.replace("garden", "%FF")).private(400);
+    for _ in 0..2 {
+        let reply = post(Some(0), &headers, &data);
+        reply.private(303);
+        assert!(reply.headers.contains("location: /questions"));
+    }
+    post(Some(0), &headers, &data.replace("garden", "desk")).private(409);
+    let before = form(Some(0));
+    assert!(before.body.contains("&lt;mark&gt;"));
+    assert!(!before.body.contains("<mark>"));
+    assert_eq!(before.body.matches("garden closes at sunset").count(), 1);
+    assert!(!form(Some(1)).body.contains("garden closes at sunset"));
+    assert!(host.desk(0).body.contains("Questions submitted: 1"));
+    assert!(!before.body.contains(&host.credentials[0]));
+}
+
+#[test]
+#[ignore = "requires Playwright Chromium and built workspace libraries"]
+fn chromium_private_forms() {
+    let host = Fixture::start();
+    let mut child = std::process::Command::new("node")
+        .args(["--import", "tsx"])
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../../packages/plugins/conversation-client/test/browser/forms.mjs"
+        ))
+        .arg(format!("http://{}", host.address))
+        .env("TEST_READER", &host.credentials[0])
+        .env("TEST_OTHER", &host.credentials[1])
+        .spawn()
+        .unwrap();
+    let start = std::time::Instant::now();
+    loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            assert!(status.success());
+            break;
+        }
+        assert!(start.elapsed() < Duration::from_secs(110));
+        if let Some(request) = host
+            .server
+            .recv_timeout(Duration::from_millis(100))
+            .unwrap()
+        {
+            serve(&host.site, request).unwrap();
+        }
+    }
+}
