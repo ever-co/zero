@@ -138,6 +138,7 @@ Two swappable execution backends so a project/deployment can choose its compute.
 | [063-turn-composition](063-turn-composition/spec.md) | Private tool discovery and turn composition | framework | [Acceptance tasks](063-turn-composition/tasks.md) | Implemented |
 | [064-scoped-recall](064-scoped-recall/spec.md) | Scoped recall providers | framework | [Acceptance tasks](064-scoped-recall/tasks.md) | Implemented |
 | [065-api-connections](065-api-connections/spec.md) | Scoped API reads | framework | [Acceptance tasks](065-api-connections/tasks.md) | Implemented |
+| [066-conversation-channels](066-conversation-channels/spec.md) | Scoped channel delivery | framework | [Acceptance tasks](066-conversation-channels/tasks.md) | In progress |
 
 ## Suggested build order
 

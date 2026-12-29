@@ -12,6 +12,7 @@ on:
       - "examples/agent-loopback/**"
       - "packages/plugins/plugin-runtime-eve/**"
       - "packages/plugins/runtime-native/**"
+      - "packages/plugins/conversation-channel/**"
       - "packages/core/src/runtime/**"
       - ".github/workflows/agent-conformance.yml"
   pull_request:
@@ -24,6 +25,7 @@ on:
       - "examples/agent-loopback/**"
       - "packages/plugins/plugin-runtime-eve/**"
       - "packages/plugins/runtime-native/**"
+      - "packages/plugins/conversation-channel/**"
       - "packages/core/src/runtime/**"
       - ".github/workflows/agent-conformance.yml"
 
@@ -64,9 +66,12 @@ jobs:
           cache: pnpm
       - name: Check both TypeScript session stores
         run: |
-          pnpm --filter '@ever-zero-example/agent-loopback...' install --frozen-lockfile
+          pnpm --filter '@ever-zero-example/agent-loopback...' --filter '@ever-zero/plugin-conversation-channel...' install --frozen-lockfile
           pnpm --filter '@ever-zero-example/agent-loopback^...' build
           pnpm --filter @ever-zero/runtime-native test
+          pnpm --filter @ever-zero/plugin-conversation-channel build
+          pnpm --filter @ever-zero/plugin-conversation-channel typecheck
+          pnpm --filter @ever-zero/plugin-conversation-channel test
           pnpm --filter @ever-zero-example/agent-loopback exec tsx src/export.ts "$RUNNER_TEMP/reading-desk.json"
       - name: Check the same application on native and service sessions
         timeout-minutes: 10
