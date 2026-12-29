@@ -1,0 +1,19 @@
+[
+  {"path":"/","status":200,"accept":"text/html","include":["Central Library","The reading room opens at nine.","The garden closes at sunset."],"exclude":["private-marker","alice","bob","/desk"]},
+  {"path":"/desk","reader":null,"accept":"text/html","status":403,"include":[],"exclude":[]},
+  {"path":"/desk","reader":"alice","accept":"text/html","status":200,"include":["Questions submitted: 0","Reading desk for alice"],"exclude":[]},
+  {"path":"/desk","reader":"bob","accept":"text/html","status":200,"include":["Questions submitted: 0","Reading desk for bob"],"exclude":[]},
+  {"path":"/ask","reader":null,"csrf":"alice","message":"When does the reading room open? <script>private-marker</script>","status":401},
+  {"path":"/ask","reader":"alice","csrf":"bob","message":"When does the reading room open? <script>private-marker</script>","status":403},
+  {"path":"/ask","reader":"alice","csrf":"alice","message":"When does the reading room open? <script>private-marker</script>","status":200,"answer":"The reading room opens at nine."},
+  {"path":"/ask","reader":"alice","csrf":"alice","message":"When does the reading room open? <script>private-marker</script>","status":200,"answer":"The reading room opens at nine."},
+  {"path":"/ask","reader":"alice","csrf":"alice","message":"When does the garden close?","status":409},
+  {"path":"/desk","reader":"alice","accept":"text/html","status":200,"include":["Questions submitted: 1","&lt;script&gt;private-marker","The reading room opens at nine."],"exclude":["<script>"]},
+  {"path":"/desk","reader":"bob","accept":"text/html","status":200,"include":["Questions submitted: 0"],"exclude":["private-marker"]},
+  {"path":"/ask","reader":"bob","csrf":"bob","message":"When does the garden close?","status":200,"answer":"The garden closes at sunset."},
+  {"path":"/desk","reader":"bob","accept":"application/json","status":200,"include":["Questions submitted: 1","When does the garden close?","The garden closes at sunset."],"exclude":["private-marker","The reading room opens at nine."]},
+  {"path":"/desk","reader":"alice","accept":"text/markdown","status":200,"include":["Questions submitted: 1","private-marker","The reading room opens at nine."],"exclude":["When does the garden close?","The garden closes at sunset."]},
+  {"path":"/","status":200,"accept":"application/json","include":["Central Library","The reading room opens at nine.","The garden closes at sunset."],"exclude":["private-marker","alice","bob","/desk"]},
+  {"path":"/","status":200,"accept":"text/markdown","include":["Central Library","The reading room opens at nine.","The garden closes at sunset."],"exclude":["private-marker","alice","bob","/desk"]},
+  {"path":"/","status":200,"accept":"text/html","include":["Central Library","The reading room opens at nine.","The garden closes at sunset."],"exclude":["private-marker","alice","bob","/desk"]}
+]

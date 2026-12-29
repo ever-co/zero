@@ -8,6 +8,9 @@ on:
       - "rust/web/**"
       - "rust/examples/site-agent/**"
       - "docs/specs/062-rust-agent/**"
+      - "docs/specs/059-agent-operations/reading-desk*"
+      - "examples/agent-loopback/**"
+      - "packages/plugins/plugin-runtime-eve/**"
       - "packages/plugins/runtime-native/**"
       - "packages/core/src/runtime/**"
       - ".github/workflows/agent-conformance.yml"
@@ -17,6 +20,9 @@ on:
       - "rust/web/**"
       - "rust/examples/site-agent/**"
       - "docs/specs/062-rust-agent/**"
+      - "docs/specs/059-agent-operations/reading-desk*"
+      - "examples/agent-loopback/**"
+      - "packages/plugins/plugin-runtime-eve/**"
       - "packages/plugins/runtime-native/**"
       - "packages/core/src/runtime/**"
       - ".github/workflows/agent-conformance.yml"
@@ -57,6 +63,9 @@ jobs:
           cache: pnpm
       - name: Check both TypeScript session stores
         run: |
-          pnpm --filter '@ever-zero/runtime-native...' install --frozen-lockfile
-          pnpm --filter '@ever-zero/runtime-native...' build
+          pnpm --filter '@ever-zero-example/agent-loopback...' install --frozen-lockfile
+          pnpm --filter '@ever-zero-example/agent-loopback^...' build
           pnpm --filter @ever-zero/runtime-native test
+      - name: Check the same application on native and service sessions
+        timeout-minutes: 10
+        run: pnpm --filter @ever-zero-example/agent-loopback start

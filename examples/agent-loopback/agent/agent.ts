@@ -29,11 +29,14 @@ const model = new MockLanguageModelV4({
         ] }),
       };
     }
+    const question = JSON.stringify(options.prompt.findLast(m => m.role === "user")?.content ?? "");
+    const reply = question.includes("reading room") ? "The reading room opens at nine."
+      : question.includes("garden") ? "The garden closes at sunset." : "local-ready";
     return {
       stream: simulateReadableStream({ chunks: [
         { type: "stream-start", warnings: [] },
         { type: "text-start", id: "p" },
-        { type: "text-delta", id: "p", delta: "local-ready" },
+        { type: "text-delta", id: "p", delta: reply },
         { type: "text-end", id: "p" },
         { type: "finish", finishReason, usage },
       ] }),

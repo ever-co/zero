@@ -14,6 +14,6 @@ An operator can stop a worker, resume outstanding work, inspect an audit record 
 
 Experimental harness controls, workspace composition and dynamic context providers require explicit feature detection. No internal provider imports.
 
-[Native composition](../063-turn-composition/guide.md) · [Rust host](../062-rust-agent/usage.md) · [Caller identity](./caller-identity.md) · [Private session input](./conversation-input.md) · [Durable action receipts](./durable-ledger.md) · [Reply recovery](./recovery.md) · [Conversation actions](./application.md) · [Delegation](../060-agent-delegation/spec.md)
+[Reading desk](./reading-desk.md) · [Native composition](../063-turn-composition/guide.md) · [Rust host](../062-rust-agent/usage.md) · [Caller identity](./caller-identity.md) · [Private session input](./conversation-input.md) · [Durable action receipts](./durable-ledger.md) · [Reply recovery](./recovery.md) · [Conversation actions](./application.md) · [Delegation](../060-agent-delegation/spec.md)
 
 [Delivery plan](../056-portable-agent-runtime/plan.md) · [Acceptance tasks](./tasks.md)

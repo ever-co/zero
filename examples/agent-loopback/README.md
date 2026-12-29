@@ -1,6 +1,6 @@
 # Local service round trip
 
-This example runs the optional Eve provider on loopback with the real CLI, session client, local workflow store and an AI SDK test model. The probe and two readers use separate ephemeral bearers. A new random seed is generated in memory on every run. No hosted credentials or deployed services are needed.
+This example runs the optional Eve provider on loopback with the real CLI, session client, local workflow store and an AI SDK test model. The probe and each reader use separate ephemeral bearers. A new random seed is generated in memory on every run. No hosted credentials or deployed services are needed.
 
 After installing workspace dependencies and building the framework, reserve port 43117 and run the following command from the repository root.
 
@@ -9,6 +9,8 @@ pnpm --filter @ever-zero-example/agent-loopback start
 ```
 
 The check builds its own service project, opens and resumes a conversation, reads an accepted delivery without resending the message, closes it and requests a separate structured plan. Temporary service output remains in this example's ignored build directories. Run one copy at a time.
+
+The [reading desk scenario](../../docs/specs/059-agent-operations/reading-desk.md) runs 17 requests once with the native runtime and once through the service. Run `cargo test --locked --manifest-path rust/examples/site-agent/Cargo.toml` from the repository root for the Rust implementation. Both hosts check public exports before and after the readers ask private questions.
 
 An authenticated second reader tries both the existing handle and a fresh attachment by ID. The host rejects the handle and the service rejects the attachment. The original owner can still recover the reply. The demo issues test identities locally. A deployed host must authenticate callers before mapping their identity to a session. The local shell is for this controlled fixture and supplies no network isolation. See the [provider guide](../../docs/integrations/runtime-eve.md) and [application action](../../docs/specs/059-agent-operations/application.md).
 

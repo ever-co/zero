@@ -48,5 +48,7 @@ origin, grants and CSRF are checked before every delivery, including a retry.
 Only the answer returns to the client. The private desk shows the latest exchange
 and the number of submitted questions.
 
+The [reading desk scenario](../../../docs/specs/059-agent-operations/reading-desk.md) shares 17 public and private requests with the two TypeScript runtime paths.
+
 See [the acceptance contract](../../../docs/specs/062-rust-agent/site.md) for the
 scope and deployment boundaries.

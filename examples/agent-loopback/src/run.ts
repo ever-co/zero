@@ -4,6 +4,11 @@ import { createHmac, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { unwrap, type RuntimeCtx } from "@ever-zero/core";
 import { createEveRuntime } from "@ever-zero/plugin-runtime-eve";
+import { principal, reader } from "./library.js";
+import { nativeScenario, scenario } from "./scenario.js";
+
+await nativeScenario();
+console.log("Passed 17 reading desk requests with native sessions.");
 
 const token = randomUUID();
 const ctx: RuntimeCtx = {
@@ -15,15 +20,14 @@ const ctx: RuntimeCtx = {
   secret: name => name === "EVE_ROUTE_AUTH_TOKEN" ? token : undefined,
 };
 
-let principal = "reader";
 const runtime = createEveRuntime(ctx, {
-  scope: () => ({ application: "guide", tenant: "local", principal }),
+  scope: () => ({ application: "guide", tenant: "local", principal: principal() }),
   // Give each test user their own route credential. On fresh attachment we
   // deliberately exercise service membership enforcement as a second boundary.
   authorize: async actor => createHmac("sha256", token).update(actor.principal).digest("base64url"),
 });
 const handle = await runtime.boot(ctx);
-try {
+async function verifyReader() {
   const session = await runtime.sessions.openSession(handle);
   assert(session.conversation);
   const receipts: string[] = [];
@@ -37,14 +41,14 @@ try {
   assert.equal(reply.status, "completed");
   assert.equal(reply.text, "local-ready");
   assert.deepEqual(receipts, [reply.receipt]);
-  principal = "guest";
-  const refused = (error: unknown) => error instanceof Error && "status" in error &&
-    (error.status === 403 || error.status === 404);
-  await assert.rejects(session.conversation.inspect!(), refused);
-  const guest = await runtime.sessions.resumeSession(handle, session.id);
-  await assert.rejects(guest.conversation!.inspect!(), refused);
-  console.log("Rejected an existing handle and a fresh attachment for the other reader.");
-  principal = "reader";
+  await reader.run("guest", async () => {
+    const refused = (error: unknown) => error instanceof Error && "status" in error &&
+      (error.status === 403 || error.status === 404);
+    await assert.rejects(session.conversation!.inspect!(), refused);
+    const guest = await runtime.sessions.resumeSession(handle, session.id);
+    await assert.rejects(guest.conversation!.inspect!(), refused);
+    console.log("Rejected an existing handle and a fresh attachment for the other reader.");
+  });
   const resumed = await runtime.sessions.resumeSession(handle, session.id);
   const saved = await resumed.conversation?.recover?.(reply.receipt);
   assert.equal(saved?.text, reply.text);
@@ -67,6 +71,12 @@ try {
   const output = await runtime.requestFacet(handle).generate("Render the local page");
   assert.deepEqual(unwrap(output).plan, { type: "Page", props: { label: "local" } });
   console.log("Received a structured plan from an isolated render.");
+}
+
+try {
+  await reader.run("reader", verifyReader);
+  await scenario(runtime.sessions, handle);
+  console.log("Passed 17 reading desk requests with service sessions.");
 } finally {
   await runtime.teardown(handle);
 }

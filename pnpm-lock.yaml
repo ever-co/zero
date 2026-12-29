@@ -399,9 +399,18 @@ importers:
       '@ever-zero/core':
         specifier: workspace:*
         version: link:../../packages/core
+      '@ever-zero/kit-html':
+        specifier: workspace:*
+        version: link:../../packages/plugins/kit-html
       '@ever-zero/plugin-runtime-eve':
         specifier: workspace:*
         version: link:../../packages/plugins/plugin-runtime-eve
+      '@ever-zero/runtime':
+        specifier: workspace:*
+        version: link:../../packages/runtime
+      '@ever-zero/runtime-native':
+        specifier: workspace:*
+        version: link:../../packages/plugins/runtime-native
       ai:
         specifier: 7.1.21
         version: 7.1.21(zod@4.6.7)

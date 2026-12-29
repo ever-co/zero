@@ -48,6 +48,8 @@ The [reading desk](../specs/062-rust-agent/site.md) uses memory. To check a rest
 cargo test --locked --manifest-path rust/agent/Cargo.toml --all-features
 ```
 
+The [shared reading desk scenario](../specs/059-agent-operations/reading-desk.md) runs the same library visits against the Rust listener and two TypeScript runtime configurations. It checks private answers and stable public exports across all three runs.
+
 ## Choose a host
 
 | Work | TypeScript | Rust |

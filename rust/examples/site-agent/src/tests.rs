@@ -238,3 +238,98 @@ fn no_listener_outside_loopback_or_shared_credentials() {
         .is_err()
     );
 }
+
+// 059 T005. These requests are also executed by the TypeScript application
+// against the native session store and a separately running service.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Step {
+    path: String,
+    reader: Option<String>,
+    accept: Option<String>,
+    csrf: Option<String>,
+    message: Option<String>,
+    status: u16,
+    answer: Option<String>,
+    #[serde(default)]
+    include: Vec<String>,
+    #[serde(default)]
+    exclude: Vec<String>,
+}
+
+fn index(name: &str) -> usize {
+    match name {
+        "alice" => 0,
+        "bob" => 1,
+        _ => panic!("unknown reader"),
+    }
+}
+
+#[test]
+fn shared_reading_desk_scenario() {
+    let host = Fixture::start();
+    let export =
+        || serde_json::to_string(&host.site.documents.export_static(&["/"]).unwrap()).unwrap();
+    let before = export();
+    let mut tokens = [None, None];
+    let steps: Vec<Step> = serde_json::from_str(include_str!(
+        "../../../../docs/specs/059-agent-operations/reading-desk-v1.json"
+    ))
+    .unwrap();
+    assert_eq!(steps.len(), 17);
+    for step in steps {
+        let actor = step.reader.as_deref().map(index);
+        let reply = if step.path == "/ask" {
+            let csrf = tokens[index(step.csrf.as_deref().unwrap())]
+                .as_deref()
+                .unwrap();
+            let body = serde_json::json!({"message":step.message.unwrap()});
+            host.request(
+                "POST",
+                "/ask",
+                actor,
+                &host.headers(csrf),
+                &body.to_string(),
+            )
+        } else {
+            let headers = format!("Accept: {}\r\n", step.accept.as_deref().unwrap());
+            host.request("GET", &step.path, actor, &headers, "")
+        };
+        if step.path == "/" {
+            assert_eq!(reply.status, step.status);
+            assert!(reply.headers.contains("cache-control: no-cache"));
+            assert!(!reply.headers.contains("x-csrf-token:"));
+        } else {
+            reply.private(step.status);
+        }
+        if reply.status == 200 && step.path == "/desk" {
+            tokens[actor.unwrap()] = Some(reply.csrf().to_owned());
+        }
+        if let Some(media) = step.accept
+            && reply.status == 200
+        {
+            assert!(reply.headers.contains(&format!("content-type: {media}")));
+        }
+        if let Some(answer) = step.answer {
+            assert_eq!(
+                serde_json::from_str::<serde_json::Value>(&reply.body).unwrap(),
+                serde_json::json!({"status":"completed","text":answer})
+            );
+        }
+        for item in step.include {
+            assert!(reply.body.contains(&item), "missing {item}");
+        }
+        for item in step.exclude {
+            assert!(!reply.body.contains(&item), "unexpected {item}");
+        }
+    }
+    assert!(host.site.documents.export_static(&["/", "/desk"]).is_err());
+    let after = export();
+    assert_eq!(before, after);
+    for forbidden in ["private-marker", "/desk", "alice", "bob"]
+        .into_iter()
+        .chain(tokens.iter().map(|t| t.as_deref().unwrap()))
+    {
+        assert!(!after.contains(forbidden));
+    }
+}
