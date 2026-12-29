@@ -1,0 +1,52 @@
+# Library site and reading desk
+
+This loopback application serves a public article, a personal reading desk and
+a question endpoint from the local Rust web and agent crates. It answers by
+finding the most relevant sentence in the article. Conversations reset when
+the process exits. No account or model download is needed.
+
+Run from this directory with stable Rust.
+
+```sh
+cargo test --locked
+cargo run --locked -- export
+cargo run --locked
+```
+
+The server listens only on `http://127.0.0.1:8081`. Open the home page to see
+the article. The export command writes a public artifact to stdout and opens
+no listener. The test suite also exercises private requests with temporary
+reader identities on a loopback port.
+
+## Try a private conversation
+
+The optional `SITE_AGENT_ALICE` and `SITE_AGENT_BOB` environment variables
+enable two local readers. Set distinct, random values of 32 to 128 ASCII
+letters or digits in the server and corresponding client environments before
+starting the example. Unconfigured readers stay disabled. Use fresh demo
+values only. Keep the listener local and avoid logging credentials or private
+responses.
+
+In a PowerShell client with `SITE_AGENT_ALICE` set, run the following.
+
+```powershell
+$origin = 'http://127.0.0.1:8081'
+$auth = @{ Authorization = "Bearer $env:SITE_AGENT_ALICE" }
+$desk = Invoke-WebRequest "$origin/desk" -Headers $auth
+$headers = $auth.Clone()
+$headers['Origin'] = $origin
+$headers['X-CSRF-Token'] = @($desk.Headers['X-CSRF-Token'])[0]
+$headers['Idempotency-Key'] = [guid]::NewGuid().ToString()
+$question = @{ message = 'When does the reading room open?' } | ConvertTo-Json
+Invoke-RestMethod "$origin/ask" -Method Post -Headers $headers -ContentType 'application/json' -Body $question
+(Invoke-WebRequest "$origin/desk" -Headers $auth).Content
+```
+
+Use the same key for an identical retry. Start a new question with a new key.
+The request body never selects a reader, tenant, provider or session. Authentication,
+origin, grants and CSRF are checked before every delivery, including a retry.
+Only the answer returns to the client. The private desk shows the latest exchange
+and the number of submitted questions.
+
+See [the acceptance contract](../../../docs/specs/062-rust-agent/site.md) for the
+scope and deployment boundaries.

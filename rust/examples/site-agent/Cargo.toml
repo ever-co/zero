@@ -1,0 +1,16 @@
+[package]
+name = "ever-zero-site-agent"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+description = "Loopback library website with scoped in-process question answering"
+
+[dependencies]
+ever-zero-web = { path = "../../web" }
+ever-zero-agent = { path = "../../agent" }
+http = "1.6.0"
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tiny_http = "0.12.2"
+uuid = { version = "1.30.0", features = ["v4"] }
