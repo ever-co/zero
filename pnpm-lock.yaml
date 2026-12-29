@@ -1339,9 +1339,6 @@ importers:
       '@ever-zero/runtime':
         specifier: workspace:*
         version: link:../../runtime
-      eve:
-        specifier: '*'
-        version: 1.28.0(ai@7.1.21(zod@4.6.7))(react@19.3.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
     devDependencies:
       '@types/node':
         specifier: ^26.6.12
@@ -1349,6 +1346,9 @@ importers:
       ai:
         specifier: ^7.1.21
         version: 7.1.21(zod@4.6.7)
+      eve:
+        specifier: 1.30.0
+        version: 1.30.0(ai@7.1.21(zod@4.6.7))(react@19.3.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -1418,6 +1418,9 @@ importers:
 
   packages/plugins/proto-mcp:
     dependencies:
+      '@ever-zero/catalog':
+        specifier: workspace:*
+        version: link:../catalog
       '@ever-zero/core':
         specifier: workspace:*
         version: link:../../core
@@ -7646,8 +7649,8 @@ packages:
     resolution: {integrity: sha512-EzV94NYKoO09GLXGjXj9JIlXijVck4ONSr5wiCWDvhsvj5jxSrzTmRU/9C1DyB6uToszLs8aifA6NQ7lEQdvFw==}
     engines: {node: '>= 0.8'}
 
-  eve@1.28.0:
-    resolution: {integrity: sha512-pI3tiwDiAIF/OEmhbvOdkmdG5IjzHEIGVNtiBqzbs6x9hm9TgUdkvuMIsBQY1k9nASjcZSt2dl1ioGYzKzQ++Q==}
+  eve@1.30.0:
+    resolution: {integrity: sha512-Bizhe+wsKyCpUZrQERtIO2hd6XxXj33WHslQ+FE0rFogVtonjJ3O9srix7CRKaUthl6wZPrJEP24lLLiI3CP+Q==}
     engines: {node: '>=24'}
     hasBin: true
     peerDependencies:
@@ -18672,7 +18675,7 @@ snapshots:
       '@types/node': 26.6.12
       require-like: 0.1.2
 
-  eve@1.28.0(ai@7.1.21(zod@4.6.7))(react@19.3.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1)):
+  eve@1.30.0(ai@7.1.21(zod@4.6.7))(react@19.3.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1)):
     dependencies:
       '@opentelemetry/api': 1.10.0
       ai: 7.1.21(zod@4.6.7)

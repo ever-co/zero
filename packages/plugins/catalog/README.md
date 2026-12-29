@@ -121,3 +121,7 @@ spec `027-agentic-primitives`.
 ## License
 
 [Apache-2.0](../../../LICENSE).
+
+## Optional integrations
+
+`listIntegrations(query?)` searches by provider name or qualified ID. `resolveIntegration(id)` requires an exact match and returns the installation mode. `integrationEndpoint(id, shop?)` returns the HTTPS endpoint for an MCP connection. A shop is a single DNS label. Catalog reads are offline and grant no network access. See the [integration guide](../../../docs/specs/057-optional-integrations/guide.md).

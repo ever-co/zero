@@ -335,3 +335,7 @@ Spec: `docs/specs/002-core-contracts/`.
 ## License
 
 [Apache-2.0](../../LICENSE).
+
+## Interactive sessions
+
+An optional `Session.conversation` belongs to the same caller and lifetime as `Session.facet`. The latter produces structured render plans. Use conversational controls for plain replies, pending questions and targeted cancellation. Check optional capabilities before enabling actions. Authorize the caller before opening a handle. Never turn untrusted text into markup or use a session ID as authentication.

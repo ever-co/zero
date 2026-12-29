@@ -1,0 +1,191 @@
+# Install and use an optional integration
+
+Start with `0 integrations list`. This offline command returns the ID, display name, group, installation mode and MCP endpoint when applicable. Use the complete ID to distinguish, for example, a chat channel from an API connection with the same name.
+
+```sh
+0 integrations list memory
+0 integrations plan channel/slack
+0 integrations install channel/slack --project ../agent-build
+```
+
+The last command targets a trusted, separate provider workspace that declares and has installed the optional Eve provider (1.30.0 or a compatible later 1.x release). Use a single-agent build project. Keep the facts tree, source templates and provider build projects separate. Review each plan before installation. The provider installer can write files and install dependencies. It runs without a shell or inherited application tokens, with interactive setup disabled. Inspect its generated changes, dependency lock and required host grants before building. For accounts, callbacks or billing, complete setup separately with the service operator. A successful install is not evidence that the remote account is connected.
+
+An exit code of 2 means setup needs a decision or a separate workflow. Inspect the plan again. Do not retry with blanket approval. The web template uses the pinned scaffold command printed as pnpm arguments. Run it in an empty web development workspace. The video extension is distributed from a source workspace. Review its dependency graph before linking `@mux/eve-video` and mounting it in the agent project. Configure `MUX_TOKEN_ID` and `MUX_TOKEN_SECRET` through the secret store. Keep approval for asset creation and asynchronous jobs. Neither path copies application code into the data repo.
+
+## Direct protocol connections
+
+A host can choose the outbound adapter from `@ever-zero/proto-mcp` without installing a service runtime. Supply specific host and tool grants, a named credential resolver and an authorization decision for the exact call. The example uses host-owned functions and an operator-verified tool ID.
+
+```ts
+import { callIntegration } from "@ever-zero/proto-mcp";
+
+const result = await callIntegration({
+  integration: "connection/linear",
+  hosts: ["mcp.linear.app"],
+  tools: [approvedTool],
+  credential: { name: "ISSUE_TOKEN", resolve: resolveSecret },
+  authorize: request => policy.allows(principal, request),
+}, approvedTool, validatedInput, signal);
+```
+
+The SDK negotiates Streamable HTTP. A call has its own client, deadline and teardown. No result is trusted markup. Missing grants or credentials fail before invocation. Hosts must implement their own user authorization, rate limits, valid access-token lifecycle and audit. Omit the credential only for a public endpoint. A shop-specific endpoint requires a single DNS label in `shop`. Some endpoints require a service-specific OAuth flow, account selection, headers or additional scopes. Use the provider project for managed authorization or a protocol other than MCP. Direct mode does not silently launch an OAuth flow.
+
+## Inventory
+
+The following IDs identify 135 optional choices. The provider registry handles 133. Two use separate setup procedures as described above. Run `0 integrations list <name>` for the display name and endpoint. For a new provider, verify its package, ID, destination, scopes and failure modes, add a catalog row and test how it is installed. Adding a display name alone cannot enable a capability.
+
+### Channel
+
+- AgentPhone — `channel/chat-sdk-agentphone`
+- Beeper — `channel/chat-sdk-beeper`
+- Blooio — `channel/blooio`
+- Dial — `channel/chat-sdk-dial`
+- Discord — `channel/discord`
+- GitHub — `channel/github`
+- Gmail — `channel/chat-sdk-gmail`
+- Google Chat — `channel/chat-sdk-gchat`
+- Inkbox — `channel/chat-sdk-inkbox`
+- Kapso — `channel/chat-sdk-kapso`
+- Lark / Feishu — `channel/chat-sdk-lark`
+- Linear Agent — `channel/linear`
+- Linq — `channel/linq`
+- Liveblocks — `channel/chat-sdk-liveblocks`
+- Messenger — `channel/chat-sdk-messenger`
+- Microsoft Teams — `channel/teams`
+- Novu — `channel/chat-sdk-novu`
+- Photon — `channel/photon-imessage`
+- Resend — `channel/chat-sdk-resend`
+- Sendblue — `channel/chat-sdk-sendblue`
+- Slack — `channel/slack`
+- Telegram — `channel/telegram`
+- Twilio — `channel/twilio`
+- Velt — `channel/chat-sdk-velt`
+- Web Chat — `channel/web`
+- WhatsApp — `channel/chat-sdk-whatsapp`
+- X — `channel/chat-sdk-x`
+- Zernio — `channel/chat-sdk-zernio`
+- assistant-ui — `channel/assistant-ui` (web scaffold)
+
+### Connection
+
+- Agentcard — `connection/agentcard`
+- Airtable — `connection/airtable`
+- Attio — `connection/attio`
+- Bitly — `connection/bitly`
+- Brex — `connection/brex`
+- Bright Data — `connection/brightdata`
+- Browser Use — `connection/browser-use`
+- Candid — `connection/candid`
+- ClickHouse — `connection/clickhouse`
+- Cloudflare — `connection/cloudflare`
+- Cloudinary — `connection/cloudinary`
+- Coda — `connection/coda`
+- Context7 — `connection/context7`
+- DataForSEO — `connection/dataforseo`
+- Datadog — `connection/datadog`
+- Egnyte — `connection/egnyte`
+- Embat — `connection/embat`
+- Exa — `connection/exa`
+- FLORA — `connection/flora`
+- Firecrawl — `connection/firecrawl`
+- Fireflies — `connection/fireflies`
+- Fly.io — `connection/fly`
+- GitLab — `connection/gitlab`
+- Honeycomb — `connection/honeycomb`
+- Hugging Face — `connection/hugging-face`
+- Inkbox — `connection/inkbox`
+- Jira — `connection/jira`
+- Keenable — `connection/keenable`
+- Klaviyo — `connection/klaviyo`
+- Linear — `connection/linear`
+- Local Falcon — `connection/local-falcon`
+- Make — `connection/make`
+- Manufact — `connection/manufact`
+- Mem0 — `connection/mem0`
+- Miro — `connection/miro`
+- Mixpanel — `connection/mixpanel`
+- Natural — `connection/natural`
+- Neon — `connection/neon`
+- Netlify — `connection/netlify`
+- Notion — `connection/notion`
+- O'Reilly — `connection/oreilly`
+- Parallel — `connection/parallel`
+- PlanetScale — `connection/planetscale`
+- PostHog — `connection/posthog`
+- Postman — `connection/postman`
+- Razorpay — `connection/razorpay`
+- Resend — `connection/resend`
+- Sanity — `connection/sanity`
+- Search1API — `connection/search1api`
+- Sent — `connection/sent`
+- Sentry — `connection/sentry`
+- Shopify — `connection/shopify`
+- Similarweb — `connection/similarweb`
+- SpecStream — `connection/specstream`
+- Stacktree — `connection/stacktree`
+- Stripe — `connection/stripe`
+- Supabase — `connection/supabase`
+- Tavily — `connection/tavily`
+- TickTick — `connection/ticktick`
+- Ticket Tailor — `connection/ticket-tailor`
+- TinyFish — `connection/tinyfish`
+- Tinybird — `connection/tinybird`
+- Todoist — `connection/todoist`
+- Upstash — `connection/upstash`
+- Vercel — `connection/vercel`
+- Waydock — `connection/waydock`
+- Webflow — `connection/webflow`
+- Wix — `connection/wix`
+- Zapier — `connection/zapier`
+- Zomato — `connection/zomato`
+- context.dev — `connection/context`
+- incident.io — `connection/incident-io`
+
+### Extension
+
+- BlitzReels — `extension/blitzreels`
+- Browserbase — `extension/browserbase`
+- Code — `extension/code`
+- GitHub Tools — `extension/github-tools`
+- Jetty — `extension/jetty`
+- KERNEL — `extension/kernel`
+- Link — `extension/link`
+- Mux Video — `extension/mux-video` (reviewed source)
+- Nimble — `extension/nimble`
+- Sanity Context — `extension/sanity-context`
+- Self-Improvement — `extension/self-improvement`
+- Vercel Board — `extension/board`
+- agent-browser — `extension/agent-browser`
+- agent-desktop — `extension/agent-desktop`
+
+### Memory
+
+- File memory — `memory/file`
+- Hindsight — `memory/hindsight`
+- Kybernesis Arcana — `memory/arcana`
+- Memanto — `memory/memanto`
+- Supermemory — `memory/supermemory`
+- Upstash AgentKit — `memory/upstash-agentkit`
+- claude-mem — `memory/claude-mem`
+- memco — `memory/memco`
+
+### Instrumentation
+
+- Arize — `instrumentation/arize`
+- Braintrust — `instrumentation/braintrust`
+- Datadog — `instrumentation/datadog`
+- Honeycomb — `instrumentation/honeycomb`
+- Jaeger — `instrumentation/jaeger`
+- Laminar — `instrumentation/laminar`
+- LangSmith — `instrumentation/langsmith`
+- Langfuse — `instrumentation/langfuse`
+- Oodle — `instrumentation/oodle`
+- PostHog — `instrumentation/posthog`
+- Raindrop — `instrumentation/raindrop`
+- Sentry — `instrumentation/sentry`
+
+## Switching backends
+
+- Choose a scoped SQLite, Redis or private object store in the inference adapter. Scope each handle to the authenticated application, tenant and principal. Do not let a prompt supply the namespace.
+- Choose execution independently through [the sandbox contract](../054-server-sandbox-providers/spec.md). An isolated host must support every requested policy limit. Keep the local default unless a reviewed job requires more.
+- Use [the capability map](../056-portable-agent-runtime/capabilities.md) to check which behavior depends on service configuration. The service registry is only one possible installer. It is not loaded by the kernel on every request.

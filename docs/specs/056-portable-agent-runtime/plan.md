@@ -2,6 +2,8 @@
 
 A project should serve a stable URL, expose the same facts to a machine and continue a private conversation without moving business logic into a hosting provider. TypeScript remains the reference. Rust consumes the same contract and test vectors. A capability is portable only once a second implementation passes the same tests.
 
+See the [capability map](./capabilities.md) for provider ownership and failure cases.
+
 ## Starting point and acceptance gates
 
 | Area | Existing boundary and gap | Delivery gate |

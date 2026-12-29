@@ -100,7 +100,7 @@ export function createAttachedService(options: AttachOptions): EveServiceSupervi
       if (readiness.state !== "ready") {
         // Fail loud; do NOT record a base URL for an unreachable service (no fabricated ready).
         throw new Error(
-          `@ever-zero/plugin-runtime-eve: ${config.mode} run mode — the Eve service at ${baseUrl} ` +
+          `@ever-zero/plugin-runtime-eve: ${config.mode} run mode — the Eve service ` +
             `(from ${baseUrlSecretName}) is ${readiness.state}: ${readiness.reason}. Nothing is ` +
             `spawned and no URL is fabricated (FR-007).`,
         );

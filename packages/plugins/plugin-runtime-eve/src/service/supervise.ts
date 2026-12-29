@@ -120,9 +120,14 @@ export function createSupervisedService(options: SuperviseOptions): EveServiceSu
   /** Build the child env: the parent env PLUS the by-name model/route secrets (resolved, never inlined). */
   function childEnv(): Record<string, string> {
     const env: Record<string, string> = {};
-    for (const [k, v] of Object.entries(process.env)) {
-      if (typeof v === "string") env[k] = v;
+    // Do not hand unrelated credentials or NODE_OPTIONS to a child.
+    for (const key of ["PATH", "SystemRoot", "TEMP", "TMP", "TMPDIR", "LANG", "PATHEXT"]) {
+      const value = process.env[key];
+      if (value) env[key] = value;
     }
+    const target = new URL(baseUrl);
+    env.PORT = target.port || "43117";
+    env.HOST = "127.0.0.1";
     const modelKey = resolveSecret(MODEL_KEY_SECRET);
     if (modelKey !== undefined) env[MODEL_KEY_SECRET] = modelKey;
     const routeToken = resolveSecret(ROUTE_AUTH_SECRET);
@@ -152,9 +157,10 @@ export function createSupervisedService(options: SuperviseOptions): EveServiceSu
       const env = childEnv();
       const spawnOpts = { cwd: projectDir, env };
 
+      const listen = ["--host", "127.0.0.1", "--port", env.PORT!];
       if (options.dev === true) {
         // Development: a single long-lived `eve dev` watch (build+serve+reload in one).
-        longLived = spawn(eveBin, ["dev"], spawnOpts);
+        longLived = spawn(eveBin, ["dev", ...listen], spawnOpts);
       } else {
         // Production: `eve build` to completion, THEN a long-lived `eve start`.
         try {
@@ -163,7 +169,7 @@ export function createSupervisedService(options: SuperviseOptions): EveServiceSu
           reap();
           throw err;
         }
-        longLived = spawn(eveBin, ["start"], spawnOpts);
+        longLived = spawn(eveBin, ["start", ...listen], spawnOpts);
       }
 
       // Fail loud if the long-lived child crashes before/while we wait for health.
@@ -172,7 +178,9 @@ export function createSupervisedService(options: SuperviseOptions): EveServiceSu
         if (!reaped) exited = { code, signal };
       });
 
-      const client = await makeClient({ baseUrl, authHeaders: this.authHeaders() });
+      const client = await Promise.resolve()
+        .then(() => makeClient({ baseUrl, authHeaders: this.authHeaders() }))
+        .catch((error: unknown) => { reap(); throw error; });
       const readiness = await waitForHealthy(client, {
         baseUrl,
         ...(options.readiness?.maxAttempts === undefined
@@ -183,7 +191,7 @@ export function createSupervisedService(options: SuperviseOptions): EveServiceSu
           : { intervalMs: options.readiness.intervalMs }),
       });
 
-      if (readiness.state !== "ready") {
+      if (readiness.state !== "ready" || exited !== undefined) {
         reap();
         const spawnTarget = `${eveBin} ${options.dev === true ? "dev" : "start"}`;
         const crashed =
@@ -195,7 +203,7 @@ export function createSupervisedService(options: SuperviseOptions): EveServiceSu
         throw new Error(
           `@ever-zero/plugin-runtime-eve: subprocess run mode — the supervised Eve service never became ` +
             `healthy at ${baseUrl}${crashed}; spawn target \`${spawnTarget}\` (cwd ${projectDir}). ` +
-            `Reason: ${readiness.reason}.`,
+            `Reason: ${readiness.state === "ready" ? "exited" : readiness.reason}.`,
         );
       }
     },

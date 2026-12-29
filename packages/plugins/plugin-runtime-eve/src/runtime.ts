@@ -73,7 +73,7 @@ import {
   type SuperviseReadinessOptions,
 } from "./service/supervise.js";
 import { createAttachedService } from "./service/attach.js";
-import type { EveClientApi, EveClientOptions } from "./service/eve-client.js";
+import type { EveClientApi, EveClientOptions, EveSession } from "./service/eve-client.js";
 import { loadEveClient } from "./service/eve-client.js";
 
 /**
@@ -153,8 +153,13 @@ function injectedDeps(options: Record<string, unknown>): InjectedServiceDeps {
  */
 async function defaultSpawn(): Promise<InjectedSpawn> {
   const { spawn } = await import("node:child_process");
-  return (command, args, opts): SpawnedChild => {
-    const child = spawn(command, [...args], {
+  const { createRequire } = await import("node:module");
+  const { resolve, dirname } = await import("node:path");
+  return (_command, args, opts): SpawnedChild => {
+    // Resolve the installed peer directly, including on Windows where .cmd needs a shell.
+    const project = createRequire(resolve(opts.cwd ?? ".", "package.json"));
+    const cli = resolve(dirname(project.resolve("eve/package.json")), "bin", "eve.js");
+    const child = spawn(process.execPath, [cli, ...args], {
       ...(opts.cwd === undefined ? {} : { cwd: opts.cwd }),
       ...(opts.env === undefined ? {} : { env: { ...opts.env } }),
       stdio: "inherit",
@@ -163,7 +168,8 @@ async function defaultSpawn(): Promise<InjectedSpawn> {
       ...(child.pid === undefined ? {} : { pid: child.pid }),
       kill: (signal?: NodeJS.Signals): boolean => child.kill(signal),
       on: (event, listener): void => {
-        child.on(event, (code: number | null, signal: NodeJS.Signals | null) => {
+        child.once("error", () => listener(1, null));
+        child.once(event, (code: number | null, signal: NodeJS.Signals | null) => {
           listener(code, signal);
         });
       },
@@ -262,12 +268,16 @@ export class EveRuntimeProvider implements EveRuntime {
     }
 
     // Resolve the running client ONCE against the now-reachable origin (the request facet reuses it).
-    this.client = await makeClient({
-      baseUrl: this.supervisor.baseUrl,
-      ...(Object.keys(this.supervisor.authHeaders()).length === 0
-        ? {}
-        : { authHeaders: this.supervisor.authHeaders() }),
-    });
+    try {
+      const authHeaders = this.supervisor.authHeaders();
+      this.client = await makeClient({
+        baseUrl: this.supervisor.baseUrl,
+        ...(Object.keys(authHeaders).length ? { authHeaders } : {}),
+      });
+    } catch (error) {
+      await this.supervisor.stop();
+      throw error;
+    }
 
     // Observability (FR-015): record which runtime is active + the run mode once the service is up.
     // The base URL is a non-secret origin (already echoed in the handle); no secret VALUE is emitted.
@@ -338,15 +348,18 @@ export class EveRuntimeProvider implements EveRuntime {
     openSession: async (h, id): Promise<Session> => {
       void h;
       const eveSession = await this.requireClient().createSession(id);
-      return this.toSession(eveSession.id);
+      return this.toSession(eveSession);
     },
     resumeSession: async (h, id): Promise<Session> => {
       void h;
       const eveSession = await this.requireClient().createSession(id);
-      return this.toSession(eveSession.id);
+      return this.toSession(eveSession);
     },
-    closeSession: async (_s): Promise<void> => {
-      // The narrow `eve/client` surface has no explicit close; durable sessions persist on the Eve side.
+    closeSession: async (session): Promise<void> => {
+      const current = this.opened.get(session);
+      if (!current) return;
+      await current.end?.();
+      this.opened.delete(session);
     },
   };
 
@@ -445,12 +458,32 @@ export class EveRuntimeProvider implements EveRuntime {
   }
 
   /** Build a 035 `Session` whose per-turn facet is the request facet scoped to the running client. */
-  private toSession(id: string): Session {
-    return {
-      id,
-      durable: true, // Eve sessions survive restarts (honest detail; capabilities report durable).
-      facet: createEveRequestFacet(() => this.requireClient()),
+  private readonly opened = new WeakMap<Session, EveSession>();
+
+  private toSession(handle: EveSession): Session {
+    const client = this.requireClient();
+    const check = () => {
+      if (this.requireClient() !== client || !this.opened.has(session)) {
+        throw new Error("Session is no longer open on this runtime.");
+      }
+      return client;
     };
+    const controls = handle.controls;
+    const session: Session = {
+      id: handle.id,
+      durable: true,
+      facet: createEveRequestFacet(check, handle),
+      ...(controls ? { conversation: {
+        send: async (...args) => { check(); return controls.send(...args); },
+        respond: async (...args) => { check(); return controls.respond(...args); },
+        cancel: async (...args) => { check(); return controls.cancel(...args); },
+        ...(controls.compact && { compact: async () => { check(); await controls.compact!(); } }),
+        ...(controls.clear && { clear: async () => { check(); await controls.clear!(); } }),
+        ...(controls.prewarm && { prewarm: async () => { check(); await controls.prewarm!(); } }),
+      } } : {}),
+    };
+    this.opened.set(session, handle);
+    return session;
   }
 }
 

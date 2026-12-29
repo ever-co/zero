@@ -18,9 +18,9 @@
  *     (REAL temp-dir write) + the `loadEveClient` default makeClient arrow.
  */
 
-import { chmod, copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
@@ -385,46 +385,17 @@ describe("trace — looksLikeSecretValue passes through non-secret-shaped values
 // node:fs write + the loadEveClient default makeClient arrow.
 // ===========================================================================
 
-/** Make a temp `eve` binary (a copy of the current node executable) discoverable on PATH. */
-async function withRealEveBinary(): Promise<{ binDir: string; cleanup: () => Promise<void> }> {
-  const binDir = await mkdtemp(join(tmpdir(), "eve-bin-"));
-  // On Windows the bare `eve` resolves to `eve.exe`/`eve.cmd`; elsewhere an executable `eve` script.
-  const isWin = process.platform === "win32";
-  const evePath = join(binDir, isWin ? "eve.exe" : "eve");
-  await copyFile(process.execPath, evePath);
-  if (!isWin) await chmod(evePath, 0o755);
-  const prevPath = process.env.PATH ?? "";
-  process.env.PATH = `${binDir}${delimiter}${prevPath}`;
-  return {
-    binDir,
-    cleanup: async (): Promise<void> => {
-      process.env.PATH = prevPath;
-      // The reaped `eve start` (a copy of node) may briefly keep the exe handle open on Windows; retry
-      // the temp-dir removal a few times before giving up (best-effort — it is an OS tmp dir either way).
-      for (let attempt = 0; attempt < 10; attempt += 1) {
-        try {
-          await rm(binDir, { recursive: true, force: true });
-          return;
-        } catch {
-          await new Promise((r) => setTimeout(r, 100));
-        }
-      }
-    },
-  };
-}
-
 describe("runtime — production defaults exercise REAL node:child_process spawn + REAL node:fs write", () => {
   it("subprocess boot runs REAL `eve build`/`eve start` node subprocesses via the default spawn + persists via the default fs writer", async () => {
-    // Drive the PRODUCTION path: NO injected `spawn`, NO injected `writeArtifact`. We make `eve` resolve
-    // to a copy of the current node binary on PATH; the supervised `eve build` runs a REAL node `build`
-    // script (exits 0) and `eve start` runs a REAL long-lived node `start` script. A fake materialization
-    // engine + the REAL default node:fs writer persist a produced artifact into a REAL temp codegen dir.
-    // We inject only the CLIENT (creds-free) so health is ready without a real eve service.
+    // An operator-owned project supplies its own CLI. Exercise real node subprocesses
+    // and filesystem writes without changing PATH or contacting a model provider.
     const proj = await mkdtemp(join(tmpdir(), "eve-proj-"));
-    const eve = await withRealEveBinary();
     try {
-      // The supervisor spawns `eve build` / `eve start` with cwd = projectDir; `eve` is node, so its
-      // first arg is treated as a script path → REAL trivial node subprocesses run from these files.
+      const provider = join(proj, "node_modules", "eve");
+      await mkdir(join(provider, "bin"), { recursive: true });
+      await writeFile(join(provider, "package.json"), JSON.stringify({ name: "eve", version: "1.30.0" }));
+      await writeFile(join(provider, "bin", "eve.js"),
+        "require(process.cwd() + '/' + process.argv[2]);\n");
       await writeFile(join(proj, "build"), "process.exit(0);\n");
       // The long-lived `start` stays up but exits PROMPTLY on SIGTERM so dispose() releases the exe handle.
       await writeFile(
@@ -487,7 +458,6 @@ describe("runtime — production defaults exercise REAL node:child_process spawn
       // Give the reaped child a moment to exit + release the exe handle before tmp cleanup (Windows).
       await new Promise((r) => setTimeout(r, 150));
     } finally {
-      await eve.cleanup();
       await rm(proj, { recursive: true, force: true }).catch(() => undefined);
     }
   }, 30000);
