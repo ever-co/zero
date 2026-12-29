@@ -1,0 +1,68 @@
+:root {
+  color-scheme: light;
+  --ink: #1e302d;
+  --muted: #50635c;
+  --pine: #135c46;
+  --rule: #cdd7cf;
+  --paper: #f9f8f2;
+  font: 16px/1.5 system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+  font-variant-numeric: tabular-nums;
+}
+* { box-sizing: border-box }
+body { margin: 0 auto; max-width: 1088px; padding: 0 32px }
+nav, footer, .actions, .trail {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+nav { padding: 20px 0; border-bottom: 1px solid var(--rule) }
+nav > a:first-child { color: var(--ink); font: 24px Georgia, serif; text-decoration: none }
+a { color: var(--pine); text-underline-offset: 4px }
+main { margin: 64px 0 40px }
+h1, h2, p, figure, ol { margin: 0 }
+h1, h2 { font: 400 56px/1.08 Georgia, serif; text-wrap: balance }
+h2 { font-size: 32px }
+p { color: var(--muted); line-height: 1.65; max-width: 64ch; margin-top: 12px }
+p, li { overflow-wrap: anywhere }
+main header p { font-size: 18px }
+figure { margin: 40px 0 }
+svg { display: block; width: 100%; color: var(--pine) }
+figcaption, footer { font-size: 14px; color: var(--muted) }
+figcaption { border-top: 1px solid var(--pine); padding-top: 8px }
+.trail { border-top: 1px solid var(--rule); padding: 20px 0; font-size: 20px; text-decoration: none }
+.trail strong { font-weight: 400; text-decoration: underline }
+.trail:hover strong { text-decoration-thickness: 2px }
+.trail span { color: var(--muted); font-size: 16px }
+footer { margin-top: 48px; border-top: 1px solid var(--rule); padding: 20px 0 32px }
+button, .button, textarea { font: inherit; border-radius: 8px; padding: 12px 20px }
+button, .button {
+  background: var(--pine);
+  color: white;
+  border: none;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 120ms ease-out;
+}
+button:hover, .button:hover { background-color: var(--ink) }
+a:focus-visible, button:focus-visible, textarea:focus-visible { outline: 3px solid var(--pine); outline-offset: 4px }
+form, .actions { margin-top: 24px }
+.actions form { margin: 0 }
+.actions button { color: var(--pine); background: transparent; text-decoration: underline; text-underline-offset: 4px }
+textarea { width: 100%; display: block; resize: vertical; color: inherit; border: 1px solid var(--muted); margin: 8px 0 16px; padding: 16px; min-height: 104px }
+ol { list-style: none; padding: 0 }
+li { padding: 24px 0; border-bottom: 1px solid var(--rule) }
+li p { margin: 0 0 8px; white-space: pre-wrap }
+li p:last-child { padding-left: 16px; border-left: 4px solid var(--pine); color: var(--ink); margin: 0 }
+strong, label { font-weight: 600 }
+@media (max-width: 640px) {
+  body { padding: 0 20px }
+  nav > a:first-child { font-size: 20px }
+  main { margin: 40px 0 24px }
+  h1 { font-size: 40px }
+  figure { margin: 32px 0 }
+  .trail { align-items: flex-start; flex-direction: column; gap: 4px }
+}
