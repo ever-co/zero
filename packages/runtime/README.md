@@ -31,6 +31,14 @@ generation, plan writes, trace persistence and promotion. Other paths retain the
 all aliases of a private path and keep tenant and credential data out of URLs. If a separate
 proxy serves a route, enforce its access and cache policy there too.
 
+## Turn delivery
+
+Use [`createTurnConsumer`](../../docs/specs/058-portable-web/turn-stream.md) to check a normalized
+stream against the tenant, session, turn and delivery you authorized. `push` exposes only
+progress. `finish` returns the outcome once the delivery has settled. Validate a completed
+value before projection. A cancelled, paused, failed or mismatched delivery cannot release
+its candidate.
+
 ## The fixed pipeline
 
 Every request flows through one ordered `Stage` chain (`STAGE_ORDER`, asserted in tests):

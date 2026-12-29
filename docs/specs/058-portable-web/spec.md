@@ -32,4 +32,4 @@ decision and dispatches to host-supplied handlers. Host code must perform login,
 validation and credential handling outside the data repo. The web conformance job exercises
 both hosts with the same tab-separated fixture file. Mutation handling remains a separate milestone.
 
-[Delivery plan](../056-portable-agent-runtime/plan.md) · [Acceptance tasks](./tasks.md)
+[Turn stream contract](./turn-stream.md) · [Delivery plan](../056-portable-agent-runtime/plan.md) · [Acceptance tasks](./tasks.md)

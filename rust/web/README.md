@@ -2,6 +2,10 @@
 
 This crate implements [web contract v1](../../docs/specs/058-portable-web/spec.md) for a document route that the host has already matched and authorized. It has no dependencies. It covers representation selection, public versus isolated dispatch, GET, HEAD and rejection before rendering. The complete rendering pipeline, agent plugins, cache and deployment remain TypeScript features.
 
+For normalized agent deliveries, use [`turn::TurnConsumer`](../../docs/specs/058-portable-web/turn-stream.md).
+The consumer binds progress, a candidate and settlement to one trusted receipt. Its `finish`
+method consumes the handle. The host owns authentication, persistence and output validation.
+
 ```rust
 use ever_zero_web::{serve_document, WebRequest};
 
