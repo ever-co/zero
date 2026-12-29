@@ -62,6 +62,8 @@ The [shared reading desk scenario](../specs/059-agent-operations/reading-desk.md
 
 The languages use shared fixtures for routing, response privacy, rendered bytes, action admission, stream sequencing and conversation behavior. Their storage formats are independent. Changing a host or provider requires an explicit migration or a fresh session binding. Keep a session on its original provider until outstanding effects and approvals are reconciled.
 
+For a public file server, [export and stage static documents](../specs/058-portable-web/static-files.md). Both hosts can produce the same file tree. Keep the private action service on an authenticated origin.
+
 ## Build the request path
 
 1. **Declare the page.** Register a public route and its layouts in the [document application](../specs/058-portable-web/documents.md). Resolve the page from reviewed content. Test HTML, JSON and Markdown. Export only public paths.

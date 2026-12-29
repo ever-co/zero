@@ -1,0 +1,31 @@
+{
+  "paths": [
+    "/articles/press_1-a",
+    "/",
+    "/articles/press_1-a"
+  ],
+  "reject": [
+    "/workspace/blue",
+    "/broken",
+    "/articles/CON",
+    "/articles/aux",
+    "/articles/con",
+    "/articles/com9",
+    "/articles/lpt2",
+    "/articles/../article",
+    "/articles/Lake",
+    "/articles/two.md",
+    "/articles/%C3%A9",
+    "/articles/_private",
+    "/articles/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "/articles/page?token=test",
+    "/articles/post/",
+    "/articles\\post",
+    "/articles//post",
+    "/articles/alpha#section"
+  ],
+  "expected": {
+    "": "/",
+    "articles/press_1-a/": "/articles/%C3%A9"
+  }
+}

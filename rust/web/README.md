@@ -49,3 +49,7 @@ assert!(body.is_none());
 Set `credentials` whenever an authorization header, cookie or authenticated session exists. The isolated handler must avoid public caches, shared in-flight work, trace storage and promotion. Both handlers must honor the selected representation and apply the same validation rules. Send `policy.headers()` with the response. They include the negotiated media type, Vary, cache controls and the allowed methods on 405. A private route still needs an independent authorization check.
 
 Run `cargo test --locked --manifest-path rust/web/Cargo.toml` from the repository root. Tests read the same [web-v1 fixtures](../../packages/runtime/test/fixtures/web-v1.tsv) as the TypeScript runtime. One dash represents a missing Accept header, an empty cell represents an explicitly empty header, and the booleans use 0 and 1.
+
+## Static file hosting
+
+Call `app.export_static_files(&["/"])` to return a sorted UTF-8 file table for a reviewed public route. Both the directory and Build Output providers can stage the serialized table. See [public site files](../../docs/specs/058-portable-web/static-files.md).

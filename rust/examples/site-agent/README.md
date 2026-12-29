@@ -52,3 +52,5 @@ The [reading desk scenario](../../../docs/specs/059-agent-operations/reading-des
 
 See [the acceptance contract](../../../docs/specs/062-rust-agent/site.md) for the
 scope and deployment boundaries.
+
+Run `cargo run --quiet --locked -- files` to print the public site as a file table. The [static publishing guide](../../../docs/specs/058-portable-web/static-files.md) explains how to stage this output.

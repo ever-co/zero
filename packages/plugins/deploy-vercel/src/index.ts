@@ -213,3 +213,5 @@ export default definePlugin({
     },
   },
 });
+
+export { stageStaticDocuments } from "./static-documents.js";

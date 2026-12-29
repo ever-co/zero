@@ -56,6 +56,7 @@ jobs:
           cargo +stable clippy --locked --all-targets -- -D warnings
           cargo +stable test --locked
           cargo +stable run --locked -- export
+          cargo +stable run --locked -- files > "$RUNNER_TEMP/reading-desk.json"
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -66,6 +67,7 @@ jobs:
           pnpm --filter '@ever-zero-example/agent-loopback...' install --frozen-lockfile
           pnpm --filter '@ever-zero-example/agent-loopback^...' build
           pnpm --filter @ever-zero/runtime-native test
+          pnpm --filter @ever-zero-example/agent-loopback exec tsx src/export.ts "$RUNNER_TEMP/reading-desk.json"
       - name: Check the same application on native and service sessions
         timeout-minutes: 10
         run: pnpm --filter @ever-zero-example/agent-loopback start

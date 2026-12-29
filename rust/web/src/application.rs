@@ -126,6 +126,36 @@ impl<S: DocumentSource> DocumentApplication<S> {
         self.source.load(matched, context)?.compose(matched)
     }
 
+    /// Spec 058 FR-007. UTF-8 bytes for an independent static publisher.
+    pub fn export_static_files(
+        &self,
+        paths: &[&str],
+    ) -> Result<BTreeMap<String, String>, ExportError> {
+        if !paths.iter().all(|path| portable_path(path)) {
+            return Err(ExportError::Path(400));
+        }
+        let mut artifact = self.export_static(paths)?;
+        let mut files = BTreeMap::new();
+        for head in artifact.tier0_routes {
+            let path = &head.route;
+            let prefix = if path == "/" {
+                String::new()
+            } else {
+                format!("{}/", &path[1..])
+            };
+            files.insert(format!("{prefix}index.html"), head.html);
+            let audiences = &artifact.route_audiences[path];
+            for (ext, key) in [("json", &audiences.json), ("md", &audiences.markdown)] {
+                let surface = artifact
+                    .surfaces
+                    .remove(key)
+                    .ok_or(DocumentError::Projection)?;
+                files.insert(format!("{prefix}index.{ext}"), surface.body);
+            }
+        }
+        Ok(files)
+    }
+
     /// Check all concrete targets before reading facts. No partial result escapes on failure.
     pub fn export_static(&self, paths: &[&str]) -> Result<DocumentArtifact, ExportError> {
         let targets = self.routes.public_paths(paths).map_err(ExportError::Path)?;
@@ -157,6 +187,28 @@ impl<S: DocumentSource> DocumentApplication<S> {
         }
         Ok(artifact)
     }
+}
+
+fn portable_path(path: &str) -> bool {
+    if path == "/" {
+        return true;
+    }
+    path.len() <= 1024
+        && path.strip_prefix('/').is_some_and(|tail| {
+            tail.split('/').all(|part| {
+                let bytes = part.as_bytes();
+                !bytes.is_empty()
+                    && bytes.len() <= 64
+                    && bytes[0].is_ascii_alphanumeric()
+                    && bytes.iter().all(|b| {
+                        b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'-' | b'_')
+                    })
+                    && !matches!(part, "con" | "nul" | "aux" | "prn")
+                    && !(bytes.len() == 4
+                        && (part.starts_with("com") || part.starts_with("lpt"))
+                        && matches!(bytes[3], b'1'..=b'9'))
+            })
+        })
 }
 
 fn content_type(media: Representation) -> String {

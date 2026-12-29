@@ -98,3 +98,20 @@ describe("rendered-v1", () => {
     await expect(app.exportStatic(["/", "/broken"])).rejects.toThrow();
   });
 });
+
+it("exports the public HTML, JSON and Markdown file tree shared with Rust (058 FR-007)", async () => {
+  const cases: { paths: string[]; reject: string[]; expected: Record<string, string> } =
+    JSON.parse(readFileSync(new URL("./static-files-v1.json", import.meta.url), "utf8"));
+  const { app } = application("blue");
+  for (const bad of cases.reject) await expect(app.exportStaticFiles(["/", bad])).rejects.toThrow();
+  const expected: Record<string, string> = {};
+  for (const [prefix, route] of Object.entries(cases.expected)) {
+    const { json, markdown } = artifact.routeAudiences[route]!;
+    expected[prefix + "index.html"] = artifact.tier0Routes.find(r => r.route === route)!.html;
+    expected[prefix + "index.json"] = artifact.surfaces[json]!.body;
+    expected[prefix + "index.md"] = artifact.surfaces[markdown]!.body;
+  }
+  const files = await app.exportStaticFiles(cases.paths);
+  expect(files).toEqual(expected);
+  expect(Object.keys(files)).toEqual(Object.keys(expected).sort());
+});

@@ -36,6 +36,12 @@ fn agent() -> Arc<Conversations> {
     ))
 }
 
+pub fn public_files() -> io::Result<std::collections::BTreeMap<String, String>> {
+    documents(agent())
+        .export_static_files(&["/"])
+        .map_err(|_| io::Error::other("file export failed"))
+}
+
 pub fn public_export() -> io::Result<DocumentArtifact> {
     documents(agent())
         .export_static(&["/"])

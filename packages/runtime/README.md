@@ -326,3 +326,7 @@ Use `await createSqliteActionLedger({ filename })` for one protected database sh
 ### Redacted conversation spans
 
 Call `traceConversation(controls, telemetry)` when binding a private conversation. The decorator projects shared capabilities, fixed operation names and status. Inspection records cumulative usage when available. It never forwards the caller, prompt, receipt, answer or exception to the exporter. Keep the original session for lifecycle operations. See [telemetry and upgrades](../../docs/specs/059-agent-operations/telemetry.md).
+
+### Public site files
+
+A document application exposes `await app.exportStaticFiles(paths)`. Stage its file table with the chosen deployment provider. [Public site files](../../docs/specs/058-portable-web/static-files.md) describes the shared TypeScript and Rust contract.

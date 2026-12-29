@@ -25,7 +25,7 @@ export const VERSION = "0.0.0";
 // --- Public surface (runtime-api.ts contract) ---
 export { createRuntime } from "./runtime.js";
 export { decideWebRequest } from "./web/policy.js";
-export { createDocumentApplication } from "./web/application.js";
+export { createDocumentApplication, planStaticDocuments } from "./web/application.js";
 export type { DocumentApplicationOptions, DocumentArtifact } from "./web/application.js";
 export { compileDocumentRoutes } from "./web/routes.js";
 export type {

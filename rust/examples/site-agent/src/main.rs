@@ -36,12 +36,16 @@ fn serve(site: &Site, mut incoming: tiny_http::Request) -> io::Result<()> {
 
 fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     match std::env::args().nth(1).as_deref() {
+        Some("files") => {
+            serde_json::to_writer(io::stdout(), &site::public_files()?)?;
+            return Ok(());
+        }
         Some("export") => {
             serde_json::to_writer_pretty(io::stdout(), &site::public_export()?)?;
             return Ok(());
         }
         None => (),
-        _ => return Err(io::Error::other("expected no arguments or export").into()),
+        _ => return Err(io::Error::other("expected no arguments, export or files").into()),
     }
     let server = Server::http("127.0.0.1:8081")?;
     let address = server.server_addr().to_ip().expect("TCP listener");

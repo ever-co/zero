@@ -284,3 +284,62 @@ fn failed_loads_and_default_grants_fail_closed() {
         );
     }
 }
+
+#[test]
+fn shared_static_files_v1() {
+    use std::collections::BTreeMap;
+    #[derive(Deserialize)]
+    struct Files {
+        paths: Vec<String>,
+        reject: Vec<String>,
+        expected: BTreeMap<String, String>,
+    }
+
+    let fixture: Fixture = serde_json::from_str(include_str!(
+        "../../../packages/runtime/test/web/rendered-v1.json"
+    ))
+    .unwrap();
+    let artifact: Value = serde_json::from_str(include_str!(
+        "../../../packages/runtime/test/web/rendered-artifact-v1.json"
+    ))
+    .unwrap();
+    let files: Files = serde_json::from_str(include_str!(
+        "../../../packages/runtime/test/web/static-files-v1.json"
+    ))
+    .unwrap();
+    let calls = Cell::new(0);
+    let shared = Cell::new(false);
+    let app = DocumentApplication::new(
+        DocumentTable::compile(fixture.routes).unwrap(),
+        Source {
+            plan: serde_json::to_vec(&fixture.plan).unwrap(),
+            calls: &calls,
+            shared: &shared,
+        },
+    );
+    for bad in files.reject {
+        assert!(app.export_static_files(&["/", &bad]).is_err(), "{bad}");
+    }
+    let paths = files.paths.iter().map(String::as_str).collect::<Vec<_>>();
+    let output = app.export_static_files(&paths).unwrap();
+    assert_eq!(output.len(), files.expected.len() * 3);
+    for (prefix, path) in files.expected {
+        let head = artifact["tier0Routes"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|head| head["route"] == path)
+            .unwrap();
+        assert_eq!(
+            output[&format!("{prefix}index.html")],
+            head["html"].as_str().unwrap()
+        );
+        for (format, ext) in [("json", "json"), ("markdown", "md")] {
+            let key = artifact["routeAudiences"][&path][format].as_str().unwrap();
+            assert_eq!(
+                output[&format!("{prefix}index.{ext}")],
+                artifact["surfaces"][key]["body"].as_str().unwrap()
+            );
+        }
+    }
+}

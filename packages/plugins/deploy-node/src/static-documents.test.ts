@@ -1,0 +1,32 @@
+/** 058 FR-007. Verify staging on disk without publishing. */
+import { mkdtempDisposableSync, existsSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, it } from "vitest";
+import { stageStaticDocuments } from "./static-documents.js";
+
+const paths = ["/", "/articles/press_1-a"];
+const files = Object.fromEntries(["", "articles/press_1-a/"].flatMap(prefix => [
+  [prefix + "index.html", "<p>Library — 本</p>"],
+  [prefix + "index.json", '{"title":"本"}'],
+  [prefix + "index.md", "# Library — 本\n"],
+]));
+
+it("preflights the entire selection before writing and refuses existing output", async () => {
+  using parent = mkdtempDisposableSync(join(tmpdir(), "zero-stage-"));
+  const target = join(parent.path, "public");
+  await expect(stageStaticDocuments(files, ["/", "/../app"], target)).rejects.toThrow();
+  await expect(stageStaticDocuments({ ...files, "desk/index.html": "private" }, paths, target)).rejects.toThrow();
+  await expect(stageStaticDocuments(files, ["/", "/desk"], target)).rejects.toThrow();
+  expect(existsSync(target)).toBe(false);
+  await expect(stageStaticDocuments(files, paths, parent.path)).rejects.toThrow();
+});
+
+it("stages public documents for a directory server", async () => {
+  using parent = mkdtempDisposableSync(join(tmpdir(), "zero-plain-"));
+  const root = await stageStaticDocuments(files, paths, join(parent.path, "public"));
+  for (const [path, content] of Object.entries(files)) {
+    expect(readFileSync(join(root, path), "utf8")).toBe(content);
+  }
+  expect(existsSync(join(root, "server"))).toBe(false);
+});

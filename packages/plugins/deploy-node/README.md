@@ -124,3 +124,7 @@ Runtime deps: `@ever-zero/core`, `@ever-zero/plugin`, `@ever-zero/runtime`, `nit
 ## License
 
 [Apache-2.0](../../../LICENSE).
+
+### Static document sites
+
+Use `stageStaticDocuments(files, approvedPaths, newDirectory)` for the [public file table](../../../docs/specs/058-portable-web/static-files.md) from TypeScript or Rust. The directory must be new. The return value is the static root for a directory server. The host sets response headers.
