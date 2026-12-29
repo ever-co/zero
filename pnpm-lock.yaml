@@ -402,6 +402,9 @@ importers:
       '@ever-zero/kit-html':
         specifier: workspace:*
         version: link:../../packages/plugins/kit-html
+      '@ever-zero/plugin-agent-protocols':
+        specifier: workspace:*
+        version: link:../../packages/plugins/agent-protocols
       '@ever-zero/plugin-conversation-client':
         specifier: workspace:*
         version: link:../../packages/plugins/conversation-client
@@ -427,6 +430,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@modelcontextprotocol/sdk':
+        specifier: 1.32.3
+        version: 1.32.3(zod@4.6.7)
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -693,6 +699,25 @@ importers:
       '@ever-zero/queue':
         specifier: workspace:*
         version: link:../queue
+      '@types/node':
+        specifier: ^26.6.12
+        version: 26.6.12
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/coverage-v8@5.1.2)(jsdom@31.3.0(@noble/hashes@1.8.0))(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))
+
+  packages/plugins/agent-protocols:
+    dependencies:
+      '@ever-zero/core':
+        specifier: workspace:*
+        version: link:../../core
+    devDependencies:
+      '@agentclientprotocol/sdk':
+        specifier: 2.16.1
+        version: 2.16.1(zod@4.6.7)
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -2585,6 +2610,15 @@ packages:
   '@11ty/gray-matter@1.0.0':
     resolution: {integrity: sha512-7mJJl+wf1AByoT0PknQiQfOPnVNT4fevGrUBVWO4HXsnYn1aQPyRyrELYrNUFleUBM++KzMKN6QaxHPk0t/6/g==}
     engines: {node: '>=11'}
+
+  '@agentclientprotocol/sdk@2.16.1':
+    resolution: {integrity: sha512-3+rJtBJ5DIKW6pqMV1Ny1rLi3SNlnOrvOZleS5TzFHpj/kvzqhrqIjW6duuroxxy0Wluiykw6uOM487Qda78QA==}
+    peerDependencies:
+      '@modelcontextprotocol/server': ^2.4.0
+      zod: ^3.25.76 || ^4.0.0
+    peerDependenciesMeta:
+      '@modelcontextprotocol/server':
+        optional: true
 
   '@ai-sdk/anthropic@4.0.129':
     resolution: {integrity: sha512-Bixti1snxuuFjZ9gEl9kfBqj70usLhn4eWxopEdHGQR/KHD3fXjZ6/+F/FJVQ6FO3QScyhIKX1XqpbVHFKdosg==}
@@ -13569,6 +13603,10 @@ snapshots:
       kind-of: 6.0.3
       section-matter: 1.0.0
       strip-bom-string: 1.0.0
+
+  '@agentclientprotocol/sdk@2.16.1(zod@4.6.7)':
+    dependencies:
+      zod: 4.6.7
 
   '@ai-sdk/anthropic@4.0.129(zod@4.6.7)':
     dependencies:

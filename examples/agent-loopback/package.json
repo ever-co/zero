@@ -12,6 +12,7 @@
   "dependencies": {
     "@ever-zero/core": "workspace:*",
     "@ever-zero/kit-html": "workspace:*",
+    "@ever-zero/plugin-agent-protocols": "workspace:*",
     "@ever-zero/plugin-conversation-client": "workspace:*",
     "@ever-zero/plugin-runtime-eve": "workspace:*",
     "@ever-zero/runtime": "workspace:*",
@@ -22,6 +23,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@types/node": "^26.6.12",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3"

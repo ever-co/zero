@@ -1,0 +1,90 @@
+/** 068 FR-001–003. Real loopback services using ephemeral principals. */
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { unwrap } from "@ever-zero/core";
+import { connectTaskPeer } from "@ever-zero/plugin-agent-protocols";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+
+const origin = "http://127.0.0.1:43117";
+
+async function tools(token: string, reader: boolean) {
+  const client = new Client({ name: "private-desk", version: "1.0.0" });
+  const transport = new StreamableHTTPClientTransport(new URL("/desk/tools", origin), {
+    requestInit: { headers: { authorization: "Bearer " + token }, redirect: "error" },
+  });
+  try {
+    await client.connect(transport);
+    const list = await client.listTools();
+    assert.deepEqual(list.tools.map(t => t.name), reader ? ["hours"] : []);
+    if (reader) {
+      const result = await client.callTool({ name: "hours", arguments: { room: "reading" } });
+      assert(!result.isError);
+      assert(JSON.stringify(result.content).includes("09:00"));
+      const resources = await client.listResources();
+      const uri = "skill://library-hours/SKILL.md";
+      assert(resources.resources.some(r => r.uri === uri));
+      const skill = await client.readResource({ uri });
+      assert(JSON.stringify(skill.contents).includes("opening time in local time"));
+    } else {
+      const denied = await client.callTool({ name: "hours", arguments: { room: "reading" } })
+        .then(result => result.isError === true, () => true);
+      assert(denied);
+    }
+  } finally { await client.close(); }
+}
+
+export async function verifyProtocols(credential: (subject: string) => string) {
+  const anonymous = await fetch(origin + "/desk/tools", {
+    method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
+  });
+  assert.equal(anonymous.status, 401);
+  await anonymous.body?.cancel();
+  await tools(credential("reader"), true);
+  await tools(credential("guest"), false);
+  console.log("Published one scoped tool and a public skill over authenticated MCP.");
+
+  let principal = "reader";
+  const peer = await connectTaskPeer({
+    endpoint: origin + "/desk/tasks", loopback: true, timeoutMs: 45_000,
+    async authorize() {
+      const owner = principal;
+      return {
+        application: "desk", tenant: "local", principal: owner,
+        credential: async () => credential(owner),
+      };
+    },
+  });
+  const start = (text: string) => peer.request({ action: "start", messageId: randomUUID(), text });
+  const task = await start("Check the reading room");
+  assert.equal(task.status, "completed");
+  assert.equal(unwrap(task.text!), "The reading room opens at nine.");
+  const recovered = await peer.request({ action: "get", task: task.ref });
+  assert.deepEqual(recovered, task);
+  principal = "guest";
+  await assert.rejects(peer.request({ action: "get", task: task.ref }), { code: "denied" });
+  // Exercise the receiving server's membership check independently of our local binding.
+  const guest = await fetch(origin + "/desk/tasks", {
+    method: "POST", redirect: "error", signal: AbortSignal.timeout(10_000),
+    headers: {
+      "content-type": "application/json", "a2a-version": "1.0", authorization: "Bearer " + credential("guest"),
+    },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "GetTask", params: { id: task.ref.id } }),
+  });
+  const denied = await guest.json() as { error?: { code: number }; result?: unknown };
+  assert(denied.error && !denied.result);
+  assert(!JSON.stringify(denied).includes("opens at nine"));
+  principal = "reader";
+  const waiting = await start("choose-library");
+  assert.equal(waiting.status, "input");
+  assert(unwrap(waiting.text!).includes("Which library?"));
+  const answered = await peer.request({
+    action: "answer", task: waiting.ref, messageId: randomUUID(), text: "Central",
+  });
+  assert.equal(answered.status, "completed");
+  assert.equal(unwrap(answered.text!), "Central selected.");
+  const cancelled = await peer.request({ action: "cancel", task: (await start("choose-library")).ref });
+  assert.equal(cancelled.status, "cancelled");
+  console.log("Verified private A2A discovery, remote tasks, recovery, input and cancellation.");
+}

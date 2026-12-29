@@ -16,6 +16,7 @@ on:
       - "packages/core/src/agent/**"
       - "docs/specs/063-turn-composition/**"
       - "packages/plugins/agent-delegation/**"
+      - "packages/plugins/agent-protocols/**"
       - "packages/plugins/queue/**"
       - "packages/plugins/conversation-channel/**"
       - "packages/plugins/conversation-client/**"
@@ -37,6 +38,7 @@ on:
       - "packages/core/src/agent/**"
       - "docs/specs/063-turn-composition/**"
       - "packages/plugins/agent-delegation/**"
+      - "packages/plugins/agent-protocols/**"
       - "packages/plugins/queue/**"
       - "packages/plugins/conversation-channel/**"
       - "packages/plugins/conversation-client/**"
@@ -85,6 +87,8 @@ jobs:
           pnpm --filter '@ever-zero-example/agent-loopback...' --filter '@ever-zero/plugin-conversation-channel...' --filter '@ever-zero/plugin-agent-delegation...' --filter '@ever-zero/provider-ai-sdk...' --filter ever-zero-monorepo install --frozen-lockfile
           pnpm --filter '@ever-zero-example/agent-loopback^...' build
           pnpm --filter @ever-zero/runtime-native test
+          pnpm --filter @ever-zero/plugin-agent-protocols typecheck
+          pnpm --filter @ever-zero/plugin-agent-protocols test
           pnpm --filter '@ever-zero/provider-ai-sdk...' build
           pnpm --filter @ever-zero/provider-ai-sdk exec vitest run test/step-policy.test.ts test/no-vendor-leak.test.ts
           pnpm --filter @ever-zero/queue build

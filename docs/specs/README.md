@@ -140,6 +140,7 @@ Two swappable execution backends so a project/deployment can choose its compute.
 | [065-api-connections](065-api-connections/spec.md) | Scoped API reads | framework | [Acceptance tasks](065-api-connections/tasks.md) | Implemented |
 | [066-conversation-channels](066-conversation-channels/spec.md) | Scoped channel delivery | framework | [Acceptance tasks](066-conversation-channels/tasks.md) | In progress |
 | [067-conversation-clients](067-conversation-clients/spec.md) | Browser conversation clients | framework | [Acceptance tasks](067-conversation-clients/tasks.md) | In progress |
+| [068-agent-protocols](068-agent-protocols/spec.md) | Agent and editor protocols | framework | [Acceptance tasks](068-agent-protocols/tasks.md) | In progress |
 
 ## Suggested build order
 

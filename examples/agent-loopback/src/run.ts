@@ -7,6 +7,7 @@ import { createEveRuntime } from "@ever-zero/plugin-runtime-eve";
 import { createMemoryActionLedger, transferConversation, type TransferHost } from "@ever-zero/runtime";
 import { makeNativeRuntime, memorySessionStore } from "@ever-zero/runtime-native";
 import { localAnswers, principal, reader } from "./library.js";
+import { verifyProtocols } from "./protocols.js";
 import { browserScenario } from "./browser.js";
 import { nativeScenario, scenario } from "./scenario.js";
 
@@ -233,6 +234,7 @@ async function verifyQuestion() {
 }
 
 try {
+  await verifyProtocols(subject => createHmac("sha256", token).update(subject).digest("base64url"));
   await reader.run("reader", verifySteering);
   await reader.run("reader", verifyProgress);
   await reader.run("reader", verifyQuestion);
