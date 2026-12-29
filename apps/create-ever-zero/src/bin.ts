@@ -177,7 +177,10 @@ export function isBinaryEntry(importMetaUrl: string, argv1: string | undefined):
   // pnpm can launch through a symlink or junction. Node resolves the module URL
   // to the actual file but leaves the linked path in process.argv[1].
   try {
-    return importMetaUrl === pathToFileURL(realpathSync(argv1)).href;
+    if (importMetaUrl === pathToFileURL(realpathSync(argv1)).href) return true;
+    // On Windows a junction can retain a short (8.3) parent name in argv.
+    // The native resolver expands it to the long path used by the module URL.
+    return process.platform === "win32" && importMetaUrl === pathToFileURL(realpathSync.native(argv1)).href;
   } catch {
     return false;
   }
