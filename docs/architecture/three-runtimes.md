@@ -1,17 +1,23 @@
 ---
 title: One App, Three Runtimes
 sidebar_position: 3
-description: "One Ever Zero protocol, three language runtimes: TypeScript (reference, MVP), Python (data/ML-native, deferred), and Rust (performance host, coming soon) — all conformance-tested against the same spec."
+description: "The TypeScript runtime and Rust document dispatcher share web policy tests. Python remains a planned implementation."
 ---
 
 # One App, Three Runtimes
 
-The Ever Zero Protocol is a published, language-agnostic spec — the same way HTTP or HTML are
-specs that anyone can implement. Three runtimes share that single protocol: TypeScript
-ships first and stays the reference implementation, Python follows for data/ML-native teams,
-and Rust, in the works and coming soon, provides the high-performance host. A single Ever
-Zero app (its data repo, `ever.yml`, generated kit, and policies) runs on any of the three;
-the choice is operational, not architectural.
+## Available today
+
+TypeScript implements the request pipeline. Rust implements the first [web contract](../specs/058-portable-web/spec.md)
+in `rust/web`, including content negotiation, method rejection and the choice between shared and
+isolated document handlers. Both hosts run the same policy fixtures. Rust rendering, agent
+providers and a complete application host are still planned. Python is deferred.
+
+## Long-term architecture
+
+The Ever Zero Protocol describes one application across language runtimes. The goal is to
+let applications keep their data repo, `ever.yml`, generated kit and policies when moving
+between hosts. Each host must pass the shared fixtures for every capability it advertises.
 
 ## The spec that makes it possible (§16)
 
@@ -109,12 +115,13 @@ language boundary — reusing PyPI rather than reinventing it.
 
 ---
 
-## § 19 — Rust: the performance host (coming soon)
+## § 19 — Rust performance host
 
-:::note In the works, coming soon
-We are building a Rust runtime for Ever Zero (M6 in the §44 milestone plan). It comes next to
-the TypeScript runtime on Vite and Nitro, which stays the reference, and it will be compared
-head-to-head with it on performance.
+:::note First milestone
+Run `cargo test --locked --manifest-path rust/web/Cargo.toml` from the repository root.
+The `ever-zero-web` crate accepts the HTTP method, media preferences and isolation flags.
+It selects a public or isolated handler and supplies HTTP response headers. A full Rust
+runtime is part of M6 in the §44 plan.
 :::
 
 Rust is for teams who want ultimate performance out of the box — the ideal language for
@@ -180,19 +187,16 @@ improve:{ mode: reviewed-pr, evals: .ever/evals }    # self-improvement, gated
 
 *Listing 4 — The repo-root `ever.yml` ties models, RAG defaults, cache, and the improvement loop together; per-folder markers and `.ever/` (§13.1) do the rest.*
 
-**Recommended sequencing**: ship the **spec** and the **TypeScript** reference first
-(largest community, fastest iteration), bring up **Rust** for the high-performance host
-(in the works, coming soon), and keep **Python** close behind for data/ML-native teams —
-all gated by the shared conformance suite.
+Extend the TypeScript reference and Rust host together, starting with shared fixtures for
+each new behavior. A later Python host can use those same fixtures.
 
 ---
 
 ## § 43 — The TypeScript reference stack (MVP)
 
-The MVP is TypeScript-only; Python is deferred (§18), and a Rust runtime is in the works and
-coming soon (§19). One language shipped end-to-end beats three half-built — and TypeScript
-wins the MVP because the model, the web, the CLI (Ink), the AI SDK, and every protocol and
-deploy adapter already live in one ecosystem.
+TypeScript provides the complete MVP, including the model, web runtime, CLI (Ink), AI SDK,
+protocol and deployment adapters. Rust currently implements the web contract subset (§19).
+Python remains deferred (§18).
 
 | Concern | MVP choice | Alternatives behind the interface |
 | --- | --- | --- |
@@ -262,16 +266,13 @@ than at the end. The migration corpus of §24.2 is the standing test harness thr
 | M3 · Providers | GitHub + GitLab + generic Git; AI SDK Agent + gateway; Node/Bun/Deno/Vercel/CF/Docker deploy | vendor-swappability, for real |
 | M4 · Interfaces & migration | REST + MCP + llms.txt; Next/Astro + CMS import; shadow-mode proxy (§24.6) | bi-modal output; parity by converting a Vercel Next.js sample |
 | M5 · Tiers 2–3 & self-improvement | constrained template-fill, synthesis, promotion, prebake, preview environments (§62) | cost/latency decay; the self-improvement loop (§14, §8.1) |
-| M6 · Rust clone (in the works, coming soon) | re-implement the spec in Rust (the §15 host shell) | head-to-head performance vs TS — then maybe Python (§29) |
+| M6 · Rust host | extend document dispatch into the §15 host shell | run identical workloads on both hosts and compare performance (§29) |
 
 *Table 22 — A milestone plan in which every step is runnable and tested by migration.*
 
 :::info Why TypeScript first — and what it does not preclude
-Shipping one runtime well makes the spec (Appendix E) concrete and battle-tested. A **Rust
-clone is in the works and coming soon (M6)**, for a head-to-head performance comparison; a
-Python runtime (data / ML-native) comes only if the first customers want it. The spec is what
-lets both follow without diverging (§20) — the MVP narrows the *implementation*, never the
-*protocol*.
+The reference implementation makes Appendix E executable. Shared tests constrain each
+Rust milestone. A Python implementation can follow if data and ML teams need it.
 :::
 
 ---

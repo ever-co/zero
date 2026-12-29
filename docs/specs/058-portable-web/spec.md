@@ -8,4 +8,28 @@ A publisher serves HTML and structured agent data at a stable URL. A private app
 - FR-004. Evolve toward host-owned server actions. Enforce identity, CSRF, explicit action grants, schema checks, idempotency, invalidation and audit before accepting a mutation. Generated markup cannot register handlers.
 - FR-005. Add nested routing, typed parameters, redirects, not-found/error boundaries, metadata, form enhancement, stream cancellation, asset handling, incremental regeneration and deployment adapters in independent conformance cases.
 
+## Web contract v1
+
+The host maps an exact URL pathname to public or private cache handling. It authenticates and
+authorizes callers independently. The decision inputs contain only the method, Accept field,
+credential presence and route isolation flag. Never pass credential values to the policy.
+
+1. Reject methods other than GET and HEAD with 405 and `Allow: GET, HEAD`. A successful HEAD
+   has the headers a GET would produce and no response body.
+2. Choose HTML, JSON or Markdown using [HTTP media precedence](https://www.rfc-editor.org/rfc/rfc9110.html#section-12.5.1).
+   Each candidate uses its most specific range, then its greatest weight at that specificity.
+   Compare positive weights across candidates. Break ties by specificity, then in the order
+   HTML, JSON, Markdown. Only UTF-8 is supported. Ignore malformed ranges and unknown parameters.
+   A missing Accept field allows all three. No match gives 406 before grounding.
+3. Use isolated dispatch for authenticated sessions, requests with Authorization or Cookie,
+   and every private path. Set `Cache-Control: private, no-store` on these responses and on
+   errors. The anonymous path may share plans across projections. Its default `no-cache`
+   asks HTTP caches to revalidate before reuse. Vary HTTP responses on representation
+   and identity inputs.
+
+The TypeScript host runs this policy inside `Runtime.handle`. The Rust library exposes the same
+decision and dispatches to host-supplied handlers. Host code must perform login, authorization,
+validation and credential handling outside the data repo. The web conformance job exercises
+both hosts with the same tab-separated fixture file. Mutation handling remains a separate milestone.
+
 [Delivery plan](../056-portable-agent-runtime/plan.md) · [Acceptance tasks](./tasks.md)

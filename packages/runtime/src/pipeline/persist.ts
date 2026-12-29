@@ -56,6 +56,8 @@ export function makePersist(deps: PersistDeps) {
       );
     }
 
+    // Neither plan fanout nor traces, demand and promotion may persist private inputs.
+    if (ctx.web?.shared === false) return ctx;
     try {
       const semanticQuery = intentToQuery(ctx.key);
       // 050 FR-028: decide the degradation ONCE, before anything is written, so the cached plan, the

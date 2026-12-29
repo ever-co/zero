@@ -9,6 +9,7 @@
  */
 
 import type { CacheProbeResult } from "../cache/two-layer.js";
+import type { WebDecision } from "../web/policy.js";
 import type {
   CacheHit,
   CacheKey,
@@ -52,6 +53,8 @@ export interface CacheHitInfo {
 
 /** The accumulating context threaded through the pipeline (pipeline.ts contract). */
 export interface PipelineContext {
+  /** Accepted document request only. Rejections never reach resolution or grounding. */
+  web?: Extract<WebDecision, { status: 200 }>;
   /** The raw request (stage 1 input). */
   raw: Request;
   /**

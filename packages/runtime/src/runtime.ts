@@ -14,6 +14,7 @@
  */
 
 import { PolicyResolver } from "./cache/policy.js";
+import type { WebRoutes } from "./web/policy.js";
 import { invalidate, type InvalidationEvent } from "./cache/invalidate.js";
 import { TwoLayerCache } from "./cache/two-layer.js";
 import { SingleFlight } from "./concurrency/single-flight.js";
@@ -109,6 +110,8 @@ export interface CspHardeningConfig {
 
 /** Runtime-level configuration read from ever.yml at boot (declarative; never executable). */
 export interface RuntimeConfig {
+  /** Opt exact document paths into negotiated responses with isolated private renders (058). */
+  webRoutes?: WebRoutes;
   /** Per-route cache policy: exact-match-only, TTL, namespace, semantic threshold (§10, FR-022). */
   cachePolicy?: Record<string, unknown>;
   /** Per-tier model selection: small for classify/embed/Tier-2; large for Tier-3 (§12, FR-026). */
@@ -822,6 +825,7 @@ export function createRuntime(providers: ResolvedProviders, config: RuntimeConfi
     stages,
     telemetry,
     hooks,
+    ...(config.webRoutes ? { webRoutes: { ...config.webRoutes } } : {}),
     // 030 FR-003: bind the build-state port so a still-building route serves a skeleton on a cache
     // miss (opt-in; absent ⇒ no skeleton path, byte-identical to before). The prebaker/tail's own
     // synthetic build requests (PREBAKE_USER_AGENT) bypass the skeleton so they render the route for

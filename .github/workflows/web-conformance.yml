@@ -1,0 +1,45 @@
+name: Web conformance
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "rust/web/**"
+      - "packages/runtime/**"
+      - ".github/workflows/web-conformance.yml"
+  pull_request:
+    paths:
+      - "rust/web/**"
+      - "packages/runtime/**"
+      - ".github/workflows/web-conformance.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    env:
+      EVER_TEST_CONFIG_DIR: ""
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - name: Check Rust host and shared policy vectors
+        working-directory: rust/web
+        run: |
+          cargo +stable fmt --check
+          cargo +stable clippy --locked --all-targets -- -D warnings
+          cargo +stable test --locked
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.1
+          cache: pnpm
+      - name: Check TypeScript host and shared policy vectors
+        run: |
+          pnpm --filter '@ever-zero/runtime...' install --frozen-lockfile
+          pnpm --filter '@ever-zero/runtime...' build
+          pnpm --filter @ever-zero/runtime exec vitest run test/web-policy.test.ts

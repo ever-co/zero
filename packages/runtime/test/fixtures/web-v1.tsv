@@ -1,0 +1,30 @@
+name	method	accept	credentials	private	status	media	body	shared
+default	GET	-	0	0	200	text/html	1	1
+browser	GET	text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8	0	0	200	text/html	1	1
+wildcard	GET	*/*	0	0	200	text/html	1	1
+machine	GET	application/json	0	0	200	application/json	1	1
+markdown	GET	Text/Markdown;CHARSET="utf-8"	0	0	200	text/markdown	1	1
+head	HEAD	text/markdown	0	0	200	text/markdown	0	1
+authenticated	GET	*/*	1	0	200	text/html	1	0
+cookie	HEAD	application/json	1	0	200	application/json	0	0
+private-page	GET	text/html	0	1	200	text/html	1	0
+private-app	GET	application/json	1	1	200	application/json	1	0
+post	POST	*/*	0	0	405	-	0	0
+method-first	PATCH	image/png	1	1	405	-	0	0
+unsupported	GET	image/png	0	0	406	-	0	0
+zero	HEAD	*/*;q=0	0	0	406	-	0	0
+quality	GET	application/json;q=0.5,text/html;q=0.1,text/markdown;q=0.850	0	0	200	text/markdown	1	1
+exact-veto	GET	text/html;q=0,*/*	0	0	200	application/json	1	1
+range-veto	GET	text/*;q=0,*/*	0	0	200	application/json	1	1
+specific	GET	text/html;q=0,text/*;q=0.1,*/*;q=0.9	0	0	200	application/json	1	1
+default-order	GET	text/markdown,application/json,text/html	0	0	200	text/html	1	1
+explicit-tie	GET	*/*,application/json	0	0	200	application/json	1	1
+type-wildcard	GET	application/*	0	0	200	application/json	1	1
+malformed	GET	text/html;q=1.1,application/json;q=0.01	0	0	200	application/json	1	1
+precision	GET	text/markdown;q=0.0001	0	0	406	-	0	0
+duplicated-q	GET	application/json;q=0;q=1	0	0	406	-	0	0
+quoted	GET	image/avif;name="x,application/json,x",text/markdown;q=0.4	0	0	200	text/markdown	1	1
+charset	GET	text/html;charset=latin1	0	0	406	-	0	0
+param-veto	GET	text/html;charset=utf-8;q=0,text/html	0	0	406	-	0	0
+case-space	GET	 APPLICATION/JSON ; Q=1.000 , text/html; q=0.002	0	0	200	application/json	1	1
+empty	GET		0	0	406	-	0	0

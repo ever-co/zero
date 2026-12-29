@@ -9,6 +9,28 @@
 > codegen, instant home, data-repo watch, personalization cohorts). License: Apache-2.0.
 > Private/`restricted` publish.
 
+## Negotiated document routes
+
+An application host can opt individual paths into the [web contract](../../docs/specs/058-portable-web/spec.md).
+
+```ts
+const runtime = createRuntime(providers, {
+  webRoutes: { "/jobs": "public", "/inbox": "private" },
+});
+const response = await runtime.handle(new Request("https://site.test/jobs", {
+  headers: { accept: "application/json" },
+}));
+```
+
+The same route serves HTML, JSON and Markdown. POST and unsupported representations are
+rejected before grounding. HEAD has no body. A request with cookies, authorization or an
+authenticated cohort session always takes the isolated path. This skips cache lookups, shared
+generation, plan writes, trace persistence and promotion. Other paths retain their existing behavior.
+
+**Private controls cache use only.** Check authorization before calling the runtime. Configure
+all aliases of a private path and keep tenant and credential data out of URLs. If a separate
+proxy serves a route, enforce its access and cache policy there too.
+
 ## The fixed pipeline
 
 Every request flows through one ordered `Stage` chain (`STAGE_ORDER`, asserted in tests):
