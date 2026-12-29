@@ -16,9 +16,9 @@
  * import (FR-020) — the `@vercel/sandbox` SDK loads lazily on the first provisioned run.
  */
 
-import { definePlugin, defineToken, type ProviderRef, type PluginContext } from "@ever-zero/plugin";
+import { definePlugin, defineToken, SandboxProviderRef, type ProviderRef, type PluginContext } from "@ever-zero/plugin";
 import type { ServerSandbox } from "@ever-zero/core";
-import { createVercelServerSandbox } from "./host.js";
+import { createVercelSandboxProvider, createVercelServerSandbox } from "./host.js";
 
 /**
  * The provider token the `@ever-zero/plugin-sandbox-vercel` plugin binds its {@link ServerSandbox} behind.
@@ -43,6 +43,7 @@ export const SERVER_SANDBOX_VERCEL_TOKEN = "ever.sandbox.vercel" as const;
 export const sandboxVercelPlugin = definePlugin({
   name: "@ever-zero/plugin-sandbox-vercel",
   provides: [
+    { ref: SandboxProviderRef, impl: () => createVercelSandboxProvider() },
     {
       ref: ServerSandboxVercelRef,
       // Factory over the PluginContext — constructed once at boot (singleton lifetime). The default
@@ -55,7 +56,7 @@ export const sandboxVercelPlugin = definePlugin({
 export default sandboxVercelPlugin;
 
 // --- The host building blocks, re-exported so a runtime/eval harness can drive them directly --------
-export { createVercelServerSandbox, VERCEL_SANDBOX_BACKEND } from "./host.js";
+export { createVercelSandboxProvider, createVercelServerSandbox, VERCEL_SANDBOX_BACKEND } from "./host.js";
 export type {
   VercelServerSandboxOptions,
   VercelSandboxApi,

@@ -24,6 +24,7 @@
     "name": "@ever-zero/plugin-sandbox-vercel",
     "token": "ever.sandbox.vercel",
     "provides": [
+      "ever.sandbox",
       "ServerSandbox"
     ],
     "needs": {
@@ -35,7 +36,11 @@
         "VERCEL_TEAM_ID",
         "VERCEL_PROJECT_ID"
       ]
-    }
+    },
+    "category": "sandbox",
+    "kind": "provider",
+    "selectionKey": "sandbox",
+    "selectionId": "vercel"
   },
   "scripts": {
     "prepack": "node ../../../scripts/pack-notices.mjs",
@@ -45,7 +50,8 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@vercel/sandbox": "^2.9.2"
+    "@ever-zero/sandbox-hosted": "workspace:*",
+    "@vercel/sandbox": "^5.4.1"
   },
   "peerDependencies": {
     "@ever-zero/core": "workspace:*",
