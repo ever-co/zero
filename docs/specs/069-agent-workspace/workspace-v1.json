@@ -1,0 +1,403 @@
+{
+  "scope": "local/reader/desk/q01",
+  "files": [
+    {
+      "path": "walks/lake.txt",
+      "text": "Next stop · Café 🌿\r\nThe reading begins at nine."
+    },
+    {
+      "path": "hours.txt",
+      "text": "The reading room."
+    },
+    {
+      "path": "shelf.md",
+      "text": "aaaa"
+    }
+  ],
+  "calls": [
+    {
+      "request": {
+        "name": "glob",
+        "input": {
+          "pattern": "**/*.txt"
+        }
+      },
+      "expected": {
+        "paths": [
+          "hours.txt",
+          "walks/lake.txt"
+        ]
+      }
+    },
+    {
+      "request": {
+        "name": "glob",
+        "input": {
+          "pattern": "*.txt"
+        }
+      },
+      "expected": {
+        "paths": [
+          "hours.txt"
+        ]
+      }
+    },
+    {
+      "request": {
+        "name": "glob",
+        "input": {
+          "pattern": "walks/l*e.*"
+        }
+      },
+      "expected": {
+        "paths": [
+          "walks/lake.txt"
+        ]
+      }
+    },
+    {
+      "request": {
+        "name": "glob",
+        "input": {
+          "pattern": "walks/**/*.md"
+        }
+      },
+      "expected": {
+        "paths": []
+      }
+    },
+    {
+      "request": {
+        "name": "grep",
+        "input": {
+          "query": "reading"
+        }
+      },
+      "expected": {
+        "lines": [
+          {
+            "path": "hours.txt",
+            "line": 1,
+            "text": "The reading room."
+          },
+          {
+            "path": "walks/lake.txt",
+            "line": 2,
+            "text": "The reading begins at nine."
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "name": "grep",
+        "input": {
+          "query": "🌿"
+        }
+      },
+      "expected": {
+        "lines": [
+          {
+            "path": "walks/lake.txt",
+            "line": 1,
+            "text": "Next stop · Café 🌿"
+          }
+        ]
+      }
+    },
+    {
+      "request": {
+        "name": "grep",
+        "input": {
+          "query": ".*"
+        }
+      },
+      "expected": {
+        "lines": []
+      }
+    },
+    {
+      "request": {
+        "name": "grep",
+        "input": {
+          "query": "\n"
+        }
+      },
+      "expected": {
+        "error": "invalid"
+      }
+    },
+    {
+      "request": {
+        "name": "read_file",
+        "input": {
+          "path": "../doc"
+        }
+      },
+      "expected": {
+        "error": "invalid"
+      }
+    },
+    {
+      "request": {
+        "name": "read_file",
+        "input": {
+          "path": ".hidden"
+        }
+      },
+      "expected": {
+        "error": "invalid"
+      }
+    },
+    {
+      "request": {
+        "name": "read_file",
+        "input": {
+          "path": "a/b."
+        }
+      },
+      "expected": {
+        "error": "invalid"
+      }
+    },
+    {
+      "request": {
+        "name": "read_file",
+        "input": {
+          "path": "a//b"
+        }
+      },
+      "expected": {
+        "error": "invalid"
+      }
+    },
+    {
+      "request": {
+        "name": "read_file",
+        "input": {
+          "path": "C:/dir"
+        }
+      },
+      "expected": {
+        "error": "invalid"
+      }
+    },
+    {
+      "request": {
+        "name": "read_file",
+        "input": {
+          "path": "/guide"
+        }
+      },
+      "expected": {
+        "error": "invalid"
+      }
+    },
+    {
+      "request": {
+        "name": "read_file",
+        "input": {
+          "path": "a\\b"
+        }
+      },
+      "expected": {
+        "error": "invalid"
+      }
+    },
+    {
+      "request": {
+        "name": "read_file",
+        "input": {
+          "path": "bad..name"
+        }
+      },
+      "expected": {
+        "error": "invalid"
+      }
+    },
+    {
+      "request": {
+        "name": "read_file",
+        "input": {
+          "path": "♫"
+        }
+      },
+      "expected": {
+        "error": "invalid"
+      }
+    },
+    {
+      "request": {
+        "name": "glob",
+        "input": {
+          "pattern": "a**"
+        }
+      },
+      "expected": {
+        "error": "invalid"
+      }
+    },
+    {
+      "request": {
+        "name": "read_file",
+        "input": {
+          "path": "walks/lake.txt",
+          "scope": "other"
+        }
+      },
+      "expected": {
+        "error": "invalid"
+      }
+    },
+    {
+      "request": {
+        "name": "read_file",
+        "input": {
+          "path": "walks/lake.txt"
+        }
+      },
+      "expected": {
+        "text": "Next stop · Café 🌿\r\nThe reading begins at nine.",
+        "version": "982dba55c221132691e1aafbbe8de70284ed06d9ee469513bdc031584f6337d4"
+      }
+    },
+    {
+      "request": {
+        "name": "write_file",
+        "input": {
+          "path": "walks/lake.txt",
+          "text": "Next stop · Café 🌿\r\nThe reading begins at ten."
+        }
+      },
+      "expected": {
+        "error": "conflict"
+      }
+    },
+    {
+      "request": {
+        "name": "write_file",
+        "input": {
+          "path": "walks",
+          "text": "collision"
+        }
+      },
+      "expected": {
+        "error": "conflict"
+      }
+    },
+    {
+      "request": {
+        "name": "write_file",
+        "input": {
+          "path": "missing/empty.txt",
+          "text": ""
+        }
+      },
+      "expected": {
+        "version": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      }
+    },
+    {
+      "request": {
+        "name": "edit_file",
+        "input": {
+          "path": "shelf.md",
+          "find": "aaa",
+          "replace": "xx",
+          "version": "61be55a8e2f6b4e172338bddf184d6dbee29c98853e0a0485ecee7f27b9af0b4"
+        }
+      },
+      "expected": {
+        "error": "conflict"
+      }
+    },
+    {
+      "request": {
+        "name": "edit_file",
+        "input": {
+          "path": "walks/lake.txt",
+          "version": "982dba55c221132691e1aafbbe8de70284ed06d9ee469513bdc031584f6337d4",
+          "find": "not there",
+          "replace": "ten"
+        }
+      },
+      "expected": {
+        "error": "conflict"
+      }
+    },
+    {
+      "request": {
+        "name": "edit_file",
+        "input": {
+          "path": "walks/lake.txt",
+          "version": "982dba55c221132691e1aafbbe8de70284ed06d9ee469513bdc031584f6337d4",
+          "find": "nine",
+          "replace": "ten"
+        }
+      },
+      "expected": {
+        "version": "64fa86e1d1141d4345f249b1f272fea1961bf997b1a181ff0aecf028ec640fac"
+      }
+    },
+    {
+      "request": {
+        "name": "edit_file",
+        "input": {
+          "path": "walks/lake.txt",
+          "version": "982dba55c221132691e1aafbbe8de70284ed06d9ee469513bdc031584f6337d4",
+          "find": "nine",
+          "replace": "ten"
+        }
+      },
+      "expected": {
+        "error": "conflict"
+      }
+    },
+    {
+      "request": {
+        "name": "read_file",
+        "input": {
+          "path": "walks/lake.txt"
+        }
+      },
+      "expected": {
+        "text": "Next stop · Café 🌿\r\nThe reading begins at ten.",
+        "version": "64fa86e1d1141d4345f249b1f272fea1961bf997b1a181ff0aecf028ec640fac"
+      }
+    }
+  ],
+  "review": {
+    "base": "a86f18a3456302103214e2b46eb9d0b2a91c0dda2f5ef0ff64ea98ecfecf5b57",
+    "proposal": "c1a7c4c0dd2c4e255d9267ecd5d15c1004f526bcdd98e097c68b932588d67aeb",
+    "changes": [
+      {
+        "path": "missing/empty.txt",
+        "before": null,
+        "after": ""
+      },
+      {
+        "path": "walks/lake.txt",
+        "before": "Next stop · Café 🌿\r\nThe reading begins at nine.",
+        "after": "Next stop · Café 🌿\r\nThe reading begins at ten."
+      }
+    ]
+  },
+  "final": [
+    {
+      "path": "hours.txt",
+      "text": "The reading room."
+    },
+    {
+      "path": "missing/empty.txt",
+      "text": ""
+    },
+    {
+      "path": "shelf.md",
+      "text": "aaaa"
+    },
+    {
+      "path": "walks/lake.txt",
+      "text": "Next stop · Café 🌿\r\nThe reading begins at ten."
+    }
+  ]
+}

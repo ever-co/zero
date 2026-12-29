@@ -317,3 +317,5 @@ For [release maintenance](../../../docs/specs/059-agent-operations/maintenance.m
 ## Review individual model steps
 
 Enable `composition.planStep` with an inference provider declaring `modelSteps: true`. Each decision selects reviewed namespaces and skill IDs. An empty namespace list denies catalog access. The `limits.maxHistoryBytes` setting bounds complete prior exchanges without changing stored receipts. See [step controls](../../../docs/specs/063-turn-composition/step-control.md).
+
+The optional [agent workspace](../../../docs/specs/069-agent-workspace/guide.md) supplies a scoped catalog for reading text and preparing reviewed edits. Bind the catalog to the turn signal and the draft to a separate host revocation signal.

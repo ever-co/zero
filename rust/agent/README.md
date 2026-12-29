@@ -53,3 +53,7 @@ Supply the authenticated scope, immutable limits and host executor in the applic
 `RoutedAgent` accepts a reviewed roster and an application-owned selector. Route only on trusted configuration and the counts in `RouteContext`. An unsupported route stops generation. Replaying a committed turn requires no selection. Limit the previous exchanges visible to the model with `Runtime::with_history_bytes`. See [routing and shared history cases](../../docs/specs/063-turn-composition/step-control.md).
 
 Use `validate_files` for preflight checks before accepting [private text attachments](../../docs/specs/058-portable-web/uploads.md). `send_files` enforces these limits again and requires an opted-in generator.
+
+## Private text workspaces
+
+Use `workspace::Workspace` for approved text collections. The caller checks the reader's grants and supplies the selected documents. The five bounded file tools can stage a change. `review` returns the complete diff and content versions, and `publish` applies a separately approved change through a `Storage` adapter. The optional `sqlite` feature includes `workspace::SqliteWorkspace`. See [the host guide and shared worker check](../../docs/specs/069-agent-workspace/guide.md).

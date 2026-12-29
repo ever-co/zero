@@ -19,6 +19,8 @@ on:
       - "packages/core/src/agent/**"
       - "docs/specs/063-turn-composition/**"
       - "packages/plugins/agent-delegation/**"
+      - "packages/plugins/agent-workspace/**"
+      - "docs/specs/069-agent-workspace/**"
       - "packages/plugins/agent-protocols/**"
       - "packages/plugins/api-accounts/**"
       - "packages/plugins/proto-rest/**"
@@ -47,6 +49,8 @@ on:
       - "packages/core/src/agent/**"
       - "docs/specs/063-turn-composition/**"
       - "packages/plugins/agent-delegation/**"
+      - "packages/plugins/agent-workspace/**"
+      - "docs/specs/069-agent-workspace/**"
       - "packages/plugins/agent-protocols/**"
       - "packages/plugins/api-accounts/**"
       - "packages/plugins/proto-rest/**"
@@ -96,7 +100,7 @@ jobs:
           cache: pnpm
       - name: Check both TypeScript session stores
         run: |
-          pnpm --filter '@ever-zero-example/agent-loopback...' --filter '@ever-zero-example/portable-app...' --filter '@ever-zero/plugin-conversation-channel...' --filter '@ever-zero/plugin-api-accounts...' --filter '@ever-zero/plugin-agent-delegation...' --filter '@ever-zero/provider-ai-sdk...' --filter ever-zero-monorepo install --frozen-lockfile
+          pnpm --filter '@ever-zero-example/agent-loopback...' --filter '@ever-zero-example/portable-app...' --filter '@ever-zero/plugin-conversation-channel...' --filter '@ever-zero/plugin-api-accounts...' --filter '@ever-zero/plugin-agent-delegation...' --filter '@ever-zero/plugin-agent-workspace...' --filter '@ever-zero/provider-ai-sdk...' --filter ever-zero-monorepo install --frozen-lockfile
           pnpm --filter '@ever-zero-example/agent-loopback^...' build
           pnpm --filter '@ever-zero-example/portable-app^...' build
           pnpm --filter @ever-zero/runtime exec vitest run test/action-form.test.ts test/uploads.test.ts
@@ -116,6 +120,10 @@ jobs:
           pnpm --filter @ever-zero/plugin-agent-delegation build
           pnpm --filter @ever-zero/plugin-agent-delegation typecheck
           pnpm --filter @ever-zero/plugin-agent-delegation test
+          pnpm --filter @ever-zero/plugin-agent-workspace build
+          pnpm --filter @ever-zero/plugin-agent-workspace typecheck
+          pnpm --filter @ever-zero/plugin-agent-workspace test
+          cargo +stable test --locked --all-features --manifest-path rust/agent/Cargo.toml --test workspace -- --ignored
           cargo +stable test --locked --all-features --manifest-path rust/agent/Cargo.toml --test tasks -- --ignored
           pnpm --filter @ever-zero/plugin-conversation-channel build
           pnpm --filter @ever-zero/plugin-conversation-channel typecheck
