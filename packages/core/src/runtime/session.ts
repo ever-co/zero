@@ -30,6 +30,7 @@ export interface Session {
   readonly durable: boolean;
   /** The request-path facet scoped to this session (one render request === one turn). */
   readonly facet: AgentProvider;
+  readonly conversation?: import("./conversation.js").ConversationControls;
 }
 
 /** Session management a runtime MAY own. Resume/ACL semantics are the runtime's (CL-2). */

@@ -780,3 +780,5 @@ export {
 
 /** Package version marker (pre-alpha). */
 export const VERSION = "0.0.0";
+
+export type { ConversationControls, ConversationReply, InteractionAnswer } from "./runtime/conversation.js";
