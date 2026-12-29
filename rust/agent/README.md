@@ -1,0 +1,18 @@
+# Ever Zero conversations for Rust
+
+`ever-zero-agent` runs scoped text conversations inside a Rust host. Its default
+configuration needs no model account. The local extractive provider answers from
+sentences in an application-supplied corpus. Implement `AgentProvider` to change
+generation and `SessionStore` to replace persistence.
+
+```sh
+cargo run --locked --manifest-path rust/agent/Cargo.toml --example offline
+cargo test --locked --manifest-path rust/agent/Cargo.toml
+cargo test --locked --manifest-path rust/agent/Cargo.toml --all-features
+```
+
+The optional `sqlite` feature compiles a bundled SQLite library with a C compiler.
+See [host usage](../../docs/specs/062-rust-agent/usage.md) for private storage,
+receipt recovery and admission semantics. The [shared cases](../../docs/specs/062-rust-agent/conversation-v1.json)
+also exercise TypeScript conversations. Web request policy remains independently
+available in [the Rust web crate](../web/README.md).
