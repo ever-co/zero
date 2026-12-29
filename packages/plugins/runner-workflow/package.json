@@ -1,0 +1,91 @@
+{
+  "name": "@ever-zero/plugin-runner-workflow",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/runner-workflow"
+  },
+  "version": "0.1.0",
+  "description": "Optional Workflow SDK provider for reviewed durable tasks and rebakes. Supports duplex streams and cancellation in the host's configured world (055).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    }
+  },
+  "engines": {
+    "node": ">=26.15.1"
+  },
+  "ever": {
+    "name": "@ever-zero/plugin-runner-workflow",
+    "provides": [
+      "ever.durable-execution"
+    ],
+    "category": "runner",
+    "kind": "provider",
+    "selectionKey": "runner",
+    "selectionId": "workflow",
+    "kinds": [
+      "task",
+      "rebake"
+    ],
+    "needs": {
+      "net": [
+        "runners.workflow.endpoint"
+      ],
+      "secrets": [
+        "WORKFLOW_POSTGRES_URL",
+        "VERCEL_OIDC_TOKEN"
+      ],
+      "filesystem": [
+        "WORKFLOW_LOCAL_DATA_DIR"
+      ]
+    },
+    "secretDescriptors": [
+      {
+        "name": "WORKFLOW_POSTGRES_URL",
+        "label": "Postgres world connection",
+        "group": "runner",
+        "required": false,
+        "help": "Only for an explicitly configured Postgres world."
+      },
+      {
+        "name": "VERCEL_OIDC_TOKEN",
+        "label": "Managed workflow identity",
+        "group": "runner",
+        "required": false,
+        "help": "Managed by the deployment when using a hosted world."
+      }
+    ]
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*",
+    "workflow": "^5.13.2"
+  },
+  "devDependencies": {
+    "@ever-zero/kernel": "workspace:*",
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted"
+  }
+}
