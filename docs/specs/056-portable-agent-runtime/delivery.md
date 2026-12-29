@@ -1,0 +1,50 @@
+# Capability delivery and release gates
+
+Choose the host first. Use a static publisher when the answer comes entirely from approved public content. Add an application host for private pages and actions. Bind a conversation provider only for routes that need one. Choose a worker, memory store, model and sandbox independently.
+
+## What an application can rely on
+
+| Operation | TypeScript | Rust | Evidence |
+|---|---|---|---|
+| Route, render, negotiate, export | Document application and HTML kit | Document application and 12-component plan subset | [Web contract](../058-portable-web/spec.md) and shared response fixtures |
+| Host a public site with private questions | Native sessions or a bound service session | Local conversation runtime with replaceable text generation | [Library scenario](../059-agent-operations/reading-desk.md) and [browser example](../058-portable-web/application.md) |
+| Stage a public site | File table, directory staging and optional Build Output adapter | Native file table that either publisher can stage | [Static publishing](../058-portable-web/static-files.md) and byte comparison in CI |
+| Retry a text turn and recover an answer | Native memory or SQLite, plus service receipt lookup | Memory or optional SQLite | [Shared session vectors](../062-rust-agent/spec.md) and [recovery](../059-agent-operations/recovery.md) |
+| Submit an application action | Admission, body validation, replay, optional durable ledger and invalidation | Admission policy, host-owned parsing and session replay in the example | [Action contract](../058-portable-web/actions.md) and [worker restart](../059-agent-operations/durable-ledger.md) |
+| Pause and resume | Native questions and approvals, host verification of prerequisites, service interaction answers | Host integration required | [Conversation controls](../059-agent-operations/conversation-input.md) |
+| Process live output | Service delivery consumer and shared stream policy | Stream policy for a host-supplied transport | [Turn stream](../058-portable-web/turn-stream.md) |
+| Connect tools and data | Per-turn resources, scoped recall, granted MCP tools and selected API reads | Host integration required | [Composition](../063-turn-composition/guide.md), [recall](../064-scoped-recall/spec.md), [connections](../065-api-connections/guide.md) |
+| Dispatch and coordinate | Leased schedules, queues, workflows and child dispatch | Host integration required | [Delegation](../060-agent-delegation/spec.md) and [job delivery](../061-portable-queues/spec.md) |
+| Operate and observe | Redacted spans, scoped receipt inspection and a session format upgrade drill | Session inspection and scoped stores | [Operational checks](../059-agent-operations/telemetry.md) |
+
+Use the [integration directory](../057-optional-integrations/guide.md) to choose individual modules. A listed item can have one of several setup paths. A provider project may expose more functionality than the host contract. Keep those calls in the provider project and publish only capabilities that the selected deployment can exercise.
+
+## Remaining work in priority order
+
+### 1. Continue safely after an interruption
+
+- [ ] **C01. Reconnect during a turn.** Expose a private cursor for provisional text and progress. Resume after an overlapping replay, a disconnected client and a worker restart. Never show another delivery's text. A stored terminal answer already has a separate recovery API.
+- [ ] **C02. Discover and answer pending input after restart.** Return display-safe prompts and choices to an authorized caller. Preserve the verification step for account and budget requirements. A revoked user must lose both the prompt and the right to answer.
+- [ ] **C03. Preserve intent during concurrent work.** Advertise queue, steer, detach, interrupt and withdrawal separately. Check a running tool, an open prompt and a queued turn from another caller. Never convert an unsupported policy silently.
+- [ ] **C04. Offer Rust continuations and action receipts.** Use the TypeScript fixtures for attachment limits, policy version changes and crash recovery. Keep provider storage, runtime language and deployment choice independent.
+- [ ] **C05. Operate sessions across releases.** Drain callbacks, reconcile active work, enforce retention and test restoration of a private backup. Verify cross-tenant access denial before and after the restore.
+
+### 2. Finish tool and channel delivery
+
+- [ ] **D01. Prove each enabled channel.** Bind the callback to its audience. Test signatures, duplicate delivery, room and thread membership, temporary uploads, reactions, proactive replies, edit handling and account revocation. Test voice and meeting inputs with consent and retention rules. Confirm that read-only listeners can remain silent.
+- [ ] **D02. Route background work.** Persist child grants, budget reservations, task status, cancellation, progress and terminal notifications across workers. Exercise a board assignment and an external queue with a retry after publication. Send the notification once.
+- [ ] **D03. Fork or hand off a conversation.** Authorize the destination separately. Copy selected evidence into a fresh binding. Keep credentials, permissions and pending approvals behind. Test a new thread, an existing thread and a refused destination.
+- [ ] **D04. Bind protocols.** Exercise an editor connection over ACP, a remote agent via A2A and tool and skill publication through MCP. For commerce applications, allow an explicitly configured UCP discovery profile. Keep checkout, payment and message signing behind separate provider grants.
+- [ ] **D05. Extend connected APIs.** Add scoped writes with operation-specific confirmation, subscriptions and authenticated callbacks. Test OAuth refresh, reconnect, revocation and each supported credential source. Never replay a write based solely on a client timeout.
+- [ ] **D06. Standardize isolated tools.** Exercise shell, file read, write, edit, glob, search, web retrieval, browser, desktop, code execution and Git publishing with declared resource ceilings. Test snapshots, shutdown, blocked egress and cancellation on each backend. Require a reviewed diff for changes to deployed code or skills.
+
+### 3. Complete the application and operator experience
+
+- [ ] **A01. Compose interactive applications.** Add metadata, redirects, not-found and error layouts, accessible forms, private uploads, navigation and progressive streaming. Run browser checks with and without scripts. Keep a working HTML response for public pages.
+- [ ] **A02. Revalidate across replicas.** Attach deployment cache and invalidation adapters to tenant-safe tags. Verify static assets, images, fonts, redirects, preview access and an interrupted regeneration on two targets. Check private requests against the actual edge cache.
+- [ ] **A03. Publish client bindings.** Share one typed transport between plain web clients, React, Vue, Svelte and Solid. Exercise server mounting, cancellation, reconnect and build integration with the corresponding application hosts. Keep framework imports outside core.
+- [ ] **A04. Select context and models per step.** Gate skill publication, dynamic namespaces, context edits, automatic compaction, model routing, reasoning limits and cache hints. Compare tool discovery after compaction with the current grants. Feature-detect experimental harness changes.
+- [ ] **A05. Measure actual service outcomes.** Exercise trace export and expiry, remote debugging, cost reconciliation and regression suites on a hosted worker. Compare deterministic and live evaluation cases. Keep account identifiers, model input and credentials out of operator-visible telemetry.
+- [ ] **A06. Operate deployment features independently.** Verify managed identity, delegated accounts, configuration, flags, analytics, tracing and cache control in isolated environments. Each needs a documented failure mode and local or alternate-provider path. No application may require every service to be configured.
+
+[Delivery order](./plan.md) · [Capability boundaries](./capabilities.md) · [Provider setup](../../integrations/runtime-eve.md)

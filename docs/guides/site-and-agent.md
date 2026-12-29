@@ -77,4 +77,4 @@ For a public file server, [export and stage static documents](../specs/058-porta
 
 The optional [Eve service provider](../integrations/runtime-eve.md) supports attached and supervised projects. The [integration catalog](../specs/057-optional-integrations/guide.md) distinguishes installable modules from setup instructions. Installing a module does not authenticate its user, activate a callback or authorize a tool. Keep provider code, executable dependencies and private journals outside the facts repository.
 
-For the host and adapter boundaries, see the [capability map](../specs/056-portable-agent-runtime/capabilities.md) and [delivery plan](../specs/056-portable-agent-runtime/plan.md).
+For the host and adapter boundaries, see the [capability map](../specs/056-portable-agent-runtime/capabilities.md) and [current support by host](../specs/056-portable-agent-runtime/delivery.md).

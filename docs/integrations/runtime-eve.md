@@ -71,6 +71,12 @@ Use the [integration guide](../specs/057-optional-integrations/guide.md) for reg
 - **Schedules.** Each entry names a schedule and a cron expression. Choose one scheduler per occurrence. When using the native SQLite scheduler instead, run ticks from the host and deduplicate downstream effects using the occurrence ID.
 - **Connections.** Supply names and kinds (`mcp` or `openapi`). The service project owns credentials, OAuth scopes and operation filters. Native outbound MCP uses its own explicit grants.
 
+## Provider modules and upgrades
+
+The adapter uses the public client and session event projection. The operator's project owns authoring, models, workflow tools, schedules, connections, channels, memory, sandbox, extensions and evaluation modules. User-interface bindings belong to the application. Keep experimental modules behind explicit selection in the provider project.
+
+The provider's `test/public-modules.test.ts` checks the installed package's public export names on every upgrade. An added, removed or renamed module requires an ownership decision. The check never loads application frameworks, starts a tool or provisions a service. Passing this check establishes the module inventory. Use the [delivery gates](../specs/056-portable-agent-runtime/delivery.md) and the [site and agent guide](../guides/site-and-agent.md) to check runtime behavior.
+
 ## Serve a page or continue a conversation
 
 For a page, the request facet sends the grounded intent with a structured output schema. Text progress and tool calls are provisional. A successful response requires a handled delivery and a committed reply in the matching turn. A paused or failed delivery cannot publish a plan. The active kit and policy gate still validate the untrusted result. One-shot renders retire their isolated session when the stream closes.

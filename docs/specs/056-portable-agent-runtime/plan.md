@@ -2,7 +2,7 @@
 
 A project should serve a stable URL, expose the same facts to a machine and continue a private conversation without moving business logic into a hosting provider. TypeScript and Rust are permanent implementation targets. Shared contracts and test vectors define their common behavior. A capability is portable only once a second implementation passes the same tests.
 
-See the [capability map](./capabilities.md) for provider ownership and failure cases.
+Start with [current host support and remaining work](./delivery.md). The [capability map](./capabilities.md) records provider ownership and failure cases.
 
 ## Acceptance gates
 
