@@ -108,7 +108,12 @@ export interface ConversationControls {
   };
   /** Private, read-only view. Message and reply content is untrusted. */
   inspect?(signal?: AbortSignal): Promise<ConversationSnapshot>;
-  respond(answers: readonly InteractionAnswer[], signal?: AbortSignal): Promise<ConversationReply>;
+  /** Providers issuing a new receipt should journal it before observing the continued turn. */
+  respond(
+    answers: readonly InteractionAnswer[],
+    signal?: AbortSignal,
+    onAccepted?: (receipt: string) => void | Promise<void>,
+  ): Promise<ConversationReply>;
   cancel(turnId: string): Promise<void>;
   /** Read without sending. An unchanged cursor yields undefined. */
   progress?(receipt: string, options?: { after?: string; signal?: AbortSignal }): Promise<ConversationProgress | undefined>;

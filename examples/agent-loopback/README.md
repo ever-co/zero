@@ -27,3 +27,5 @@ The [steering check](../../docs/specs/059-agent-operations/concurrency.md) sends
 A [reviewed handoff](../../docs/specs/059-agent-operations/transfer.md) selects one excerpt from a native answer. A new service session receives the question and a text file. Repeating the operation opens no additional session. The test checks the destination descriptor, admission receipt and denial of a guest retry.
 
 The reading desk uses the same [site settings](../../docs/specs/058-portable-web/site.md) as the Rust host. Its public export includes a complete HTML document plus JSON and Markdown.
+
+The [browser store](../../docs/specs/067-conversation-clients/guide.md) uses local application requests to watch a preview and detach. A fresh reader recovers the answer. Responding to a new question journals the continuation delivery, then a third store restores the result. Browser requests run in process and the service runs over loopback HTTP.

@@ -338,3 +338,5 @@ The SQLite action ledger supports [shared receipts with Rust](../../docs/specs/0
 Use `transferConversation(input, host)` to deliver a [reviewed reply excerpt](../../docs/specs/059-agent-operations/transfer.md) to a separately authorized session. The host resolves both bindings and journals destination receipts.
 
 For full HTML documents, pass `site` to `createDocumentApplication`. The [site contract](../../docs/specs/058-portable-web/site.md) covers titles, descriptions, local aliases and fallback pages. Body cancellation propagates to the fragment stream.
+
+Use `createConversationEndpoint` for [private browser conversations](../../docs/specs/067-conversation-clients/guide.md). In addition to the message action, the host mounts separately authorized read, cancel and response handlers. A private admission chain keeps recovery scoped to one operation.

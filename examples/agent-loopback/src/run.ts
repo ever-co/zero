@@ -7,6 +7,7 @@ import { createEveRuntime } from "@ever-zero/plugin-runtime-eve";
 import { createMemoryActionLedger, transferConversation, type TransferHost } from "@ever-zero/runtime";
 import { makeNativeRuntime, memorySessionStore } from "@ever-zero/runtime-native";
 import { localAnswers, principal, reader } from "./library.js";
+import { browserScenario } from "./browser.js";
 import { nativeScenario, scenario } from "./scenario.js";
 
 await nativeScenario();
@@ -237,6 +238,7 @@ try {
   await reader.run("reader", verifyQuestion);
   await reader.run("reader", verifyReader);
   await reader.run("reader", verifyTransfer);
+  await reader.run("reader", () => browserScenario(runtime.sessions, handle));
   await scenario(runtime.sessions, handle);
   console.log("Passed 17 reading desk requests with service sessions.");
 } finally {

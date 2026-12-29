@@ -13,6 +13,9 @@ on:
       - "packages/plugins/plugin-runtime-eve/**"
       - "packages/plugins/runtime-native/**"
       - "packages/plugins/conversation-channel/**"
+      - "packages/plugins/conversation-client/**"
+      - "packages/runtime/src/actions/**"
+      - "docs/specs/058-portable-web/library-site-v1.json"
       - "packages/core/src/runtime/**"
       - ".github/workflows/agent-conformance.yml"
   pull_request:
@@ -26,6 +29,9 @@ on:
       - "packages/plugins/plugin-runtime-eve/**"
       - "packages/plugins/runtime-native/**"
       - "packages/plugins/conversation-channel/**"
+      - "packages/plugins/conversation-client/**"
+      - "packages/runtime/src/actions/**"
+      - "docs/specs/058-portable-web/library-site-v1.json"
       - "packages/core/src/runtime/**"
       - ".github/workflows/agent-conformance.yml"
 
@@ -72,6 +78,9 @@ jobs:
           pnpm --filter @ever-zero/plugin-conversation-channel build
           pnpm --filter @ever-zero/plugin-conversation-channel typecheck
           pnpm --filter @ever-zero/plugin-conversation-channel test
+          pnpm --filter @ever-zero/plugin-conversation-client typecheck
+          pnpm --filter @ever-zero/plugin-conversation-client test
+          cargo +stable test --locked --manifest-path rust/examples/site-agent/Cargo.toml -- --ignored
           pnpm --filter @ever-zero-example/agent-loopback exec tsx src/export.ts "$RUNNER_TEMP/reading-desk.json"
       - name: Check the same application on native and service sessions
         timeout-minutes: 10

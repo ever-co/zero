@@ -201,7 +201,7 @@ function controls(session: SessionHandle, tenantId: string): ConversationControl
       const text = reply(record.turnId);
       if (text !== undefined) return { receipt, status: "completed", interactions: [], text, ended };
     },
-    async respond(answers, signal) {
+    async respond(answers, signal, onAccepted) {
       const invalid = () => new Error("An answer requires an interaction and one choice or text.");
       if (!Array.isArray(answers) || !answers.length || answers.length > 32) throw invalid();
       const seen = new Set<string>();
@@ -216,7 +216,9 @@ function controls(session: SessionHandle, tenantId: string): ConversationControl
         if (text === undefined && valid(optionId, 128)) return { interactionId, optionId };
         throw invalid();
       });
-      return readReply(await session.respond(checked, { signal }), signal);
+      const receipt = await session.respond(checked, { signal });
+      await onAccepted?.(receipt.deliveryId);
+      return readReply(receipt, signal);
     },
     async cancel(turnId) {
       if (!turnId?.trim()) throw new Error("Cancellation requires a turn ID.");

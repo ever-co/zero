@@ -56,3 +56,5 @@ scope and deployment boundaries.
 Run `cargo run --quiet --locked -- files` to print the public site as a file table. The [static publishing guide](../../../docs/specs/058-portable-web/static-files.md) explains how to stage this output.
 
 The [library site settings](../../../docs/specs/058-portable-web/library-site-v1.json) supply the page metadata, private noindex policy, missing and error text. Visit `/library` to follow the local redirect to `/`.
+
+After building `@ever-zero/plugin-conversation-client`, run `cargo test --locked -- --ignored` here to check private question delivery through the JavaScript action transport over loopback HTTP. The server uses an ephemeral address and a disposable reader. The test verifies replay and changed-input conflict.

@@ -333,3 +333,34 @@ fn shared_reading_desk_scenario() {
         assert!(!after.contains(forbidden));
     }
 }
+
+/// 067 FR-006. Use fresh loopback credentials for this process only.
+#[test]
+#[ignore = "requires Node and the built conversation client"]
+fn browser_transport_replays_against_rust() {
+    let host = Fixture::start();
+    let mut child = std::process::Command::new("node")
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/conversation-client.mjs"
+        ))
+        .arg(format!("http://{}", host.address))
+        .env("TEST_READER", &host.credentials[0])
+        .spawn()
+        .unwrap();
+    let start = std::time::Instant::now();
+    loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            assert!(status.success());
+            break;
+        }
+        assert!(start.elapsed() < Duration::from_secs(40));
+        if let Some(request) = host
+            .server
+            .recv_timeout(Duration::from_millis(100))
+            .unwrap()
+        {
+            serve(&host.site, request).unwrap();
+        }
+    }
+}

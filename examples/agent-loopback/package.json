@@ -12,6 +12,7 @@
   "dependencies": {
     "@ever-zero/core": "workspace:*",
     "@ever-zero/kit-html": "workspace:*",
+    "@ever-zero/plugin-conversation-client": "workspace:*",
     "@ever-zero/plugin-runtime-eve": "workspace:*",
     "@ever-zero/runtime": "workspace:*",
     "@ever-zero/runtime-native": "workspace:*",

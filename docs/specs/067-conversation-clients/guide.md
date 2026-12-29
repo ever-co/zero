@@ -1,0 +1,38 @@
+# Connect a browser conversation
+
+## Choose a host
+
+An application can attach a store to any implementation of `ConversationTransport`. The built-in action transport sends one private JSON question to a fixed URL. The TypeScript application action and the Rust reading desk support that request. Leave `controls` empty on a send-only host. Enable each additional route only when deployed.
+
+Use HTTPS on the application's own origin. Loopback HTTP works for development. The browser sends eligible same-origin cookies. Supply a function that reads the current anti-forgery token for each request. The transport rejects redirects, bounds response reads to 64 KiB, and exposes only display fields. A custom fetch implementation is trusted application code and must uphold the same routing and identity policy.
+
+## Mount TypeScript actions
+
+Import `createConversationEndpoint` from `@ever-zero/runtime`. Mount the returned request handler on the exact action URL and its three children. A host configured with action `ask` and URL `https://library.example/ask` has the following operations.
+
+| POST route | Required grant | Body and effect |
+|---|---|---|
+| `/ask` | `ask` | A message queues one private delivery. The idempotency key names the operation. |
+| `/ask/view` | `ask.view` | The original operation key selects a fresh read of the owner's delivery. The host never saves a preview as a mutation result. |
+| `/ask/respond` | `ask.respond` | The operation key, visible interaction ID and one option ID or text answer must match a single open prompt. |
+| `/ask/cancel` | `ask.cancel` | The operation key selects a currently running turn. A provider must support interruption. A different operation sharing that turn prevents cancellation. |
+
+Reuse the [conversation action](../059-agent-operations/application.md) configuration for authentication, CSRF, audit, journal admission, provider binding and invalidation. The endpoint also takes three callbacks.
+
+- `receipts(actor, operation)` returns a copy of the ordered, private admission chain. Key storage by application, tenant, principal, binding and the original question's operation key. For controls, `actor.idempotencyKey` is the current control request's key.
+- `continued(actor, operation, previous, next)` appends an additional provider delivery. Compare the latest stored receipt to `previous` atomically. Refuse a stale update. A native continuation retains its original receipt and needs no append.
+- `invalidateControl(actor)` refreshes the host-selected views affected by cancellation or a human response. Make it safe to repeat across workers.
+
+Recheck membership in `authenticate` even for cached mutations. Resolve the session on the server. Keep each binding stable for that session's lifetime. Rotate it when the session, policy or provider changes. Keep the receipt chain and action ledger durable in a multi-worker service. The loopback example uses memory for a single process.
+
+## Handle a pending turn
+
+1. Save a random operation key in the signed-in user's private application state. Call `store.send(message, key)`. Use a single live store per thread. Render text with escaping. A preview replaces the previous preview and can change before settlement.
+2. On `awaiting-input`, present the supplied prompt and choices. Send `store.respond({ interactionId, optionId })` or `store.respond({ interactionId, text })` for free text. Use a fresh idempotency key for each distinct decision. Sign-in and spending still require independent host verification.
+3. `store.detach()` aborts observation. It cannot revoke an admitted turn. Resume by key with `store.resume(key)`. The client polls while running. The default interval is 750 ms. A host may choose 100 ms through 60 seconds. A missing operation may still be awaiting admission. A new read is safe. Never automatically resubmit a mutation after an uncertain response.
+4. Offer `store.cancel()` only with a mounted, authorized cancellation route and a running, interruptible turn. Inspect the returned state. Cancellation may race a completed answer.
+5. On sign-out or thread change, call `store.dispose()` and clear any saved operation key. A stale asynchronous result cannot overwrite the next store's state.
+
+The shared store handles one active question at a time. It does not own the transcript, browser storage, user authentication or provider routing. Keep a private application page for history. Session providers can support additional operations that a particular browser host leaves disabled.
+
+[Acceptance tasks](./tasks.md) · [Reading desk](../059-agent-operations/reading-desk.md) · [Private session input](../059-agent-operations/conversation-input.md)

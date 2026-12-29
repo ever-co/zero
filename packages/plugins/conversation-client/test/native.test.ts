@@ -1,0 +1,143 @@
+/** 067 FR-002–004. A browser request adapter over actual authorized native sessions. */
+import { expect, it, vi } from "vitest";
+import { makeOutput, type ConversationControls } from "@ever-zero/core";
+import { createConversationEndpoint, createMemoryActionLedger } from "@ever-zero/runtime";
+import { makeNativeRuntime, memorySessionStore } from "@ever-zero/runtime-native";
+import { actionTransport, createConversationStore } from "../src/index.js";
+
+const origin = "https://library.test";
+const url = origin + "/ask";
+const operation = "op-1";
+
+async function setup(pause = false) {
+  const store = memorySessionStore();
+  const work = Promise.withResolvers<void>();
+  const generate = vi.fn(async () => {
+    if (pause) await work.promise;
+    return makeOutput({
+      plan: { type: "text", props: { text: "done" } },
+      schema: { "~standard": { version: 1, vendor: "fixture", validate: value => ({ value }) } },
+    });
+  });
+  const runtime = makeNativeRuntime({ generate, async *stream() {} }, {
+    store, scope: () => ({ application: "app", principal: "reader", tenant: "org" }),
+    interactions: pause ? undefined : {
+      id: "v1", ttlMs: 30000,
+      request: () => ({ kind: "approval", prompt: "Submit to assistant?" }),
+      validate: () => true,
+    },
+  });
+  const handle = { kind: "in-process" } as const;
+  const session = await runtime.sessions.openSession(handle);
+  const receipts = new Map<string, string>();
+  const access = { actor: "reader", csrf: "verified", origin, grants: ["ask", "ask.view", "ask.respond", "ask.cancel"] };
+  const shared = { value: false };
+  const endpoint = createConversationEndpoint({
+    url, binding: "desk", action: "ask", ledger: createMemoryActionLedger(),
+    authenticate: () => ({ tenantId: "org", principalId: access.actor, grants: access.grants }),
+    verifyCsrf: token => token === "verified",
+    audit() {}, invalidateControl() {}, invalidate() {},
+    accepted(actor, id) { receipts.set(actor.principalId + "/" + actor.idempotencyKey, id); },
+    async receipts(actor, op) {
+      const id = receipts.get(actor.principalId + "/" + op);
+      return id ? [id] : undefined;
+    },
+    continued() { throw new Error("Native continuations retain their receipt"); },
+    async resolve(actor): Promise<ConversationControls | undefined> {
+      if (actor.principalId !== "reader") return;
+      const { conversation } = await runtime.sessions.resumeSession(handle, session.id);
+      if (!shared.value) return conversation;
+      return { ...conversation, async inspect() {
+        const view = await conversation.inspect!();
+        return { ...view, turns: view.turns.map(t => ({ ...t, receipts: [...t.receipts, "second"] })) };
+      } };
+    },
+  });
+  const transport = actionTransport({
+    url, csrf: () => access.csrf, controls: ["view", "respond", "cancel"],
+    async fetch(request) {
+      request.headers.set("origin", access.origin);
+      const response = await endpoint(request);
+      expect(response.headers.get("cache-control")).toBe("private, no-store");
+      return response;
+    },
+  });
+  const open = () => createConversationStore(transport, { pollMs: 100 });
+  return { access, work, store, session, receipts, transport, open, generate, shared };
+}
+
+it("resumes a single private approval with a fresh store, refuses stale input and rechecks every grant", async () => {
+  const { open, transport, access, receipts, session, store, generate } = await setup();
+  const first = open();
+  await first.send("private question", operation);
+  expect(first.getSnapshot().status).toBe("awaiting-input");
+  first.dispose();
+  const next = open();
+  access.actor = "other";
+  await next.resume(operation);
+  expect(next.getSnapshot().status).toBe("missing");
+  access.actor = "reader";
+  access.csrf = "other";
+  await next.resume(operation);
+  expect(next.getSnapshot().status).toBe("denied");
+  access.csrf = "verified";
+  access.origin = "https://different.test";
+  await next.resume(operation);
+  expect(next.getSnapshot().status).toBe("denied");
+  access.origin = origin;
+  await next.resume(operation);
+  const state = next.getSnapshot();
+  if (state.status !== "awaiting-input") throw new Error("Missing approval");
+  expect(state.prompts[0]?.kind).toBe("approval");
+  expect(JSON.stringify(state)).not.toContain(receipts.get("reader/" + operation)!);
+  const answer = { interactionId: state.prompts[0]!.id, optionId: "approve" };
+  const signal = AbortSignal.timeout(10000);
+  await expect(transport.respond!(operation, { ...answer, optionId: "invalid" }, "bogus", signal))
+    .rejects.toMatchObject({ code: "conflict" });
+  access.grants = ["ask", "ask.view"];
+  await next.respond(answer, "decision");
+  expect(next.getSnapshot().status).toBe("denied");
+  expect(generate).not.toHaveBeenCalled();
+  access.grants.push("ask.respond");
+  await next.resume(operation);
+  await next.respond(answer, "decision");
+  expect(next.getSnapshot()).toEqual({ operation, status: "completed", text: "done" });
+  expect((await transport.respond!(operation, answer, "decision", signal)).status).toBe("completed");
+  await expect(transport.respond!(operation, answer, "new", signal)).rejects.toMatchObject({ code: "conflict" });
+  access.grants = [];
+  await expect(transport.respond!(operation, answer, "decision", signal)).rejects.toMatchObject({ code: "denied" });
+  expect(generate).toHaveBeenCalledOnce();
+  expect((await session.conversation.inspect!()).turns).toHaveLength(1);
+  next.dispose();
+  store.close();
+});
+
+it("detaches without interruption and cancels only a separately authorized exclusive running turn", async () => {
+  const { open, transport, shared, work, generate, session, store } = await setup(true);
+  const client = open();
+  try {
+    const sending = client.send("hello", operation);
+    await vi.waitFor(() => expect(client.getSnapshot().status).toBe("running"), { timeout: 5000 });
+    client.detach();
+    await sending;
+    expect((await session.conversation.inspect!()).turns[0]?.status).toBe("running");
+    shared.value = true;
+    const signal = AbortSignal.timeout(10000);
+    await expect(transport.cancel!(operation, "bad", signal)).rejects.toMatchObject({ code: "conflict" });
+    expect((await transport.view!(operation, signal)).status).toBe("missing");
+    shared.value = false;
+    const other = open();
+    const resuming = other.resume(operation);
+    await vi.waitFor(() => expect(other.getSnapshot().status).toBe("running"), { timeout: 5000 });
+    await other.cancel("stop");
+    await resuming;
+    expect(other.getSnapshot().status).toBe("cancelled");
+    expect(generate).toHaveBeenCalledOnce();
+    other.dispose();
+  } finally {
+    work.resolve();
+    client.dispose();
+    await Promise.resolve();
+    store.close();
+  }
+});

@@ -47,3 +47,5 @@ Call `inspect()` on the reader's newly attached session. Check `turn.prompts` fo
 Use [private progress](../../../docs/specs/059-agent-operations/progress.md) on a fresh session handle to restore a provisional display. The adapter limits inspection and recovery to the selected conversation. Configure the caller binding consistently across workers.
 
 [Concurrent delivery](../../../docs/specs/059-agent-operations/concurrency.md) uses the service's steering policy by default. Choose `policy: "queue"` to wait for an ordinary turn. Cancellation is turn-wide. Inspect receipts to see whether a follow-up joined a running turn.
+
+The optional callback on `respond(answers, signal, onAccepted)` receives the new provider delivery ID before the continued response is read. An application can retain it in a [private operation journal](../../../docs/specs/067-conversation-clients/guide.md).
