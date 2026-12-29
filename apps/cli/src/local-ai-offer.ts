@@ -1,7 +1,7 @@
 /**
  * local-ai-offer — the bare-`0` STARTUP OFFER that makes the console "just work" for someone who never
  * configured an API key: DETECT a local AI provider they already have (a running Ollama/vLLM/LM Studio
- * server, or an installed Claude Code / Codex CLI) and OFFER to wire it for this session, instead of
+ * server, or an installed Claude Code / Codex CLI) and OFFER to install and configure it for the project, instead of
  * silently dropping to the deterministic offline echo ("how does it connect to a model if I
  * never set any API keys?" gap).
  *
@@ -24,6 +24,7 @@ import type { CommandContext } from "./kernel-bridge.js";
 import {
   readEverYml,
   writeEverYml,
+  pluginsListOf,
   withPlugin,
   setDeep,
   type EverYml,
@@ -34,7 +35,8 @@ import {
   type LocalProviderCandidate,
 } from "./local-detection.js";
 import { promptYesNo, type PromptDeps } from "./prompts.js";
-import { installPluginPackage, type PluginInstallOutcome } from "./install-plugin.js";
+import { installResolvedPlugin, type PluginInstallOutcome } from "./install-plugin.js";
+import { resolvePluginPackage } from "./package-name.js";
 
 /** The provider plugin a SERVER candidate is wired through (the OpenAI-compatible local provider). */
 export const SERVER_PROVIDER_PACKAGE = "@ever-zero/provider-ai-local";
@@ -71,7 +73,7 @@ export interface OfferDeps {
   readonly readYml?: (cwd: string) => Promise<EverYml>;
   /** Write ever.yml as a reviewable diff (defaults to the real {@link writeEverYml}). */
   readonly writeYml?: (cwd: string, doc: EverYml) => Promise<string>;
-  /** Install + wire a plugin package (defaults to the real {@link installPluginPackage}). */
+  /** Install the candidate package. The offer owns the single configuration write. */
   readonly install?: (cwd: string, name: string) => Promise<PluginInstallOutcome>;
   /** Re-resolve the context after wiring (defaults to a fresh `makeContext`). */
   readonly reResolve?: (ctx: CommandContext) => Promise<CommandContext>;
@@ -110,26 +112,20 @@ export function hasExplicitAgentConfig(config: EverYml): boolean {
     if (a.model !== undefined && a.model !== null) return true;
   }
   // A `provider-ai-*` plugin already wired is also an explicit choice.
-  const plugins = (config as { plugins?: unknown }).plugins;
-  if (Array.isArray(plugins)) {
-    for (const p of plugins) {
-      if (typeof p === "string" && /provider-(ai-|claude-code|codex)/.test(p)) return true;
-    }
-  }
-  return false;
+  return config.plugins != null && pluginsListOf(config).some((p) => /provider-(ai-|claude-code|codex)/.test(p));
 }
 
 /** The offer message for a candidate (the caller adds nothing — this is the full prompt line). */
 export function offerMessage(candidate: LocalProviderCandidate): string {
   if (candidate.kind === "server") {
-    return `Detected ${candidate.label} running locally (${candidate.baseUrl}) — use it for this session? [Y/n] `;
+    return `Detected ${candidate.label} running locally (${candidate.baseUrl}). Install its provider and update ever.yml? [y/N] `;
   }
-  return `Found ${candidate.label} installed — use it for this session? [Y/n] `;
+  return `Found ${candidate.label} installed. Install its provider and update ever.yml? [y/N] `;
 }
 
 /**
  * Run the bare-`0` local-AI offer. Detects local providers; if any exist, offers the TOP one; on accept,
- * wires ever.yml (a reviewable data diff) + installs the provider plugin + tries an in-process LIVE
+ * installs the provider plugin, writes ever.yml once and tries an in-process LIVE
  * re-resolve so THIS session goes live without a restart. On decline / no candidate / non-TTY, returns
  * the unchanged context (the offline session continues). NEVER throws — every failure degrades to the
  * offline session.
@@ -145,6 +141,10 @@ export async function offerLocalAi(ctx: CommandContext, deps: OfferDeps = {}): P
     ctx,
     message,
   });
+
+  // An explicitly offline session must not probe for a provider or offer to install one.
+  const offline = (deps.env ?? process.env)["EVER_AGENT_OFFLINE"]?.trim().toLowerCase();
+  if (offline === "1" || offline === "true" || offline === "yes" || offline === "on") return none();
 
   // 1) DETECT — fail-safe: a detection error never blocks the console.
   let candidates: LocalProviderCandidate[];
@@ -163,7 +163,7 @@ export async function offerLocalAi(ctx: CommandContext, deps: OfferDeps = {}): P
       promptYesNo(message, { defaultYes, ...(deps.prompt ?? {}) }));
   let accepted: boolean;
   try {
-    accepted = await confirm(offerMessage(candidate), true);
+    accepted = await confirm(offerMessage(candidate), false);
   } catch {
     return none();
   }
@@ -178,12 +178,31 @@ export async function offerLocalAi(ctx: CommandContext, deps: OfferDeps = {}): P
     };
   }
 
-  // 3) WIRE ever.yml as a reviewable data diff + install the provider plugin.
+  // 3) Install before selecting the provider. A failed install must not trigger a restart.
   try {
-    const wiring =
-      candidate.kind === "server"
-        ? await wireServer(ctx, candidate, deps)
-        : await wireCli(ctx, candidate, deps);
+    const alias = candidate.kind === "server" ? SERVER_PROVIDER_ALIAS : candidate.providerAlias;
+    const outcome = deps.install
+      ? await deps.install(ctx.cwd, alias)
+      : await installResolvedPlugin(ctx.cwd, resolvePluginPackage(alias));
+    if (outcome.install.status !== "installed") {
+      const message = `Could not install ${outcome.package}. Staying offline. Retry with \`0 add ${alias}\`.`;
+      log(message);
+      return { candidate, accepted: true, wired: false, live: false, ctx, message };
+    }
+
+    const read = deps.readYml ?? readEverYml;
+    const write = deps.writeYml ?? writeEverYml;
+    let doc = withPlugin(await read(ctx.cwd), outcome.package);
+    doc = setDeep(doc, "agent.provider", alias);
+    let modelHint = "";
+    if (candidate.kind === "server") {
+      doc = setDeep(doc, "agent.local.baseURL", candidate.baseUrl);
+      doc = setDeep(doc, "agent.local.enabled", true);
+      doc = setDeep(doc, "agent.model", { ...DEFAULT_SERVER_MODEL });
+      modelHint = ` (model ${DEFAULT_SERVER_MODEL.vendor}/${DEFAULT_SERVER_MODEL.name} — you may need to \`ollama pull ${DEFAULT_SERVER_MODEL.name}\`).`;
+    }
+    await write(ctx.cwd, doc);
+    if (candidate.kind === "server") (deps.env ?? process.env)[SERVER_BASE_URL_ENV] = candidate.baseUrl;
 
     // 4) RE-RESOLVE so THIS session goes live without a restart (PREFER live re-resolve).
     const reResolve = deps.reResolve ?? defaultReResolve;
@@ -194,12 +213,11 @@ export async function offerLocalAi(ctx: CommandContext, deps: OfferDeps = {}): P
       liveCtx = ctx; // re-resolve failure → keep the current ctx; fall back to the restart hint below.
     }
     const live = liveCtx.agentOffline === false;
-    const installHint = wiring.installHint;
     // When NOT live, `bare.ts` performs an actual restart (re-exec) — so this message states only WHAT
     // was configured; it must NOT tell the user to "Restart `0`" (the restart happens for them).
     const message = live
-      ? `Connected ${candidate.label} for this session.${wiring.modelHint ?? ""}`
-      : `Configured ${candidate.label} in ever.yml${installHint}.${wiring.modelHint ?? ""}`;
+      ? `Connected ${candidate.label} for this session.${modelHint}`
+      : `Configured ${candidate.label} in ever.yml.${modelHint}`;
     log(message);
     return { candidate, accepted: true, wired: true, live, ctx: liveCtx, message };
   } catch {
@@ -210,80 +228,6 @@ export async function offerLocalAi(ctx: CommandContext, deps: OfferDeps = {}): P
     log(message);
     return { candidate, accepted: true, wired: false, live: false, ctx, message };
   }
-}
-
-/** The ever.yml wiring result: an optional model hint + an optional install-status hint for the message. */
-interface WiringResult {
-  readonly modelHint?: string;
-  readonly installHint: string;
-}
-
-/**
- * Wire a SERVER candidate (Ollama/vLLM/LM Studio): select `@ever-zero/provider-ai-local` pointed at the
- * detected base URL (an `agent:` block + the `plugins:` entry), install it, AND set
- * `EVER_LOCAL_AI_BASE_URL` for the IN-PROCESS session so the re-resolved agent routes live immediately.
- * A sensible default model is written (the user may need to `ollama pull` it — surfaced as a hint).
- */
-async function wireServer(
-  ctx: CommandContext,
-  candidate: Extract<LocalProviderCandidate, { kind: "server" }>,
-  deps: OfferDeps,
-): Promise<WiringResult> {
-  const readYml = deps.readYml ?? readEverYml;
-  const writeYml = deps.writeYml ?? writeEverYml;
-  const install = deps.install ?? installPluginPackage;
-  const env = deps.env ?? process.env;
-
-  let doc = await readYml(ctx.cwd);
-  // The `agent:` block (data, never code): the provider token + the detected server's base URL + a model.
-  doc = setDeep(doc, "agent.provider", SERVER_PROVIDER_ALIAS);
-  doc = setDeep(doc, "agent.local.baseURL", candidate.baseUrl);
-  doc = setDeep(doc, "agent.local.enabled", true);
-  doc = setDeep(doc, "agent.model", { ...DEFAULT_SERVER_MODEL });
-  doc = withPlugin(doc, SERVER_PROVIDER_PACKAGE);
-  await writeYml(ctx.cwd, doc);
-
-  // Route the IN-PROCESS session at the detected server (the provider reads this env too) so the live
-  // re-resolve goes online without a restart even before the on-disk file is re-read by a fresh boot.
-  env[SERVER_BASE_URL_ENV] = candidate.baseUrl;
-
-  // Install the provider plugin so the kernel discovers it on (re-)boot.
-  const outcome = await install(ctx.cwd, SERVER_PROVIDER_ALIAS);
-  return {
-    modelHint: ` (model ${DEFAULT_SERVER_MODEL.vendor}/${DEFAULT_SERVER_MODEL.name} — you may need to \`ollama pull ${DEFAULT_SERVER_MODEL.name}\`).`,
-    installHint: installHintFor(outcome),
-  };
-}
-
-/**
- * Wire a CLI candidate (Claude Code / Codex): wire its provider plugin into ever.yml `plugins:` +
- * `agent.provider`, and install it so the kernel discovers it on (re-)boot.
- */
-async function wireCli(
-  ctx: CommandContext,
-  candidate: Extract<LocalProviderCandidate, { kind: "cli" }>,
-  deps: OfferDeps,
-): Promise<WiringResult> {
-  const readYml = deps.readYml ?? readEverYml;
-  const writeYml = deps.writeYml ?? writeEverYml;
-  const install = deps.install ?? installPluginPackage;
-
-  let doc = await readYml(ctx.cwd);
-  doc = setDeep(doc, "agent.provider", candidate.providerAlias);
-  await writeYml(ctx.cwd, doc);
-
-  // Install (which also wires the resolved `@ever-zero/*` package into `plugins:` as a reviewable diff).
-  const outcome = await install(ctx.cwd, candidate.providerAlias);
-  return { installHint: installHintFor(outcome) };
-}
-
-/** A short suffix describing the install status for the user-facing message. */
-function installHintFor(outcome: PluginInstallOutcome): string {
-  if (outcome.install.status === "installed") return "";
-  if (outcome.install.status === "unavailable") {
-    return ` (run \`pnpm install\` / your package manager to fetch ${outcome.package})`;
-  }
-  return ` (install of ${outcome.package} failed — install it manually)`;
 }
 
 /** The default in-process re-resolve: a fresh `makeContext` over the same cwd/profile. */
