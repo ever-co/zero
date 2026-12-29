@@ -214,16 +214,19 @@ export type WarmSource =
 /** The minimal file-read seam {@link resolveWarmSource} needs for a `{ file }` source (injectable). */
 export type WarmFileReader = (path: string) => Promise<Uint8Array | string>;
 
-/** Strip a `file://` prefix to a plain path (leaves a plain path untouched). */
+/** Decode a local file URL once. Plain paths may contain literal percent signs. */
 export function fileUrlToPath(source: string): string {
   if (!source.startsWith("file://")) return source;
+  let pathname: string;
   try {
-    // `new URL(...).pathname` is the most portable decode; trim a leading slash on Windows drive paths.
-    const p = new URL(source).pathname;
-    return /^\/[A-Za-z]:\//.test(p) ? p.slice(1) : p;
+    pathname = new URL(source).pathname;
   } catch {
     return source.slice("file://".length);
   }
+  // URL.pathname keeps percent escapes. Decoding must not introduce new path boundaries.
+  if (/%(?:2f|5c|00)/i.test(pathname)) throw new TypeError("Invalid file URL path");
+  const path = decodeURIComponent(pathname);
+  return /^\/[A-Za-z]:\//.test(path) ? path.slice(1) : path;
 }
 
 /** The default `{ file }` reader: lazy `node:fs/promises` (only loaded when a file source is used). */

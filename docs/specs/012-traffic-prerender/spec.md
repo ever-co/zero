@@ -57,6 +57,7 @@ As the operator of an Ever Zero site with a large route space, I want the framew
 - **FR-007**: Routes not in the prebaked head (the long tail) MUST be served by on-demand generation and MUST be cached on first hit (Tier-1) so repeat requests of a tail route do not re-generate.
 - **FR-008**: Every build/warm MUST refresh the prebaked set from the then-current committed traffic summary, so a route whose demand rose is promoted into the set and a route whose demand fell drops out — with no manual editing of a route list or code.
 - **FR-009**: The prebake decision MUST be computed solely from committed inputs in the repo (committed traffic + committed data) and MUST NOT reach into the production database at build time.
+  When reading committed traffic from a local file URL, decode the pathname once after the source check. Reject encoded path separators and NUL before calling the reader. Leave plain filesystem paths unchanged.
 - **FR-010**: The prebake set MUST be reproducible from the committed repo alone, such that the same repo yields the same hot set across builds and across deploy targets.
 - **FR-011**: An unwanted prebake set MUST be reversible by reverting the corresponding traffic/state commit (revert, not outage); the system MUST NOT require a forensic rebuild to undo a bad set.
 - **FR-012**: The runtime's own request log MUST be the default source of the demand signal, available on any deploy target without relying on a host's analytics.
