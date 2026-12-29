@@ -14,8 +14,9 @@
  *   classify (extensions + first bytes for front-matter), never the full corpus.
  */
 
-import { readdir, readFile, stat } from "node:fs/promises";
+import { open, readdir, readFile, stat } from "node:fs/promises";
 import { extname, join } from "node:path";
+import { StringDecoder } from "node:string_decoder";
 import { normalizeRepoPath } from "@ever-zero/core";
 import type { ContentSummary, FolderUse, InferredFrom } from "./contract.js";
 import { resolveFolderConfig } from "./config-names.js";
@@ -55,7 +56,7 @@ export const IGNORED_DIRS: ReadonlySet<string> = new Set([
 
 /**
  * Bytes read from the head of a Markdown file when sniffing for a `---` front-matter fence.
- * 64 covers a UTF-8/UTF-16 BOM plus leading whitespace before the opening fence; configurable so
+ * 64 covers a UTF-8 BOM plus leading whitespace before the opening fence; configurable so
  * unusually-indented files can still be detected without reading the whole corpus (CL-6).
  */
 export const FRONT_MATTER_SNIFF_BYTES = 64;
@@ -83,9 +84,26 @@ function asFolderUse(value: unknown): FolderUse | undefined {
 /** A Markdown file "has front-matter" if it begins with a `---` fence (YAML front-matter). */
 async function hasFrontMatter(file: string, sniffBytes: number): Promise<boolean> {
   try {
-    const head = (await readFile(file, "utf8")).slice(0, Math.max(0, sniffBytes));
-    // Strip a leading UTF-8 BOM, then any whitespace, before checking for the opening fence.
-    return head.replace(/^﻿/, "").trimStart().startsWith("---");
+    const handle = await open(file, "r");
+    try {
+      // Short reads can split the UTF-8 BOM or a whitespace character. Keep only a
+      // possible fence prefix between reads, even with a large custom window.
+      const decoder = new StringDecoder("utf8");
+      const buffer = Buffer.alloc(Math.min(4096, sniffBytes));
+      let remaining = sniffBytes;
+      let prefix = "";
+      while (remaining > 0) {
+        const { bytesRead } = await handle.read(buffer, 0, Math.min(buffer.length, remaining), null);
+        if (!bytesRead) break;
+        remaining -= bytesRead;
+        prefix = (prefix + decoder.write(buffer.subarray(0, bytesRead))).trimStart();
+        if (prefix.startsWith("---")) return true;
+        if (!"---".startsWith(prefix)) return false;
+      }
+      return false;
+    } finally {
+      await handle.close();
+    }
   } catch {
     return false;
   }
@@ -120,15 +138,16 @@ async function classifyFolder(
     return { use: "ignore", inferredFrom: "prose-or-pdf" };
   }
 
-  let frontMatterMd = false;
   let prose = false;
   let images = false;
 
   for (const name of entries) {
     const ext = extname(name).toLowerCase();
     if (MARKDOWN_EXTS.has(ext)) {
-      if (await hasFrontMatter(join(folder, name), sniffBytes)) frontMatterMd = true;
-      else prose = true; // markdown without front-matter reads as prose for retrieval
+      if (await hasFrontMatter(join(folder, name), sniffBytes)) {
+        return { use: "collection", inferredFrom: "front-matter-md" };
+      }
+      prose = true; // markdown without front-matter reads as prose for retrieval
     } else if (IMAGE_EXTS.has(ext)) {
       images = true;
     } else if (PROSE_EXTS.has(ext)) {
@@ -137,7 +156,6 @@ async function classifyFolder(
   }
 
   // Precedence: a routed collection is the strongest signal, then assets, then a rag corpus.
-  if (frontMatterMd) return { use: "collection", inferredFrom: "front-matter-md" };
   if (images && !prose) return { use: "assets", inferredFrom: "images" };
   if (prose) return { use: "rag", inferredFrom: "prose-or-pdf" };
   /* v8 ignore next -- defense-in-depth: provably unreachable. To reach here `images` must be true, but
@@ -152,7 +170,7 @@ async function classifyFolder(
 export interface AutodiscoverOptions {
   /** Folder names to skip in addition to the built-in VCS/build dirs (additive). */
   extraIgnoredDirs?: Iterable<string>;
-  /** Bytes read when sniffing for Markdown front-matter (defaults to {@link FRONT_MATTER_SNIFF_BYTES}). */
+  /** Extend the Markdown prefix read beyond {@link FRONT_MATTER_SNIFF_BYTES} with a larger byte count. */
   frontMatterSniffBytes?: number;
 }
 
@@ -177,7 +195,10 @@ export async function autodiscover(
   const ignored = opts.extraIgnoredDirs
     ? new Set<string>([...IGNORED_DIRS, ...opts.extraIgnoredDirs])
     : IGNORED_DIRS;
-  const sniffBytes = opts.frontMatterSniffBytes ?? FRONT_MATTER_SNIFF_BYTES;
+  const requested = opts.frontMatterSniffBytes ?? FRONT_MATTER_SNIFF_BYTES;
+  const sniffBytes = Number.isSafeInteger(requested) && requested > FRONT_MATTER_SNIFF_BYTES
+    ? requested
+    : FRONT_MATTER_SNIFF_BYTES;
 
   const folders: ContentSummary["folders"] = [];
   for (const name of entries) {
