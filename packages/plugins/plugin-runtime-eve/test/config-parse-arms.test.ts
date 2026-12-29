@@ -204,7 +204,7 @@ describe("parseEveConfig — optionalString non-string arm", () => {
 });
 
 it("accepts explicitly configured service transports and rejects nested facts output", () => {
-  const channels = ["a2a", "mcp", "linq", "photon-imessage", "chat-sdk-whatsapp"];
+  const channels = ["a2a", "mcp", "linq", "photon-imessage", "recall", "chat-sdk-whatsapp"];
   expect(parseEveConfig({ channels }).channels).toEqual(channels);
   expect(() => parseEveConfig({ codegen: { outDir: "build/../.ever/code" } })).toThrow();
 });

@@ -10,6 +10,7 @@ export default class Integrations extends EverCommand {
   static override summary = "Find, inspect or install a single optional integration.";
   static override examples = [
     "0 integrations list memory",
+    "0 integrations list tool/ --all",
     "0 integrations plan channel/slack",
     "0 integrations install channel/slack --project ../agent-build",
   ];
@@ -18,6 +19,7 @@ export default class Integrations extends EverCommand {
     id: Args.string({ description: "Full category/name or a search string for list" }),
   };
   static override flags = {
+    all: Flags.boolean({ description: "Include additional provider tools and setup variants in list", default: false }),
     project: Flags.string({ description: "Separate operator-owned provider workspace" }),
     json: Flags.boolean({ default: false }),
   };
@@ -25,7 +27,7 @@ export default class Integrations extends EverCommand {
 
   protected async oneShot(ctx: CommandContext): Promise<VerbResult> {
     const { args, flags } = await this.parse(Integrations);
-    if (args.action === "list") return this.ok({ items: listIntegrations(args.id) });
+    if (args.action === "list") return this.ok({ items: listIntegrations(args.id, { all: flags.all }) });
     if (!args.id) return this.fail({ error: "missing-integration" }, 2);
     try {
       if (args.action === "plan") return this.ok(planIntegration(args.id));

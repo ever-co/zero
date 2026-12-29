@@ -2,13 +2,13 @@
  * Optional integrations (057 FR-001). IDs and published service endpoints only.
  * No generated code, credentials, registry downloads or provider dependencies.
  */
-export type IntegrationKind = "channel" | "connection" | "extension" | "instrumentation" | "memory";
+export type IntegrationKind = "channel" | "connection" | "extension" | "instrumentation" | "memory" | "tool";
 
 export interface Integration {
   readonly id: string;
   readonly kind: IntegrationKind;
   readonly name: string;
-  readonly installation: "registry" | "web-template" | "source";
+  readonly installation: "registry" | "web-template" | "source" | "configure";
   readonly mcp?: string;
   readonly source?: string;
 }
@@ -162,16 +162,43 @@ const integrations = Object.freeze(entries.map(([id, name, url]): Integration =>
   return Object.freeze({ id, name, kind, installation: "registry" });
 }));
 
+// Additional provider capabilities are separate from the public directory.
+// Web variants and source-editing extensions need project-level setup and review.
+const extras: readonly (readonly [string, string, "registry" | "configure"])[] = [
+  ["channel/recall", "Recall.ai", "registry"],
+  ["channel/web-sign-in-with-vercel", "Web Chat (Sign in with Vercel)", "configure"],
+  ["channel/web-tanstack", "Web Chat (TanStack Start)", "configure"],
+  ["eve/self-modification", "Self-modification", "configure"],
+  ["experimental/self-modification", "Self-modification (Experimental)", "configure"],
+  ["tool/agent", "Agent", "registry"],
+  ["tool/ask_question", "Ask Question", "registry"],
+  ["tool/bash", "Bash", "registry"],
+  ["tool/edit_file", "Edit File", "registry"],
+  ["tool/glob", "Glob", "registry"],
+  ["tool/grep", "Grep", "registry"],
+  ["tool/no_reply", "No Reply", "registry"],
+  ["tool/read_file", "Read File", "registry"],
+  ["tool/sleep", "Sleep", "registry"],
+  ["tool/web_fetch", "Web Fetch", "registry"],
+  ["tool/web_search", "Web Search", "registry"],
+  ["tool/write_file", "Write File", "registry"],
+];
+
+const complete = Object.freeze([...integrations, ...extras.map(([id, name, installation]): Integration => {
+  const kind = id.startsWith("channel/") ? "channel" : id.startsWith("tool/") ? "tool" : "extension";
+  return Object.freeze({ id, name, kind, installation });
+})]);
+
 /** Exact, case-sensitive identifiers. Never forward a user-supplied URL to an installer. */
 export function resolveIntegration(id: string): Integration {
-  const item = integrations.find((entry) => entry.id === id);
+  const item = complete.find((entry) => entry.id === id);
   if (!item) throw new Error("Unknown integration. Use the full category/name from 0 integrations list.");
   return item;
 }
 
-export function listIntegrations(query = ""): readonly Integration[] {
+export function listIntegrations(query = "", options: { readonly all?: boolean } = {}): readonly Integration[] {
   const needle = query.trim().toLowerCase();
-  return integrations.filter(({ id, name }) => (id + " " + name).toLowerCase().includes(needle));
+  return (options.all ? complete : integrations).filter(({ id, name }) => (id + " " + name).toLowerCase().includes(needle));
 }
 
 /** Resolve a trusted endpoint. A store name can supply one DNS label, never a URL or path. */

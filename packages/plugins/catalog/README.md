@@ -124,4 +124,4 @@ spec `027-agentic-primitives`.
 
 ## Optional integrations
 
-`listIntegrations(query?)` searches by provider name or qualified ID. `resolveIntegration(id)` requires an exact match and returns the installation mode. `integrationEndpoint(id, shop?)` returns the HTTPS endpoint for an MCP connection. A shop is a single DNS label. Catalog reads are offline and grant no network access. See the [integration guide](../../../docs/specs/057-optional-integrations/guide.md).
+`listIntegrations(query?)` searches the 135-entry directory by provider name or qualified ID. `listIntegrations(query, { all: true })` includes 17 additional tools and project setup options. The CLI exposes the same choice through `0 integrations list --all`. `resolveIntegration(id)` requires an exact match and returns the installation mode. `integrationEndpoint(id, shop?)` returns the HTTPS endpoint for an MCP connection. A shop is a single DNS label. Catalog reads are offline and grant no network access. See the [integration guide](../../../docs/specs/057-optional-integrations/guide.md).

@@ -14,6 +14,15 @@ export function planIntegration(id: string) {
         args: ["add", item.id, "--non-interactive", "--skip-setup"],
         next: "Review generated files, grant the required hosts and configure named credentials.",
       };
+    case "configure":
+      return {
+        item, provider: "eve", action: "configure" as const,
+        next: item.id === "channel/web-tanstack"
+          ? "Select TanStack Start when adding channel/web in the service project."
+          : item.id === "channel/web-sign-in-with-vercel"
+            ? "Choose Sign in with Vercel during web identity setup in the service project."
+            : "Review the extension in an isolated development project. Require a reviewed diff, evaluation and approval before any changes reach a deployment.",
+      };
     case "web-template":
       return {
         item, provider: "assistant-ui", action: "scaffold" as const,

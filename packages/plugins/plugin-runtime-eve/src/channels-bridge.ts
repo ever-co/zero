@@ -41,6 +41,7 @@ export const OPTIONAL_CHANNELS = [
   "chat-sdk-zernio",
   "linq",
   "photon-imessage",
+  "recall",
   "a2a",
   "mcp",
 ] as const;

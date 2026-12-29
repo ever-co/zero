@@ -34,3 +34,15 @@ describe("optional integrations", () => {
     expect(integrationEndpoint("connection/shopify", "my-shop").host).toBe("my-shop.myshopify.com");
   });
 });
+
+
+it("separates the provider's additional tools and configuration from the public directory", () => {
+  const items = listIntegrations("", { all: true });
+  expect(new Set(items.map(item => item.id)).size).toBe(152);
+  expect(items.filter(item => item.installation === "registry")).toHaveLength(146);
+  expect(listIntegrations("tool/", { all: true })).toHaveLength(12);
+  for (const item of items) expect(resolveIntegration(item.id)).toBe(item);
+  expect(resolveIntegration("channel/recall").kind).toBe("channel");
+  expect(resolveIntegration("tool/no_reply").kind).toBe("tool");
+  expect(() => integrationEndpoint("tool/web_fetch")).toThrow("connection ID");
+});

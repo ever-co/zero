@@ -145,6 +145,7 @@
               "chat-sdk-zernio",
               "linq",
               "photon-imessage",
+              "recall",
               "a2a",
               "mcp"
             ]

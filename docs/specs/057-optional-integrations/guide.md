@@ -12,6 +12,21 @@ The last command targets a trusted, separate provider workspace that declares an
 
 An exit code of 2 means setup needs a decision or a separate workflow. Inspect the plan again. Do not retry with blanket approval. The web template uses the pinned scaffold command printed as pnpm arguments. Run it in an empty web development workspace. The video extension is distributed from a source workspace. Review its dependency graph before linking `@mux/eve-video` and mounting it in the agent project. Configure `MUX_TOKEN_ID` and `MUX_TOKEN_SECRET` through the secret store. Keep approval for asset creation and asynchronous jobs. Neither path copies application code into the data repo.
 
+## Additional service capabilities
+
+The default directory covers 135 integrations. Use `0 integrations list --all` for the additional 17 entries in the optional provider [registry](https://eve.dev/r/registry.json). An exact ID works with `plan` regardless of the listing flag. The extended inventory contains 146 registry installation plans and six setup paths. A plan describes how to add a capability. A host must separately authorize its use.
+
+| Operation | Exact ID | Policy to check |
+|---|---|---|
+| Delegation and human input | `tool/agent`, `tool/ask_question` | Bind the child or pending interaction to the caller. |
+| Files | `tool/read_file`, `tool/write_file`, `tool/edit_file`, `tool/glob`, `tool/grep` | Grant only the intended sandbox workspace. Review changes outside facts. |
+| Execution | `tool/bash` | Select an isolation backend and enforce a deadline and egress policy. |
+| Network and search | `tool/web_fetch`, `tool/web_search` | Approve destinations separately. Application-side requests can have different network access than sandbox tools. |
+| Durable control | `tool/sleep`, `tool/no_reply` | Test restart and explicit no-response behavior. |
+| Meeting channel | `channel/recall` | Verify operator consent, participant notification and retention before enabling. |
+| Browser variants | `channel/web-tanstack`, `channel/web-sign-in-with-vercel` | Choose the framework and identity integration in project setup. |
+| Reviewable modifications | `eve/self-modification`, `experimental/self-modification` | Review proposed edits in an isolated branch. These paths expose instructions only. |
+
 ## Direct protocol connections
 
 A host can choose the outbound adapter from `@ever-zero/proto-mcp` without installing a service runtime. Supply specific host and tool grants, a named credential resolver and an authorization decision for the exact call. The example uses host-owned functions and an operator-verified tool ID.

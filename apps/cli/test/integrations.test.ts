@@ -7,13 +7,15 @@ import { listIntegrations } from "@ever-zero/catalog";
 import { planIntegration, installIntegration } from "../src/integrations.js";
 
 it("dispatches every optional entry to a supported setup path", () => {
-  for (const { id, installation } of listIntegrations()) {
+  for (const { id, installation } of listIntegrations("", { all: true })) {
     const plan = planIntegration(id);
     if (installation === "registry") {
       expect(plan.action).toBe("install");
       if (plan.action === "install") {
         expect(plan.args).toEqual(["add", id, "--non-interactive", "--skip-setup"]);
       }
+    } else if (installation === "configure") {
+      expect(plan.action).toBe("configure");
     } else {
       expect(plan.action).toBe(installation === "source" ? "link-source" : "scaffold");
     }
@@ -34,6 +36,9 @@ it("requires a separate compatible project, preserves pending setup and never ru
   const id = "channel/slack";
   await expect(installIntegration(id, facts, facts, run)).rejects.toThrow("separate");
   await expect(installIntegration("channel/../slack", facts, project, run)).rejects.toThrow("Unknown");
+  for (const id of ["experimental/self-modification", "eve/self-modification", "channel/web-tanstack", "channel/web-sign-in-with-vercel"]) {
+    expect((await installIntegration(id, facts, project, run)).status).toBe("operator-setup");
+  }
   expect(run).not.toHaveBeenCalled();
   expect((await installIntegration(id, facts, project, run)).status).toBe("needs-input");
   expect(run).toHaveBeenCalledWith(expect.stringMatching(/eve[\\/]bin[\\/]eve.js$/),

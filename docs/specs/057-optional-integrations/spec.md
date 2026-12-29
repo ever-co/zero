@@ -7,6 +7,7 @@ An application can choose a channel, connection, extension, memory backend or tr
 - FR-003. A native MCP client may use a documented HTTPS destination with a caller-provided credential resolver, explicit tool grants and a gate before execution. Preserve workspace-specific endpoints. Fail closed on missing configuration, unapproved calls and protocol errors.
 - FR-004. Memory providers implement a common read, write, list and forget contract. Scope storage by application, tenant and principal before any operation. Treat recall as untrusted. Keep public response caching separate. Test prefix collisions, path escapes, isolation and persistence.
 - FR-005. Add optional isolated execution adapters behind 054. Enforce egress, timeouts, gated inputs, teardown and least privilege. Reject unsupported policy. No permissive substitution. Test using injected SDKs plus opt-in live cases.
+- FR-006. Keep extra provider tools and setup variants discoverable through an explicit extended listing. Browser identity changes and source-editing extensions require operator review. Planning never activates a tool or grants access.
 
 ### Acceptance
 
