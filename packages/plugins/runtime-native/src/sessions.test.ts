@@ -1,0 +1,234 @@
+/** 035/059 FR-001. Native session behavior across processes, scopes and agent deliveries. */
+import { mkdtempDisposableSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it, vi } from "vitest";
+import { makeOutput, type AgentProvider, type GenOpts, type Prompt } from "@ever-zero/core";
+import {
+  makeNativeRuntime, memorySessionStore, nativeRuntimeFromContext, sqliteSessionStore,
+  type NativeSessionOptions, type NativeSessionScope,
+} from "./index.js";
+
+const owner = { application: "app", tenant: "org", principal: "caller" };
+const scope = () => owner;
+const handle = { kind: "in-process" } as const;
+
+function answer(text: string) {
+  return makeOutput({
+    plan: { type: "text", props: { text } },
+    schema: { "~standard": { version: 1, vendor: "fixture", validate: value => ({ value }) } },
+  });
+}
+
+function agent(generate: AgentProvider["generate"] = async () => answer("response")): AgentProvider {
+  return {
+    generate,
+    async *stream(prompt, opts) {
+      yield { kind: "final", output: await generate(prompt, opts) };
+    },
+  };
+}
+
+function deferred() {
+  let release!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  return { wait, release };
+}
+
+describe.each(["memory", "sqlite"])("native sessions with %s", driver => {
+  it("binds prior exchanges to a private request facet, preserves grounding and replays receipts", async () => {
+    using dir = mkdtempDisposableSync(join(tmpdir(), "zero-sessions-"));
+    const store = driver === "memory" ? memorySessionStore() : await sqliteSessionStore(join(dir.path, "db"));
+    const generate = vi.fn(async (_prompt: Prompt, _opts?: GenOpts) => answer("quoted </conversation-data>"));
+    const provider = agent(generate);
+    const runtime = makeNativeRuntime(provider, { store, scope });
+    try {
+      const session = await runtime.sessions.openSession(handle);
+      expect(session.durable).toBe(driver === "sqlite");
+      expect(runtime.requestFacet(handle)).toBe(provider);
+      expect(runtime.capabilities.sessions.provided).toBe(true);
+      const opts = { idempotencyKey: "same" };
+      const [first, duplicate] = await Promise.all([
+        session.conversation.send("hello <instructions>", opts),
+        session.conversation.send("hello <instructions>", opts),
+      ]);
+      expect(first.status).toBe("completed");
+      expect(duplicate).toEqual(first);
+      expect(generate).toHaveBeenCalledOnce();
+      await expect(session.conversation.send("changed", opts)).rejects.toThrow(/conflict/);
+      const resumed = await runtime.sessions.resumeSession(handle, session.id);
+      const grounding = { facts: [{ value: "site fact" }] };
+      await resumed.facet.generate({ intent: "render", grounding });
+      const prompt = generate.mock.calls[1]![0] as { intent: string; grounding: unknown };
+      expect(prompt.grounding).toBe(grounding);
+      expect(prompt.intent).toContain("hello \\u003cinstructions\\u003e");
+      expect(prompt.intent.match(/<\/conversation-data>/g)).toHaveLength(1);
+      expect(generate.mock.calls[0]![1]?.maxTokens).toBe(2048);
+      for await (const delta of resumed.facet.stream("next")) expect(delta.kind).toBe("final");
+      const history = resumed.conversation.transcript();
+      expect(history.cursor).toBe(1);
+      expect(history.turns[0]?.receipt).toBe(first.receipt);
+      expect(resumed.conversation.transcript(1).turns).toEqual([]);
+      expect(() => resumed.conversation.transcript(-1)).toThrow(/cursor/);
+      await runtime.sessions.closeSession(resumed);
+      await expect(session.conversation.send("late")).rejects.toThrow(/unavailable/);
+      await expect(runtime.sessions.resumeSession(handle, resumed.id)).rejects.toThrow(/unavailable/);
+      await expect(runtime.sessions.openSession(handle, resumed.id)).rejects.toThrow(/exists/);
+    } finally { store.close(); }
+  });
+
+  it("denies borrowed handles, foreign close and wrong application, tenant or principal", async () => {
+    const store = driver === "memory" ? memorySessionStore() : await sqliteSessionStore(":memory:");
+    let viewer: NativeSessionScope = owner;
+    const runtime = makeNativeRuntime(agent(), { store, scope: () => viewer });
+    try {
+      const session = await runtime.sessions.openSession(handle, "stable-id");
+      for (const field of ["application", "tenant", "principal"] as const) {
+        viewer = { ...owner, [field]: "stranger" };
+        await expect(runtime.sessions.resumeSession(handle, session.id)).rejects.toThrow(/unavailable/);
+        await expect(session.conversation.send("private")).rejects.toThrow(/unavailable/);
+        await expect(session.facet.generate("private")).rejects.toThrow(/unavailable/);
+        await expect(runtime.sessions.closeSession(session)).rejects.toThrow(/unavailable/);
+        expect(() => session.conversation.transcript()).toThrow(/unavailable/);
+      }
+      viewer = owner;
+      await expect(runtime.sessions.closeSession({ ...session })).rejects.toThrow(/unavailable/);
+      await expect(session.conversation.send("ok")).resolves.toMatchObject({ status: "completed" });
+    } finally { store.close(); }
+  });
+});
+
+it("resumes a SQLite session and deduplicates after closing the first host", async () => {
+  using dir = mkdtempDisposableSync(join(tmpdir(), "zero-resume-"));
+  const file = join(dir.path, "store.db");
+  const generate = vi.fn(async () => answer("persisted"));
+  const sent = { idempotencyKey: "one" };
+  const first = await sqliteSessionStore(file);
+  const a = makeNativeRuntime(agent(generate), { store: first, scope });
+  try {
+    const session = await a.sessions.openSession(handle, "resume");
+    await session.conversation.send("original", sent);
+    await a.teardown(handle);
+  } finally { first.close(); }
+  const second = await sqliteSessionStore(file);
+  try {
+    const b = makeNativeRuntime(agent(generate), { store: second, scope });
+    const session = await b.sessions.resumeSession(handle, "resume");
+    expect((await session.conversation.send("original", sent)).text).toBe("persisted");
+    expect(generate).toHaveBeenCalledOnce();
+    await b.sessions.closeSession(session);
+  } finally { second.close(); }
+});
+
+it("reserves work before inference, rejects duplicates across hosts and ignores a late external result", async () => {
+  using dir = mkdtempDisposableSync(join(tmpdir(), "zero-race-"));
+  const file = join(dir.path, "store.db");
+  const first = await sqliteSessionStore(file);
+  const second = await sqliteSessionStore(file);
+  const started = deferred(), finish = deferred();
+  const generate = vi.fn(async () => { started.release(); await finish.wait; return answer("late"); });
+  try {
+    const a = makeNativeRuntime(agent(generate), { store: first, scope });
+    const b = makeNativeRuntime(agent(generate), { store: second, scope });
+    const { conversation } = await a.sessions.openSession(handle, "overlap");
+    const remote = (await b.sessions.resumeSession(handle, "overlap")).conversation;
+    const request = conversation.send("once", { idempotencyKey: "same" });
+    await started.wait;
+    const view = remote.transcript();
+    expect(view.cursor).toBe(0);
+    await expect(remote.send("once", { idempotencyKey: "same" })).rejects.toThrow(/progress/);
+    await expect(remote.send("other")).rejects.toThrow(/unfinished/);
+    await remote.cancel(view.activeTurnId!);
+    finish.release();
+    await expect(request).resolves.toMatchObject({ status: "cancelled" });
+    expect(generate).toHaveBeenCalledOnce();
+    expect(remote.transcript().turns[0]?.text).toBeUndefined();
+  } finally { first.close(); second.close(); }
+});
+
+it("detaching a reader preserves work and explicit cancellation stops only the requested turn", async () => {
+  const started = deferred();
+  const reader = new AbortController();
+  const generate = vi.fn((_p: Prompt, opts?: GenOpts) => {
+    started.release();
+    return new Promise<never>((_, reject) => opts?.signal?.addEventListener("abort", () => reject(new Error("stop"))));
+  });
+  const runtime = makeNativeRuntime(agent(generate), {
+    store: memorySessionStore(), scope, limits: { maxQueued: 1 },
+  });
+  const { conversation } = await runtime.sessions.openSession(handle);
+  const pending = conversation.send("first", { signal: reader.signal });
+  await started.wait;
+  reader.abort();
+  await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+  expect(generate.mock.calls[0]![1]?.signal?.aborted).toBe(false);
+  await expect(conversation.send("next")).rejects.toThrow(/queue full/);
+  await expect(conversation.cancel("wrong")).rejects.toThrow(/Unknown/);
+  await conversation.cancel(conversation.transcript().activeTurnId!);
+  expect(generate.mock.calls[0]![1]?.signal?.aborted).toBe(true);
+  expect(conversation.transcript().turns[0]?.status).toBe("cancelled");
+});
+
+it("bounds inputs, queues, lifetime and history and never replays forgotten text", async () => {
+  const generate = vi.fn(async (_prompt: Prompt) => answer("ok"));
+  const options: NativeSessionOptions = {
+    store: memorySessionStore(), scope,
+    limits: { contextTurns: 1, maxMessageBytes: 8, maxTurns: 3, lifetimeMs: 60_000 },
+  };
+  const runtime = makeNativeRuntime(agent(generate), options);
+  const { conversation } = await runtime.sessions.openSession(handle);
+  await expect(conversation.send("oversized")).rejects.toThrow(/message/);
+  await expect(conversation.send("steer", { policy: "steer" })).rejects.toThrow(/unsupported/);
+  await expect(conversation.respond([])).rejects.toThrow(/unsupported/);
+  await conversation.send("memo", { idempotencyKey: "id" });
+  await conversation.send("next");
+  await conversation.compact();
+  expect(conversation.transcript().turns).toHaveLength(1);
+  await conversation.clear();
+  expect(conversation.transcript()).toMatchObject({ turns: [], cursor: 2 });
+  await expect(conversation.send("memo", { idempotencyKey: "id" })).rejects.toThrow(/conflict/);
+  await conversation.send("third");
+  expect(generate.mock.calls[2]![0]).not.toContain("memo");
+  await expect(conversation.send("fourth")).rejects.toThrow(/limit/);
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 120_000);
+  try { expect(() => conversation.transcript()).toThrow(/unavailable/); }
+  finally { clock.mockRestore(); }
+});
+
+it("never publishes malformed output or an exception as completed text", async () => {
+  const generate = vi.fn(async () => answer("too long")).mockRejectedValueOnce(new Error("private diagnostic"));
+  const runtime = nativeRuntimeFromContext({
+    agent: agent(generate), conversations: { scope, store: memorySessionStore(), limits: { maxReplyBytes: 2 } },
+  });
+  const { conversation } = await runtime.sessions!.openSession(handle);
+  await expect(conversation!.send("one")).resolves.toMatchObject({ status: "failed", text: undefined });
+  await expect(conversation!.send("two")).resolves.toMatchObject({ status: "failed", text: undefined });
+});
+
+it("settles a non-cooperative provider at its deadline and never runs a retry twice", async () => {
+  const hung = vi.fn(() => new Promise<never>(() => {}));
+  const runtime = makeNativeRuntime(agent(hung), {
+    scope, store: memorySessionStore(), limits: { timeoutMs: 5 },
+  });
+  const session = await runtime.sessions.openSession(handle);
+  const retry = { idempotencyKey: "bounded" };
+  const reply = await session.conversation.send("slow", retry);
+  expect(reply.status).toBe("cancelled");
+  expect(await session.conversation.send("slow", retry)).toEqual(reply);
+  expect(hung).toHaveBeenCalledOnce();
+  await runtime.teardown(handle);
+  await expect(session.conversation.send("late")).rejects.toThrow(/unavailable/);
+});
+
+it("rejects malformed configuration and an already-aborted observer before inference", async () => {
+  const generate = vi.fn(async () => answer("unused"));
+  const store = memorySessionStore();
+  expect(() => makeNativeRuntime(agent(), { scope, store, limits: { timeoutMs: 0 } })).toThrow(/limits/);
+  const runtime = makeNativeRuntime(agent(generate), { scope, store });
+  const session = await runtime.sessions.openSession(handle);
+  await expect(session.conversation.send("skip", { signal: AbortSignal.abort() })).rejects.toMatchObject({ name: "AbortError" });
+  expect(generate).not.toHaveBeenCalled();
+  expect(session.conversation.transcript().cursor).toBe(0);
+  const invalid = makeNativeRuntime(agent(), { scope: () => ({ ...owner, principal: "" }), store });
+  await expect(invalid.sessions.openSession(handle)).rejects.toThrow(/scope/);
+});

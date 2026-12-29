@@ -1,0 +1,97 @@
+/**
+ * Native session persistence (§16b, 035 FR-005, 059 FR-001).
+ * A conditional write reserves one delivery before inference. A crash leaves that
+ * reservation visible to the next host, which must never silently repeat the call.
+ */
+
+export interface NativeTurn {
+  readonly receipt: string;
+  readonly status: "running" | "completed" | "cancelled" | "failed";
+  readonly message: string;
+  readonly text?: string;
+}
+
+export interface StoredTurn extends NativeTurn {
+  readonly keyHash?: string;
+  readonly forgotten?: boolean;
+}
+
+export interface SessionRecord {
+  readonly version: number;
+  readonly expiresAt: number;
+  readonly ended: boolean;
+  readonly turns: readonly StoredTurn[];
+}
+
+/** compareAndSet must insert only on version 0 and otherwise match the exact prior version. */
+export interface NativeSessionStore {
+  readonly durable: boolean;
+  load(scope: string, id: string): SessionRecord | undefined;
+  compareAndSet(scope: string, id: string, expected: number, next: SessionRecord): boolean;
+  close(): void;
+}
+
+export function memorySessionStore(): NativeSessionStore {
+  const rows = new Map<string, SessionRecord>();
+  let closed = false;
+  function key(scope: string, id: string): string {
+    if (closed) throw new Error("Session store is closed");
+    return JSON.stringify([scope, id]);
+  }
+  return {
+    durable: false,
+    load(scope, id) { return structuredClone(rows.get(key(scope, id))); },
+    compareAndSet(scope, id, expected, next) {
+      const row = key(scope, id);
+      if ((rows.get(row)?.version ?? 0) !== expected) return false;
+      rows.set(row, structuredClone(next));
+      return true;
+    },
+    close() {
+      closed = true;
+      rows.clear();
+    },
+  };
+}
+
+/** A trusted host opens the database outside the facts tree and owns its lifetime. */
+export async function sqliteSessionStore(filename: string): Promise<NativeSessionStore> {
+  if (!filename.trim()) throw new Error("Expected a SQLite filename");
+  const { DatabaseSync } = await import("node:sqlite");
+  const db = new DatabaseSync(filename);
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS ever_zero_sessions (
+      scope TEXT NOT NULL, id TEXT NOT NULL, version INTEGER NOT NULL, record TEXT NOT NULL,
+      PRIMARY KEY (scope, id)
+    ) STRICT, WITHOUT ROWID`);
+    const get = db.prepare("SELECT version, record FROM ever_zero_sessions WHERE scope = ? AND id = ?");
+    const insert = db.prepare(`INSERT INTO ever_zero_sessions (scope, id, version, record)
+      VALUES (?, ?, ?, ?) ON CONFLICT(scope, id) DO NOTHING`);
+    const replace = db.prepare(`UPDATE ever_zero_sessions SET version = ?, record = ?
+      WHERE scope = ? AND id = ? AND version = ?`);
+    return {
+      durable: filename !== ":memory:",
+      load(scope, id) {
+        const row = get.get(scope, id);
+        if (!row) return undefined;
+        const data = JSON.parse(String(row.record)) as SessionRecord;
+        if (row.version !== data.version || !Number.isSafeInteger(data.expiresAt) ||
+            typeof data.ended !== "boolean" || !Array.isArray(data.turns)) {
+          throw new Error("Invalid session record");
+        }
+        return data;
+      },
+      compareAndSet(scope, id, expected, next) {
+        const serialized = JSON.stringify(next);
+        const result = expected === 0
+          ? insert.run(scope, id, next.version, serialized)
+          : replace.run(next.version, serialized, scope, id, expected);
+        return result.changes === 1;
+      },
+      close() { if (db.isOpen) db.close(); },
+    };
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}
