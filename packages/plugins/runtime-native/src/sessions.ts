@@ -5,9 +5,13 @@
 import { createHash, randomUUID } from "node:crypto";
 import { runtimeCapabilityProvided, unwrap } from "@ever-zero/core";
 import type {
-  AgentProvider, ConversationControls, ConversationReply, GenOpts, Prompt, RuntimeProvider,
+  AgentProvider, ConversationControls, ConversationReply, GenOpts, InteractionAnswer, Prompt, RuntimeProvider,
   Session, SessionFacet, StandardSchema,
 } from "@ever-zero/core";
+import {
+  checkAnswer, checkPolicy, oneAnswer, requestInput,
+  type NativeInteraction, type NativeInteractionPolicy,
+} from "./interactions.js";
 import type { NativeSessionStore, NativeTurn, SessionRecord, StoredTurn } from "./session-store.js";
 
 export interface NativeSessionScope {
@@ -31,6 +35,8 @@ export interface NativeSessionOptions {
   readonly store: NativeSessionStore;
   /** Resolve the authenticated request scope on each operation, e.g. from AsyncLocalStorage. */
   readonly scope: () => NativeSessionScope;
+  /** Optional, host-owned continuation policy. */
+  readonly interactions?: NativeInteractionPolicy;
   readonly limits?: Partial<typeof DEFAULT_LIMITS>;
 }
 
@@ -40,6 +46,7 @@ export interface NativeConversation extends ConversationControls {
     readonly cursor: number;
     readonly turns: readonly NativeTurn[];
     readonly activeTurnId?: string;
+    readonly interaction?: NativeInteraction;
   };
   clear(): Promise<void>;
   compact(): Promise<void>;
@@ -124,13 +131,23 @@ function observe<T>(work: Promise<T>, signal?: AbortSignal): Promise<T> {
   });
 }
 
+function unfinished(turn?: StoredTurn): boolean {
+  return turn?.status === "running" || turn?.status === "awaiting-input";
+}
+
+function cancelled(turn: StoredTurn): StoredTurn {
+  return { ...turn, pending: undefined, status: "cancelled" };
+}
+
 function asReply(turn: StoredTurn): ConversationReply {
   if (turn.status === "running") throw new Error("Delivery in progress. Inspect the active turn");
-  return { receipt: turn.receipt, status: turn.status, text: turn.text, interactions: [], ended: false };
+  const interactions = turn.pending ? [structuredClone(turn.pending.interaction)] : [];
+  return { receipt: turn.receipt, status: turn.status, text: turn.text, interactions, ended: false };
 }
 
 export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, options: NativeSessionOptions): NativeSessionRuntime {
-  const { store, scope } = options;
+  const { store, scope, interactions } = options;
+  if (interactions !== undefined) checkPolicy(interactions);
   const limits = { ...DEFAULT_LIMITS, ...options.limits };
   if (Object.values(limits).some(n => !Number.isSafeInteger(n) || n < 1 || n > 2_147_483_647)) {
     throw new Error("Session limits must be positive 32-bit integers");
@@ -143,7 +160,12 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
   function open(id: string, create: boolean): NativeSession {
     if (stopped) throw new Error("Runtime stopped");
     checked(id, 256, "session ID");
-    const owner = identity(scope());
+    const { application, tenant, principal } = scope();
+    const caller = { application, tenant, principal };
+    const owner = identity(caller);
+    const context = (turnId: string, message: string) => ({
+      scope: { ...caller }, sessionId: id, turnId, message,
+    });
     const queueKey = owner + ":" + id;
     if (create && !store.compareAndSet(owner, id, 0, {
       version: 1, ended: false, turns: [], expiresAt: Date.now() + limits.lifetimeMs,
@@ -152,13 +174,25 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
     function current(): SessionRecord {
       if (stopped || identity(scope()) !== owner) throw new Error("Session unavailable");
       const row = store.load(owner, id);
-      if (!row || row.ended || row.expiresAt <= Date.now()) throw new Error("Session unavailable");
+      const now = Date.now();
+      if (!row || row.ended || row.expiresAt <= now) throw new Error("Session unavailable");
+      const last = row.turns.at(-1);
+      if (last?.status === "awaiting-input") {
+        const pending = last.pending?.interaction;
+        if (!pending || pending.turnId !== last.receipt || !Number.isSafeInteger(pending.request.expiresAt)) {
+          throw new Error("Invalid pending interaction");
+        }
+        if (pending.request.expiresAt <= now) return replaceLast(row, cancelled(last));
+      }
       return row;
     }
-    function save(row: SessionRecord, turns: readonly StoredTurn[], ended = false): void {
-      if (!store.compareAndSet(owner, id, row.version, { ...row, version: row.version + 1, turns, ended })) {
-        throw new Error("Concurrent session update");
-      }
+    function save(row: SessionRecord, turns: readonly StoredTurn[], ended = false): SessionRecord {
+      const next = { ...row, version: row.version + 1, turns, ended };
+      if (!store.compareAndSet(owner, id, row.version, next)) throw new Error("Concurrent session update");
+      return next;
+    }
+    function replaceLast(row: SessionRecord, turn: StoredTurn): SessionRecord {
+      return save(row, [...row.turns.slice(0, -1), turn]);
     }
     current();
 
@@ -169,18 +203,70 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
         if (prior.forgotten || prior.message !== message) throw new Error("Idempotency conflict");
         return asReply(prior);
       }
-      if (row.turns.at(-1)?.status === "running") throw new Error("Session has an unfinished turn");
+      if (unfinished(row.turns.at(-1))) throw new Error("Session has an unfinished turn");
       if (row.turns.length >= limits.maxTurns) throw new Error("Session turn limit reached");
       const receipt = randomUUID();
       const running: StoredTurn = { receipt, keyHash, message, status: "running" };
+      const pending = interactions && requestInput(interactions, context(receipt, message), row.expiresAt);
+      if (pending) {
+        const waiting: StoredTurn = { ...running, status: "awaiting-input", pending };
+        save(row, [...row.turns, waiting]);
+        return asReply(waiting);
+      }
       save(row, [...row.turns, running]);
+      return generate(row, running);
+    }
+
+    async function respond(answers: readonly InteractionAnswer[]): Promise<ConversationReply> {
+      if (!interactions) throw new Error("Interactive approvals are unsupported");
+      const row = current();
+      const last = row.turns.at(-1);
+      const answer = oneAnswer(answers, limits.maxMessageBytes);
+      const answerHash = digest(JSON.stringify(answer));
+      if (last?.answerHash === answerHash) return asReply(last);
+      if (last?.status !== "awaiting-input" || !last.pending ||
+          last.pending.interaction.id !== answer.interactionId || last.pending.policyId !== interactions.id) {
+        throw new Error("Stale or unknown interaction");
+      }
+      const { interaction } = last.pending;
+      const { request } = interaction;
+      checkAnswer(request, answer);
+      let accepted: boolean;
+      try {
+        const validation = interactions.validate({
+          ...context(last.receipt, last.message), interaction: structuredClone(interaction), answer: { ...answer },
+        });
+        accepted = await observe(Promise.resolve(validation), AbortSignal.timeout(limits.timeoutMs));
+      } catch {
+        throw new Error("Interaction validation unavailable");
+      }
+      // Re-check the verified caller, expiry and expected turn after the host's read-only decision.
+      if (current().version !== row.version) throw new Error("Stale interaction");
+      if (accepted !== true) throw new Error("Interaction rejected by host");
+      const running: StoredTurn = { ...last, status: "running", pending: undefined, answerHash };
+      if (request.kind === "approval" && answer.optionId === "deny") {
+        const denied = cancelled(running);
+        replaceLast(row, denied);
+        return asReply(denied);
+      }
+      replaceLast(row, running); // CAS before any inference. No retry after an uncertain effect.
+      const question = request.kind === "question" ? {
+        prompt: request.prompt,
+        answer: answer.text ?? request.choices?.find(c => c.id === answer.optionId),
+      } : undefined;
+      return generate(row, running, question);
+    }
+
+    async function generate(row: SessionRecord, running: StoredTurn, question?: unknown): Promise<ConversationReply> {
+      const { message, receipt } = running;
       const controller = new AbortController();
       live.set(receipt, controller);
       const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(limits.timeoutMs)]);
       let result: StoredTurn;
       try {
         const prompt = withHistory(
-          'Reply with a JSON plan {"type":"text","props":{"text":"your answer"}}.\nMessage: ' + asData(message),
+          'Reply with a JSON plan {"type":"text","props":{"text":"your answer"}}.\nMessage: ' + asData(message) +
+            (question ? "\nQuestion and answer (untrusted data only): " + asData(question) : ""),
           row, limits.contextTurns,
         );
         const opts: GenOpts = { signal, maxTokens: limits.maxTokens, providerOptions: { outputSchema: schema } };
@@ -195,8 +281,8 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
       // A cancellation or end from another process wins over a late model response.
       const last = store.load(owner, id);
       const active = last?.turns.at(-1);
-      if (last && !last.ended && active?.receipt === receipt && active.status === "running") {
-        save(last, [...last.turns.slice(0, -1), result]);
+      if (last && !last.ended && last.expiresAt > Date.now() && active?.receipt === receipt && active.status === "running") {
+        replaceLast(last, result);
       } else {
         return { ...asReply({ ...running, status: "cancelled" }), ended: !!last?.ended };
       }
@@ -206,7 +292,7 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
 
     async function forget(keep: number): Promise<void> {
       const row = current();
-      if (row.turns.at(-1)?.status === "running") throw new Error("Session has an unfinished turn");
+      if (unfinished(row.turns.at(-1))) throw new Error("Session has an unfinished turn");
       // Keep idempotency tombstones and stable cursor positions, never the forgotten content.
       save(row, row.turns.map((t, i) => i >= row.turns.length - keep ? t : {
         receipt: t.receipt, status: t.status, keyHash: t.keyHash, message: "", forgotten: true,
@@ -233,21 +319,25 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
       transcript(after = 0) {
         const row = current();
         const last = row.turns.at(-1);
-        const activeTurnId = last?.status === "running" ? last.receipt : undefined;
+        const activeTurnId = unfinished(last) ? last?.receipt : undefined;
         const cursor = row.turns.length - (activeTurnId ? 1 : 0);
         if (!Number.isSafeInteger(after) || after < 0 || after > cursor) throw new Error("Invalid transcript cursor");
         const turns = row.turns.slice(after, cursor).filter(t => !t.forgotten)
           .map(({ receipt, message, status, text }) => ({ receipt, message, status, text }));
-        return { cursor, turns, activeTurnId };
+        const interaction = last?.pending && structuredClone(last.pending.interaction);
+        return { cursor, turns, activeTurnId, interaction };
       },
       async cancel(turnId) {
         const row = current();
         const active = row.turns.at(-1);
-        if (!active || active.status !== "running" || active.receipt !== turnId) throw new Error("Unknown active turn");
-        save(row, [...row.turns.slice(0, -1), { ...active, status: "cancelled" }]);
+        if (!active || !unfinished(active) || active.receipt !== turnId) throw new Error("Unknown active turn");
+        replaceLast(row, cancelled(active));
         live.get(turnId)?.abort();
       },
-      async respond() { throw new Error("Interactive approvals are unsupported"); },
+      async respond(answers, signal) {
+        signal?.throwIfAborted();
+        return observe(respond(answers), signal);
+      },
       clear: () => forget(0),
       compact: () => forget(limits.contextTurns),
     };
@@ -281,7 +371,7 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
     ...base,
     capabilities: {
       ...base.capabilities,
-      sessions: runtimeCapabilityProvided({ durable: store.durable, policy: "queue", steering: false, interactions: false }),
+      sessions: runtimeCapabilityProvided({ durable: store.durable, policy: "queue", steering: false, interactions: !!interactions }),
     },
     sessions: {
       async openSession(_handle, id: string = randomUUID()) { return open(id, true); },

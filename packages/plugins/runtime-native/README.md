@@ -106,8 +106,58 @@ plaintext, including messages. Set encryption, backups and retention at the host
   queued or executing calls per session, 8 KiB per message, 16 KiB per reply, 2,048
   requested output tokens, a 60-second turn deadline and 24 hours of session lifetime.
   The host must enforce admission and storage quotas. Native controls currently
-  support queued text. Steering and interactive answers reject explicitly.
+  support queued text. Interactive answers require the host policy below. Steering rejects explicitly.
   Attachments, resumable in-flight inference and token metering require other adapters.
+
+### Human input before inference
+
+Configure `interactions` on the host's session options to pause a text turn.
+The policy, caller identity and policy version come from trusted host code.
+The default has no interactive controls enabled.
+
+```ts
+const runtime = makeNativeRuntime(agent, {
+  store,
+  scope: () => authenticatedRequest.getStore()!.caller,
+  interactions: {
+    id: "submit-for-review-v1",
+    ttlMs: 120_000,
+    request() {
+      return { kind: "approval", prompt: "Submit this message to the text agent?" };
+    },
+    validate({ scope, sessionId, turnId }) {
+      return permissions.maySubmit(scope, sessionId, turnId);
+    },
+  },
+});
+
+const handle = await runtime.boot({ options: {}, secret: () => undefined });
+await runtime.attach(handle);
+const session = await runtime.sessions.openSession(handle);
+const reply = await session.conversation.send(message, { idempotencyKey: deliveryId });
+// Render reply.interactions[0] as data when reply.status === "awaiting-input".
+// On a later authenticated request, resume this session and forward the user's decision.
+const resumed = await runtime.sessions.resumeSession(handle, session.id);
+const settled = await resumed.conversation.respond([{ interactionId, optionId }]);
+```
+
+Return `null` from `request` to admit an ordinary turn. An approval accepts only
+`"approve"` or `"deny"` as the option ID. Denial cancels the turn. Use
+`{ kind: "question", prompt }` for a text answer, or include `choices: [{ id, label }]`
+for an option ID. Submit a single answer with either `text` or `optionId`.
+Treat questions and answers as untrusted text. Never include credentials.
+
+Recover the pending request from `conversation.transcript().interaction`.
+A pending turn blocks new messages and compaction. Expiry is enforced on access,
+including after host validation. Use `cancel(turnId)` to invalidate a request.
+Host checks must be read-only because multiple workers can validate in parallel.
+One worker reserves the turn before inference. A retry of the same settled answer
+on the current turn replays the receipt. A different answer or older turn fails.
+A running reservation cannot automatically resume after a crash.
+
+This policy governs `conversation.send` only. It never grants access to tools,
+other sessions, or future turns. Keep separate authorization checks for render
+facets, tools and external effects.
 
 ## Native schedules
 
