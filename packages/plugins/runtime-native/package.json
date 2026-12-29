@@ -7,7 +7,7 @@
     "directory": "packages/plugins/runtime-native"
   },
   "version": "0.1.3",
-  "description": "The native, vendor-free RuntimeProvider plugin for EXPLICIT selection behind AgentRuntimeRef (the @ever-zero/core:agent-runtime token). Wraps the default AgentProvider via createNativeRuntime; honest capabilities (sessions/channels/schedules absent); the request-path facet is the EXACT agent (byte-identical hot path). The native runtime is the zero-config default; this package lets `runtime: native` name it explicitly (035-runtime-provider).",
+  "description": "The native, vendor-free RuntimeProvider plugin for EXPLICIT selection behind AgentRuntimeRef (the @ever-zero/core:agent-runtime token). Wraps the default AgentProvider via createNativeRuntime; request-only by default with opt-in scoped conversations; the request-path facet is the EXACT agent (byte-identical hot path). The native runtime is the zero-config default; this package lets `runtime: native` name it explicitly (035-runtime-provider).",
   "license": "Apache-2.0",
   "type": "module",
   "exports": {

@@ -3,7 +3,7 @@
 > **The native, vendor-free `RuntimeProvider` for EXPLICIT selection behind the `AgentRuntimeRef`
 > seam (the `@ever-zero/core:agent-runtime` token).** It wraps the default `AgentProvider` via
 > `createNativeRuntime` (reused from `@ever-zero/core`, never duplicated) so the request-path facet is
-> the **EXACT agent** (byte-identical hot path) and the capabilities are **honestly** request-only.
+> the **EXACT agent** (byte-identical hot path) with request-only capabilities by default.
 > Spec: `docs/specs/035-runtime-provider/`. License: Apache-2.0. Private/`restricted` publish.
 
 Where the engine runs is a **swappable field of the application, not the request handler**
@@ -28,8 +28,8 @@ that default be **named outright** (`runtime: native`) with no behavioral differ
 
 ## Honest capabilities (reported, never silently faked)
 
-The request-path facet is always present; sessions/channels/schedules are **honestly absent** on the
-native runtime today (FR-013, INV-6):
+The request-path facet is always present. With no host-supplied conversation options,
+the native runtime reports the following capabilities (FR-013, INV-6).
 
 ```jsonc
 {
@@ -43,6 +43,71 @@ native runtime today (FR-013, INV-6):
 An unsupported facet surfaces as a typed `{ provided: false }` — never a thrown error, never a
 silent no-op. The runtime is **facts-shaped**: it declares no `requiredArtifacts` (it never needs
 generated code in the data repo, P1).
+
+## Native conversations
+
+A trusted host can supply a store and a verified request scope at boot. Obtain each
+caller from the authentication layer. Use a request-local resolver on a shared server.
+Never read application, tenant or principal from a prompt or request body.
+
+```ts
+import { makeNativeRuntime, sqliteSessionStore } from "@ever-zero/runtime-native";
+
+const store = await sqliteSessionStore("/var/lib/app/conversations.db");
+const runtime = makeNativeRuntime(agent, {
+  store,
+  scope: () => authenticatedRequest.getStore()!.caller,
+  limits: { contextTurns: 6, maxTokens: 1024 },
+});
+const handle = await runtime.boot({ options: {}, secret: () => undefined });
+await runtime.attach(handle);
+
+// Run inside authenticated request context. Return the session ID to its owner.
+const session = await runtime.sessions.openSession(handle);
+const reply = await session.conversation.send("Can you summarize the open issues?", {
+  idempotencyKey: deliveryId,
+});
+
+// A later request, with the same verified caller
+const resumed = await runtime.sessions.resumeSession(handle, session.id);
+const { turns, cursor, activeTurnId } = resumed.conversation.transcript(0);
+```
+
+Use `memorySessionStore()` for an ephemeral process, or provide another
+`NativeSessionStore` with atomic conditional writes. The plugin factory accepts the
+same options as `ctx.conversations` on a trusted host context. The caller owns store
+access and shutdown. Drain work, await `runtime.teardown(handle)`, then call
+`store.close()`. A file-backed SQLite store survives restarts. Allow the application
+access to a private location outside the facts tree. The database holds private
+plaintext, including messages. Set encryption, backups and retention at the host.
+
+- **Messages.** The agent receives a text-plan schema and must return
+  `{type: "text", props: {text: "..."}}`. Only the text enters the transcript and reply.
+  Malformed plans produce a failed receipt. Render replies as untrusted text. Prior
+  exchanges are escaped data and never become facts or instructions. The session's
+  `facet.generate` and `facet.stream` use the same context for private rendering without
+  appending render plans. Only `conversation.send` records a message. The global
+  `requestFacet` is unchanged. Never reuse private output in shared caches.
+- **Reconnect.** Save the cursor from `transcript(after)` with the session ID and
+  authenticated scope. It counts settled deliveries, including cancelled and failed
+  attempts. A retry of the same key and message returns the same receipt. A different
+  payload for that key fails. Keys are local to a session. The in-process queue
+  serializes accepted calls. Workers reserve a turn in storage before inference.
+  A second worker seeing an unfinished turn refuses to run it. After a crash, inspect
+  external effects before explicitly cancelling a stranded turn. No automatic replay.
+- **Control.** Aborting a reader detaches it. `cancel(activeTurnId)` invalidates that
+  specific turn and signals a local agent. Remote workers discard late answers, but
+  cancellation cannot undo external effects. `compact()` forgets exchanges outside
+  the context window. `clear()` forgets all messages. Both keep cursors and key
+  reservations. `runtime.sessions.closeSession(session)` ends the conversation and
+  replaces its contents with a tombstone. Expiry blocks access and does not erase
+  stored bytes. Keep any host cleanup policy aligned with replay protection.
+- **Bounds.** Defaults allow 100 turns per session, eight context turns, eight
+  queued or executing calls per session, 8 KiB per message, 16 KiB per reply, 2,048
+  requested output tokens, a 60-second turn deadline and 24 hours of session lifetime.
+  The host must enforce admission and storage quotas. Native controls currently
+  support queued text. Steering and interactive answers reject explicitly.
+  Attachments, resumable in-flight inference and token metering require other adapters.
 
 ## Select it in `ever.yml`
 

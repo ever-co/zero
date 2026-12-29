@@ -8,7 +8,7 @@
  * default outright. Fully OSS, creds-free, least-privilege (all `needs` empty).
  *
  * The request-path facet is the EXACT default `AgentProvider` (007) — `requestFacet()` returns it
- * byte-identically (NFR-001) — and capabilities honestly report sessions/channels/schedules absent
+ * byte-identically (NFR-001) — and default capabilities report sessions/channels/schedules absent
  * (FR-013). The wrapping logic is REUSED from @ever-zero/core's `createNativeRuntime`, never duplicated.
  *
  * The default export is the `definePlugin(...)` value the kernel loads; the named exports expose the
@@ -31,6 +31,11 @@ export {
   NATIVE_RUNTIME_TOKEN_ID,
 } from "./native-runtime.js";
 export type { NativeRuntimeContext } from "./native-runtime.js";
+export { memorySessionStore, sqliteSessionStore } from "./session-store.js";
+export type { NativeSessionStore, NativeTurn, SessionRecord, StoredTurn } from "./session-store.js";
+export type {
+  NativeConversation, NativeSession, NativeSessionScope, NativeSessionOptions, NativeSessionRuntime,
+} from "./sessions.js";
 
 // --- Reused from @ever-zero/core (re-exported for hosts/tests; logic lives in core, never duplicated) ---
 export { createNativeRuntime } from "@ever-zero/core";

@@ -5,7 +5,7 @@
  *   (`runtime: native` / `runtime: @ever-zero/runtime-native` in `ever.yml`). It REUSES
  *   `createNativeRuntime` from @ever-zero/core — it never duplicates the wrapping logic — so the
  *   request-path facet is the EXACT default `AgentProvider` (byte-identical hot path, NFR-001),
- *   the capabilities are honestly request-only (sessions/channels/schedules absent, FR-013), and
+ *   the default capabilities are request-only (sessions/channels/schedules absent, FR-013), and
  *   the lifecycle is idempotent no-op-safe (NFR-008). The native runtime is ALSO the zero-config
  *   default (resolved by the kernel when no `runtime:` is set); this package merely lets the
  *   default be NAMED outright, with no behavioral difference.
@@ -26,6 +26,7 @@
 
 import { AgentRuntimeRef, createNativeRuntime } from "@ever-zero/core";
 import type { AgentProvider, RuntimeProvider } from "@ever-zero/core";
+import { withNativeSessions, type NativeSessionOptions, type NativeSessionRuntime } from "./sessions.js";
 
 /**
  * The id of the token this plugin provides/resolves against — the @ever-zero/core runtime token, NOT
@@ -44,6 +45,8 @@ export const NATIVE_RUNTIME_TOKEN_ID: string = AgentRuntimeRef.id;
  * depending on the kernel-side context shape.
  */
 export interface NativeRuntimeContext {
+  /** Optional, trusted host-provided session store and scope resolver (059). */
+  readonly conversations?: NativeSessionOptions;
   /** The host-injected default request-path `AgentProvider` (the winner behind `AgentProviderRef`). */
   readonly agent?: AgentProvider;
   /** The host boot substrate; the resolved default agent may instead ride here as `boot.agent`. */
@@ -54,13 +57,16 @@ export interface NativeRuntimeContext {
  * Build the native `RuntimeProvider` around an explicit default `AgentProvider`.
  *
  * Delegates straight to @ever-zero/core's `createNativeRuntime` (no duplicated logic): `requestFacet`
- * returns the EXACT `agent`, capabilities are request-only, lifecycle is idempotent no-op. This is
+ * returns the EXACT `agent`, sessions are opt-in, the default lifecycle is a no-op. This is
  * the function a host (or the wiring phase) calls once the default agent is in hand.
  *
  * @param agent the resolved default request-path `AgentProvider` (007).
  */
-export function makeNativeRuntime(agent: AgentProvider): RuntimeProvider {
-  return createNativeRuntime(agent);
+export function makeNativeRuntime(agent: AgentProvider, conversations: NativeSessionOptions): NativeSessionRuntime;
+export function makeNativeRuntime(agent: AgentProvider, conversations?: NativeSessionOptions): RuntimeProvider;
+export function makeNativeRuntime(agent: AgentProvider, conversations?: NativeSessionOptions): RuntimeProvider {
+  const base = createNativeRuntime(agent);
+  return conversations ? withNativeSessions(base, agent, conversations) : base;
 }
 
 /**
@@ -93,5 +99,5 @@ export function agentFromContext(ctx: NativeRuntimeContext): AgentProvider {
  * it never returns a runtime backed by a fabricated agent.
  */
 export function nativeRuntimeFromContext(ctx: NativeRuntimeContext): RuntimeProvider {
-  return makeNativeRuntime(agentFromContext(ctx));
+  return makeNativeRuntime(agentFromContext(ctx), ctx.conversations);
 }
