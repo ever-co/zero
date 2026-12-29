@@ -39,6 +39,8 @@ export { createServerAction } from "./actions/handler.js";
 export { createConversationAction, type ConversationAction } from "./actions/conversation.js";
 export type { ActionAudit, ActionContext, ActionOutcome, ServerAction } from "./actions/handler.js";
 export { createMemoryActionLedger } from "./actions/ledger.js";
+export { createSqliteActionLedger } from "./actions/sqlite-ledger.js";
+export type { SqliteActionLedger, SqliteActionLedgerOptions, ActionReservation } from "./actions/sqlite-ledger.js";
 export type { ActionLedger, ActionOperation, ActionRecord } from "./actions/ledger.js";
 export type {
   TurnConsumer, TurnFrame, TurnProgress, TurnProtocolCode, TurnReceipt, TurnSettlement,

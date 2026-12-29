@@ -42,4 +42,4 @@ jobs:
         run: |
           pnpm --filter '@ever-zero/runtime...' install --frozen-lockfile
           pnpm --filter '@ever-zero/runtime...' build
-          pnpm --filter @ever-zero/runtime exec vitest run test/web-policy.test.ts test/turn.test.ts test/actions.test.ts test/documents.test.ts
+          pnpm --filter @ever-zero/runtime exec vitest run test/web-policy.test.ts test/turn.test.ts test/actions.test.ts test/actions/sqlite-ledger.test.ts test/documents.test.ts

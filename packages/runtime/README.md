@@ -318,3 +318,7 @@ Design refs (in-source): §7, §8, §10, §11, §13.1, §15, §55, §75.3 of the
 ## License
 
 [Apache-2.0](../../LICENSE).
+
+### Surviving an action worker restart
+
+Use `await createSqliteActionLedger({ filename })` for one protected database shared by local workers. Both `createConversationAction` and `createServerAction` accept it. Authenticate every retry. A crash during a mutation leaves a reservation for explicit reconciliation. A failed cache invalidation is separately retryable. See [retention and reconciliation](../../docs/specs/059-agent-operations/durable-ledger.md).

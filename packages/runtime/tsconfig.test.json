@@ -10,6 +10,7 @@
     "test/web-policy.test.ts",
     "test/turn.test.ts",
     "test/actions.test.ts",
+    "test/actions/sqlite-ledger.test.ts",
     "test/documents.test.ts",
     "test/channels-setup.test.ts",
     "test/channels-*.test.ts",
