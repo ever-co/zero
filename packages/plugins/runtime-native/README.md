@@ -159,6 +159,11 @@ This policy governs `conversation.send` only. It never grants access to tools,
 other sessions, or future turns. Keep separate authorization checks for render
 facets, tools and external effects.
 
+Supply `onAccepted` when sending to persist the receipt outside the active request. After
+resuming the session, `conversation.recover?.(receipt)` reads retained completed replies
+without another model call. [Recovery](../../../docs/specs/059-agent-operations/recovery.md)
+does not restore forgotten text or authorize access to another caller's session.
+
 ## Native schedules
 
 A host can attach a scheduler independently of conversations. Open a shared SQLite

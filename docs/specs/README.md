@@ -132,6 +132,7 @@ Two swappable execution backends so a project/deployment can choose its compute.
 | [057-optional-integrations](057-optional-integrations/spec.md) | Optional integrations and execution providers | framework | [Acceptance tasks](057-optional-integrations/tasks.md) | In progress |
 | [058-portable-web](058-portable-web/spec.md) | Web application and Rust conformance | framework | [Acceptance tasks](058-portable-web/tasks.md) | In progress |
 | [059-agent-operations](059-agent-operations/spec.md) | Durable conversations and agent operations | framework | [Acceptance tasks](059-agent-operations/tasks.md) | In progress |
+| [060-agent-delegation](060-agent-delegation/spec.md) | Scoped agent delegation | framework | [Acceptance tasks](060-agent-delegation/tasks.md) | Implemented |
 
 ## Suggested build order
 

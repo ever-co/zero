@@ -36,6 +36,7 @@ export { createTurnConsumer, TurnProtocolError } from "./turn.js";
 export { authorizeAction } from "./actions/authorize.js";
 export type { ActionAuthorization, ActionIdentity } from "./actions/authorize.js";
 export { createServerAction } from "./actions/handler.js";
+export { createConversationAction, type ConversationAction } from "./actions/conversation.js";
 export type { ActionAudit, ActionContext, ActionOutcome, ServerAction } from "./actions/handler.js";
 export { createMemoryActionLedger } from "./actions/ledger.js";
 export type { ActionLedger, ActionOperation, ActionRecord } from "./actions/ledger.js";

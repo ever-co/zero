@@ -503,6 +503,10 @@ export class EveRuntimeProvider implements EveRuntime {
         send: async (...args) => { check(); return controls.send(...args); },
         respond: async (...args) => { check(); return controls.respond(...args); },
         cancel: async (...args) => { check(); return controls.cancel(...args); },
+        ...(controls.recover && { recover: async (id: string, signal?: AbortSignal) => {
+          check();
+          return controls.recover!(id, signal);
+        } }),
         ...(controls.compact && { compact: async () => { check(); await controls.compact!(); } }),
         ...(controls.clear && { clear: async () => { check(); await controls.clear!(); } }),
         ...(controls.prewarm && { prewarm: async () => { check(); await controls.prewarm!(); } }),

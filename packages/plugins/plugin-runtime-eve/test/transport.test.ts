@@ -11,6 +11,7 @@ function scenario(outcome = "handled", value: unknown = { plan }) {
   const calls: { path: string; body: Record<string, unknown> }[] = [];
   let ended = false;
   let index = 0;
+  let stored = "";
   const transport: typeof fetch = async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     expect(new Headers(init?.headers).get("authorization")).toBe("Bearer fixture");
@@ -24,7 +25,14 @@ function scenario(outcome = "handled", value: unknown = { plan }) {
       ended = true;
       return Response.json({ ok: true, sessionId: "s1", deliveryId: "close" });
     }
-    const turnId = "t" + index++;
+    if (outcome === "interactive" && stored && path.endsWith("/stream")) {
+      return new Response(stored, { headers: {
+        "content-type": "application/x-ndjson", "x-eve-session-id": "s1",
+        "x-eve-stream-version": "27", "x-eve-stream-tail-index": "2",
+      } });
+    }
+    const turnId = outcome === "interactive" ? "question-turn" : "t" + index;
+    index++;
     const deliveryId = ended ? "close" : "d" + index;
     const scope = { turnId };
     const chat = outcome === "interactive";
@@ -32,6 +40,9 @@ function scenario(outcome = "handled", value: unknown = { plan }) {
     const interactionId = "review";
     const facts = [
       { type: "delivery.admitted", data: { deliveryId, source: { channel: "http" } } },
+      ...(!ended && !body.answers ? [
+        { type: "turn.started", data: { turnId, cause: { deliveryId }, follows: null } },
+      ] : []),
       ...(ended ? [] : pause ? [
         { type: "delivery.consumed", data: { deliveryId, turnId, parts: [] } },
         { type: "interaction.opened", scope, data: { interactionId, subject: { turnId },
@@ -39,6 +50,9 @@ function scenario(outcome = "handled", value: unknown = { plan }) {
         { type: "turn.paused", data: { turnId, awaiting: [{ interactionId }] } },
       ] : [
         { type: "delivery.consumed", data: { deliveryId, turnId, parts: [] } },
+        ...(chat ? [
+          { type: "interaction.settled", scope, data: { interactionId, outcome: "accepted" } },
+        ] : []),
         { type: "call.requested", scope, data: { callId: "c", owner: scope, capability: { kind: "tool", name: "lookup" } } },
         { type: "content.completed", scope, data: { kind: chat ? "text" : "result", partId: "p", phase: "reply", value: chat ? "Done" : value } },
         { type: "content.completed", scope: { turnId: "foreign" }, data: { kind: "result", partId: "other", phase: "reply", value: { plan: { type: "foreign", props: {} } } } },
@@ -47,6 +61,7 @@ function scenario(outcome = "handled", value: unknown = { plan }) {
       { type: "delivery.settled", data: ended ? { deliveryId, outcome: "applied" } : { deliveryId, turnId, outcome: pause ? "awaiting-input" : chat ? "handled" : outcome } },
     ];
     const line = JSON.stringify({ at: "2026-01-01T00:00:00Z", facts });
+    if (chat && (body.message || body.answers)) stored += line + "\n";
     return new Response(line + "\n", { headers: {
       "content-type": "application/x-ndjson",
       "x-eve-session-id": "s1",
@@ -87,7 +102,11 @@ describe("installed service transport", () => {
     const h = await runtime.boot(ctx);
     const session = await runtime.sessions.openSession(h);
     const controls = session.conversation!;
-    const paused = await controls.send("Review this", { policy: "queue", idempotencyKey: "once" });
+    let accepted = "";
+    const paused = await controls.send("Review this", {
+      policy: "queue", idempotencyKey: "once", onAccepted(id) { accepted = id; },
+    });
+    expect(accepted).toBe(paused.receipt);
     expect(paused.status).toBe("awaiting-input");
     expect(paused.interactions[0]).toMatchObject({ id: "review", request: { kind: "question" } });
     expect(calls.find(c => c.body.idempotencyKey)?.body).toMatchObject({ turnPolicy: "queue", idempotencyKey: "once" });
@@ -98,6 +117,11 @@ describe("installed service transport", () => {
     expect(resumed.receipt).not.toBe(paused.receipt);
     expect(resumed).toMatchObject({ status: "completed", text: "Done" });
     expect(calls.find(c => c.body.answers)?.body.answers).toEqual(answers);
+    const reattached = (await runtime.sessions.resumeSession(h, "s1")).conversation!;
+    expect(await reattached.recover!(resumed.receipt)).toMatchObject({ status: "completed", text: "Done" });
+    expect(await reattached.recover!(paused.receipt)).toBeUndefined();
+    expect(await reattached.recover!("unknown")).toBeUndefined();
+    expect(calls.filter(c => c.body.message || c.body.answers)).toHaveLength(2);
     await runtime.teardown(h);
     await expect(controls.send("Closed")).rejects.toThrow();
   });

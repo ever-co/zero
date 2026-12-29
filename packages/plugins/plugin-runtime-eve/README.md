@@ -30,6 +30,8 @@ A one-shot render opens an isolated session and retires it when the stream close
 
 For multi-turn work, use `runtime.sessions.openSession(handle)`, then `session.facet.generate(prompt)` for typed plans or `session.conversation?.send(message)` for an interactive reply. Use `respond` for pending questions and approvals and `cancel(turnId)` for the targeted turn. Cancelling an observation with an abort signal only stops the client read. Resume an authorized session by ID. Closing a session ends it on the service. Disposing an attached runtime only disconnects it.
 
+Use `send(message, { onAccepted })` to record a receipt before reading. For [recovery](../../../docs/specs/059-agent-operations/recovery.md), reauthorize the session, attach by ID and call `conversation.recover?.(receipt)` to read a retained text reply from the service snapshot. The read never resubmits the prompt.
+
 ## Verification
 
 Run `pnpm --filter @ever-zero/plugin-runtime-eve test` after building dependencies. The installed client reads deterministic HTTP and NDJSON responses. Additional tests exercise absent peers, legacy injected clients, real child processes, health checks and output validation. The live test needs a model credential and an operator-provided `EVE_LIVE_PROJECT_DIR`. It does not provision infrastructure.

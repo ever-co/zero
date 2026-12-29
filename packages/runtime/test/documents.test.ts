@@ -103,6 +103,14 @@ describe("document applications", () => {
     expect((await app.handle(request("/plain"))).status).toBe(200);
   });
 
+  it("refuses a renderer that serves HTML instead of a requested machine representation", async () => {
+    const render = makeFakeRender();
+    const app = createDocumentApplication(makeProviders({ render: {
+      ...render, project(plan) { return render.project(plan, "human-html"); },
+    } }), { routes });
+    await expect(app.exportStatic(["/"])).rejects.toThrow("Cannot export");
+  });
+
   it("exports a stable tier-zero artifact with both machine projections and no credentialed output", async () => {
     const onCall = vi.fn();
     const app = createDocumentApplication(makeProviders({ agent: makeFakeAgent({ onCall }) }), { routes });

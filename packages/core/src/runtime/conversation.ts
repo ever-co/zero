@@ -25,10 +25,14 @@ export interface ConversationControls {
   send(message: string, options?: {
     readonly signal?: AbortSignal;
     readonly idempotencyKey?: string;
+    /** Persist the receipt before reading. Failure does not cancel admitted work. */
+    readonly onAccepted?: (receipt: string) => void | Promise<void>;
     readonly policy?: "queue" | "steer";
   }): Promise<ConversationReply>;
   respond(answers: readonly InteractionAnswer[], signal?: AbortSignal): Promise<ConversationReply>;
   cancel(turnId: string): Promise<void>;
+  /** Read an already completed interactive reply. Never resubmits work. */
+  recover?(receipt: string, signal?: AbortSignal): Promise<ConversationReply | undefined>;
   compact?(): Promise<void>;
   clear?(): Promise<void>;
   prewarm?(): Promise<void>;

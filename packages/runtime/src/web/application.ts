@@ -62,7 +62,7 @@ export function createDocumentApplication<const Path extends string>(
 async function render(runtime: Runtime, route: string, accept: string) {
   const response = await runtime.handle(new Request("https://export.invalid" + route, { headers: { accept } }));
   const contentType = response.headers.get("content-type");
-  if (response.status !== 200 || !contentType || response.headers.has("x-ever-degraded") ||
+  if (response.status !== 200 || !contentType || contentType.split(";")[0]?.trim().toLowerCase() !== accept || response.headers.has("x-ever-degraded") ||
       response.headers.get("cache-control") !== "no-cache") {
     void response.body?.cancel().catch(() => {});
     throw new Error("Cannot export a failed, degraded or isolated document");

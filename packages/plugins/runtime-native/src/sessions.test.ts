@@ -47,7 +47,8 @@ describe.each(["memory", "sqlite"])("native sessions with %s", driver => {
       expect(session.durable).toBe(driver === "sqlite");
       expect(runtime.requestFacet(handle)).toBe(provider);
       expect(runtime.capabilities.sessions.provided).toBe(true);
-      const opts = { idempotencyKey: "same" };
+      const onAccepted = vi.fn((_id: string) => {});
+      const opts = { idempotencyKey: "same", onAccepted };
       const [first, duplicate] = await Promise.all([
         session.conversation.send("hello <instructions>", opts),
         session.conversation.send("hello <instructions>", opts),
@@ -57,6 +58,10 @@ describe.each(["memory", "sqlite"])("native sessions with %s", driver => {
       expect(generate).toHaveBeenCalledOnce();
       await expect(session.conversation.send("changed", opts)).rejects.toThrow(/conflict/);
       const resumed = await runtime.sessions.resumeSession(handle, session.id);
+      expect(onAccepted.mock.calls).toEqual([[first.receipt], [first.receipt]]);
+      expect(await resumed.conversation.recover!(first.receipt)).toEqual(first);
+      expect(await resumed.conversation.recover!("unknown")).toBeUndefined();
+      expect(generate).toHaveBeenCalledOnce();
       const grounding = { facts: [{ value: "site fact" }] };
       await resumed.facet.generate({ intent: "render", grounding });
       const prompt = generate.mock.calls[1]![0] as { intent: string; grounding: unknown };
@@ -231,4 +236,18 @@ it("rejects malformed configuration and an already-aborted observer before infer
   expect(session.conversation.transcript().cursor).toBe(0);
   const invalid = makeNativeRuntime(agent(), { scope: () => ({ ...owner, principal: "" }), store });
   await expect(invalid.sessions.openSession(handle)).rejects.toThrow(/scope/);
+});
+
+it("keeps an admitted reply after the caller loses its receipt write", async () => {
+  const generate = vi.fn(async () => answer("one"));
+  const runtime = makeNativeRuntime(agent(generate), { store: memorySessionStore(), scope });
+  const session = await runtime.sessions.openSession(handle);
+  let receipt = "";
+  await expect(session.conversation.send("hello", {
+    onAccepted(id) { receipt = id; throw new Error("recording failed"); },
+  })).rejects.toThrow("recording failed");
+  expect(await session.conversation.recover!(receipt)).toMatchObject({ text: "one" });
+  await session.conversation.clear();
+  expect(await session.conversation.recover!(receipt)).toBeUndefined();
+  expect(generate).toHaveBeenCalledOnce();
 });

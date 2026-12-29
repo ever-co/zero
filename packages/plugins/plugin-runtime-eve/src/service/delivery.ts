@@ -49,11 +49,35 @@ async function applyControl(receipt: Receipt): Promise<void> {
 function controls(session: SessionHandle): ConversationControls {
   return {
     async send(message, options = {}) {
-      return readReply(await session.send(message, {
+      const receipt = await session.send(message, {
         signal: options.signal,
         idempotencyKey: options.idempotencyKey,
         turnPolicy: options.policy,
-      }), options.signal);
+      });
+      await options.onAccepted?.(receipt.deliveryId);
+      return readReply(receipt, options.signal);
+    },
+    async recover(receipt, signal) {
+      signal?.throwIfAborted();
+      if (!receipt?.trim()) throw new Error("Missing delivery receipt.");
+      const projection = ["eve", "events"].join("/");
+      const { delivery, emptySessionView, foldEvents, reply } =
+        await import(/* @vite-ignore */ projection) as typeof import("eve/events");
+      const snapshot = await session.snapshot({ signal });
+      signal?.throwIfAborted();
+      if (snapshot.session.sessionId !== session.id) throw new Error("Session changed during recovery.");
+      const view = foldEvents(emptySessionView(), snapshot.events);
+      const record = delivery(view, receipt);
+      if (record?.status !== "settled" || record.outcome !== "handled" || !record.turnId) return;
+      const parts = reply(view, record.turnId)
+        .filter(part => part.kind === "text" && !part.interrupted)
+        .map(part => part.value)
+        .filter((text): text is string => typeof text === "string");
+      if (parts.length === 0) return;
+      return {
+        receipt, status: "completed", interactions: [], text: parts.join("\n"),
+        ended: snapshot.events.some(event => event.type === "session.ended"),
+      };
     },
     async respond(answers, signal) {
       if (!answers.length || answers.some((a) => !a.interactionId || (!a.optionId && !a.text))) {

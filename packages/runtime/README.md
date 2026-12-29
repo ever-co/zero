@@ -44,6 +44,11 @@ and view invalidation. The handler requires explicit grants and a scoped idempot
 Use `createMemoryActionLedger` for one process only. Share a durable `ActionLedger` and
 deduplicate business writes across replicas.
 
+For a [private chat action](../../docs/specs/059-agent-operations/application.md), bind
+`createConversationAction` to an authorized session. The actor and current grant are checked on
+every request, including replay. Scope the binding to the conversation and rotate it on change.
+The host records accepted receipts. A browser receives the status and completed text only.
+
 ## Turn delivery
 
 Use [`createTurnConsumer`](../../docs/specs/058-portable-web/turn-stream.md) to check a normalized

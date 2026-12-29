@@ -196,11 +196,12 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
     }
     current();
 
-    async function deliver(message: string, keyHash?: string): Promise<ConversationReply> {
+    async function deliver(message: string, keyHash?: string, accepted?: (id: string) => void | Promise<void>): Promise<ConversationReply> {
       const row = current();
       const prior = keyHash && row.turns.find(t => t.keyHash === keyHash);
       if (prior) {
         if (prior.forgotten || prior.message !== message) throw new Error("Idempotency conflict");
+        await accepted?.(prior.receipt);
         return asReply(prior);
       }
       if (unfinished(row.turns.at(-1))) throw new Error("Session has an unfinished turn");
@@ -211,10 +212,20 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
       if (pending) {
         const waiting: StoredTurn = { ...running, status: "awaiting-input", pending };
         save(row, [...row.turns, waiting]);
+        await accepted?.(receipt);
         return asReply(waiting);
       }
       save(row, [...row.turns, running]);
-      return generate(row, running);
+      // Recording failures cannot undo admission. Keep the queue reserved until
+      // both the observer and the turn have settled, even if the observer fails.
+      const work = generate(row, running);
+      if (!accepted) return work;
+      const [reply, recorded] = await Promise.allSettled([
+        work, Promise.resolve().then(() => accepted(receipt)),
+      ]);
+      if (recorded.status === "rejected") throw recorded.reason;
+      if (reply.status === "rejected") throw reply.reason;
+      return reply.value;
     }
 
     async function respond(answers: readonly InteractionAnswer[]): Promise<ConversationReply> {
@@ -311,10 +322,15 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
         if (queue.depth >= limits.maxQueued) throw new Error("Session queue full");
         queues.set(queueKey, queue);
         queue.depth++;
-        const work = queue.tail.then(() => deliver(message, keyHash));
+        const work = queue.tail.then(() => deliver(message, keyHash, opts.onAccepted));
         const release = () => { if (--queue.depth === 0) queues.delete(queueKey); };
         queue.tail = work.then(release, release);
         return observe(work, opts.signal);
+      },
+      async recover(receipt, signal) {
+        signal?.throwIfAborted();
+        const turn = current().turns.find(t => t.receipt === receipt);
+        return turn && !turn.forgotten && turn.status === "completed" ? asReply(turn) : undefined;
       },
       transcript(after = 0) {
         const row = current();
