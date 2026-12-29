@@ -82,9 +82,36 @@ The binding is trusted host code. Verify it against an authenticated, operator-a
 ## Limits and failure behavior
 
 - Choose a conservative integer `costPerStep` that covers the most expensive allowed step. Admission consumes `steps × costPerStep` and the selected step count before any asynchronous dispatch. `steps` defaults to the agent's maximum. There are no refunds. `tree.remaining()` returns a snapshot. These are reservations, not provider billing telemetry.
-- A root is one in-memory authority. Do not reopen it for each request or worker. Multi-process coordination requires an external authoritative ledger. Local executors must enforce their actual provider ceilings and honor the abort signal. Cancellation cannot reverse an effect already committed.
+- By default a root is one in-memory authority. Use a shared journal for multi-process coordination. Local executors must enforce their actual provider ceilings and honor the abort signal. Cancellation cannot reverse an effect already committed.
 - The first child has depth one. All branches inherit the same deadline, up to 2,147,483,647 ms ahead. A caller signal can cancel an individual `run` or `start`. A background handle also has `cancel()`. Parent exit closes nested branches. End the root when the authenticated operation ends.
-- `start` throws admission failures synchronously. `run` and `result` reject with a typed `DelegationError`. A background result can be joined later. No ID-based retrieval API exists.
+- `start` throws admission failures synchronously. `run` and `result` reject with a typed `DelegationError`. A background result can be joined later. Only the private handle delivers the generated plan.
+
+## Use multiple workers
+
+All workers need the same authenticated root, absolute deadline, limits and policy version. Update the version whenever the meaning of any grant, executor or price changes. An existing run rejects a changed version. Use identifiers supplied by the host. A task identifier never grants access by itself.
+
+```ts
+import { DatabaseSync } from "node:sqlite";
+import { createDelegation, sqliteTaskJournal } from "@ever-zero/plugin-agent-delegation";
+
+using db = new DatabaseSync(privateDatabasePath, { timeout: 5000 });
+const dispatch = await createDelegation(resolveTrustedRun, sqliteTaskJournal(db, "review-v1"));
+const job = dispatch.assign(assignmentId, { agent: "reviewer", prompt: excerpt, tools: ["search"] });
+await validateForParent(await job.result);
+```
+
+A duplicate assignment throws before invoking the executor. Read `dispatch.tasks.assignment(assignmentId)` or `dispatch.tasks.inspect(job.id)` for the private status. Each trusted executor can call `invocation.report?.(percent)` from 0 to 99. Successful completion sets 100. Use `dispatch.tasks.cancel(id)` for a subtree or `dispatch.cancel()` for all workers. The executor receives a local abort signal when the worker observes remote cancellation. A synchronous status check fences each tool and result. Keep the connection open until the worker has joined all its children.
+
+A separate authenticated relay may drain terminal notices. Obtain the same immutable limits from the host. The journal's `open` method also permits inspection and settlement after expiry. Only trusted operators should have this handle. A run deadline blocks new work.
+
+```ts
+const monitor = sqliteTaskJournal(db, "review-v1").open(limits);
+const delivered = await monitor.publishOne(async ({ key, childId }) => {
+  await queue.publish({ kind: "task", ref: childId, key });
+});
+```
+
+Each call claims at most one notice for 30 seconds. A failed or expired publication can be retried with the same key. Require the destination to deduplicate. Check authorization at publication and consumption. A crashed worker may have committed an effect. Use `monitor.abandon(id)` to mark uncertain work indeterminate after operator review. Never refund a reservation or resend that assignment automatically. Store all database files in private local storage with working SQLite locks. Use a different `TaskJournal` implementation when workers cannot share local storage.
 
 ## Verify
 

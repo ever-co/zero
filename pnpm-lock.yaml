@@ -690,6 +690,9 @@ importers:
         specifier: workspace:*
         version: link:../../core
     devDependencies:
+      '@ever-zero/queue':
+        specifier: workspace:*
+        version: link:../queue
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12

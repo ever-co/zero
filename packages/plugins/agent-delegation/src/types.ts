@@ -1,4 +1,5 @@
 /** 060 · Host-owned admission policy. Only ChildRequest is supplied by the caller. */
+import type { TaskMonitor } from "./board.js";
 import type { GenOpts, Output, PlanNode, PolicyGateHook, ToolSet, Untrusted } from "@ever-zero/core";
 
 export interface RootIdentity {
@@ -52,6 +53,7 @@ export interface ChildGrant {
 export type ChildResult = Untrusted<PlanNode>;
 
 export interface BackgroundChild {
+  readonly id?: string;
   readonly result: Promise<ChildResult>;
   cancel(): void;
 }
@@ -66,7 +68,14 @@ export interface Delegation extends DelegationScope {
   cancel(): void;
 }
 
+export interface SharedDelegation extends Delegation {
+  readonly tasks: TaskMonitor;
+  /** A host-owned assignment key can be admitted only once per root. */
+  assign(key: string, request: ChildRequest, signal?: AbortSignal): BackgroundChild & { readonly id: string };
+}
+
 export interface Invocation {
+  readonly report?: (percent: number) => void;
   readonly grant: ChildGrant;
   readonly children: DelegationScope;
   readonly prompt: string;
@@ -77,7 +86,7 @@ export interface Invocation {
 export type DelegationExecutor = (call: Invocation) => Promise<Output>;
 
 export type Denial = "unauthenticated" | "grant" | "depth" | "budget" | "deadline" |
-  "cancelled" | "incompatible" | "execution" | "output";
+  "cancelled" | "incompatible" | "duplicate" | "execution" | "output";
 
 export class DelegationError extends Error {
   constructor(readonly code: Denial) {

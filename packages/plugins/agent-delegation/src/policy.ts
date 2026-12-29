@@ -55,7 +55,9 @@ export function narrowTools(
           const decision = await gate.check({ kind: "tool", tool: key });
           check();
           if (decision.allow !== true) throw new DelegationError("grant");
-          return execute(input);
+          const result = await execute(input);
+          check();
+          return result;
         },
       }),
     });

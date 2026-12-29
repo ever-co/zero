@@ -12,6 +12,8 @@ on:
       - "examples/agent-loopback/**"
       - "packages/plugins/plugin-runtime-eve/**"
       - "packages/plugins/runtime-native/**"
+      - "packages/plugins/agent-delegation/**"
+      - "packages/plugins/queue/**"
       - "packages/plugins/conversation-channel/**"
       - "packages/plugins/conversation-client/**"
       - "packages/runtime/src/actions/**"
@@ -28,6 +30,8 @@ on:
       - "examples/agent-loopback/**"
       - "packages/plugins/plugin-runtime-eve/**"
       - "packages/plugins/runtime-native/**"
+      - "packages/plugins/agent-delegation/**"
+      - "packages/plugins/queue/**"
       - "packages/plugins/conversation-channel/**"
       - "packages/plugins/conversation-client/**"
       - "packages/runtime/src/actions/**"
@@ -72,9 +76,13 @@ jobs:
           cache: pnpm
       - name: Check both TypeScript session stores
         run: |
-          pnpm --filter '@ever-zero-example/agent-loopback...' --filter '@ever-zero/plugin-conversation-channel...' install --frozen-lockfile
+          pnpm --filter '@ever-zero-example/agent-loopback...' --filter '@ever-zero/plugin-conversation-channel...' --filter '@ever-zero/plugin-agent-delegation...' install --frozen-lockfile
           pnpm --filter '@ever-zero-example/agent-loopback^...' build
           pnpm --filter @ever-zero/runtime-native test
+          pnpm --filter @ever-zero/queue build
+          pnpm --filter @ever-zero/plugin-agent-delegation build
+          pnpm --filter @ever-zero/plugin-agent-delegation typecheck
+          pnpm --filter @ever-zero/plugin-agent-delegation test
           pnpm --filter @ever-zero/plugin-conversation-channel build
           pnpm --filter @ever-zero/plugin-conversation-channel typecheck
           pnpm --filter @ever-zero/plugin-conversation-channel test
