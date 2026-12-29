@@ -28,6 +28,8 @@ const e = React.createElement;
 export interface PendingConfirm {
   /** human-readable description of the write awaiting approval (path + target). */
   readonly description: string;
+  /** Scope of the rule granted by approval, if any. */
+  readonly approvalHint?: string;
   /** called with the user's decision once they press y / n. */
   readonly onDecide: (approved: boolean) => void;
 }
@@ -206,8 +208,9 @@ function Confirm(props: { pending: PendingConfirm }): React.ReactElement {
   );
   return e(
     Box,
-    { marginTop: 1 },
+    { marginTop: 1, flexDirection: "column" },
     e(Text, { color: "yellow" }, `Approve write? ${props.pending.description} [y/n] `),
+    props.pending.approvalHint && e(Text, null, props.pending.approvalHint),
   );
 }
 

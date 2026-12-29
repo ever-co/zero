@@ -127,7 +127,9 @@ export class SlashRegistry {
       return { ok: false, reason: "empty slash command — try /fact, /goal, /why, /mode" };
     }
     if (!this.commands.has(name)) {
-      return { ok: false, reason: `unknown command /${name} — run /help to list commands` };
+      // Other whitespace can separate pasted arguments. Keep those out of the diagnostic.
+      const [head] = name.split(/\s/, 1);
+      return { ok: false, reason: `unknown command /${head} — run /help to list commands` };
     }
     return { ok: true, name, args };
   }
