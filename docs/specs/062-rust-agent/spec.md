@@ -1,0 +1,38 @@
+# 062 · Scoped text conversations in Rust
+
+An application can run a conversation inside a Rust process, choose its own
+generation provider and retain receipts across restarts. A trusted host resolves
+the application, tenant and principal on every call. A session ID or receipt by
+itself never grants access.
+
+## Contract v1
+
+| Requirement | Observable result |
+| --- | --- |
+| FR-001 Provider | `AgentProvider` accepts a typed turn with a separate message, receipt and bounded prior exchanges. A local provider produces text without network access. Provider errors and invalid output settle as failed receipts. |
+| FR-002 Scope | `open` reserves an ID for one application, tenant and principal. A different scope may use the same ID independently. Missing and closed sessions are unavailable. |
+| FR-003 Delivery | `send` reserves the turn before generation. A repeated key and message replay the same receipt. Changed text conflicts. One in-flight turn per session prevents overlapping work. |
+| FR-004 Recovery | `inspect` shows visible settled turns, a stable cursor and any active receipt. `recover` reads only a retained completed reply for that exact scope and session. Neither operation triggers generation. |
+| FR-005 Retention | `clear` drops visible content and keeps key reservations and cursor positions. `close` removes conversation data and leaves a tombstone. An earlier writer cannot restore closed content. |
+| FR-006 Storage | `SessionStore` offers versioned conditional writes. The memory store follows process lifetime. An optional SQLite store uses a private host-owned file and coordinates independent connections. |
+| FR-007 Portability | Rust and TypeScript consume the same [conversation vectors](./conversation-v1.json). Storage formats and provider implementations remain independent. |
+
+## Boundaries
+
+This contract covers synchronous text delivery. Streaming, interactive controls,
+schedules, tools and HTTP authorization remain separate capabilities. Hosts must
+enforce identity, quotas, deadlines, confidentiality, retention and authorization
+for external effects. Recovery never repeats a provider call. If a worker exits
+mid-turn, inspect the active receipt and reconcile any effects before ending that
+session. No lease can make an uncertain mutation safe to retry.
+
+## Conformance format
+
+Read the JSON array in order using a fresh store. Each step selects `session` and
+the default owner or one differing scope field through `actor` (`otherTenant`,
+`otherPrincipal`, `otherApplication`). Generate `Echo: ` followed by the message
+except for `fail`, which returns a provider error. Bind the first occurrence of a
+`receipt` alias on send and require exact equality on replay and recovery.
+An unbound recovery alias means an unknown receipt. Check `expect`, optional
+`text`, cumulative provider `calls` and the visible settled `turns` count on
+inspection. The fixture contains synthetic data only.

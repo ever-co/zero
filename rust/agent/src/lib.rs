@@ -1,0 +1,15 @@
+//! Scoped conversations. The host supplies identity, storage and an agent provider.
+//! All generated responses are untrusted text.
+#![forbid(unsafe_code)]
+
+mod provider;
+mod runtime;
+#[cfg(feature = "sqlite")]
+mod sqlite;
+mod store;
+
+pub use provider::{AgentProvider, ExtractiveAgent, GenerationFailed, Turn};
+pub use runtime::{Error, Inspection, Reply, Runtime, Scope, Status, TranscriptTurn};
+#[cfg(feature = "sqlite")]
+pub use sqlite::SqliteStore;
+pub use store::{MemoryStore, SessionRecord, SessionStore};
