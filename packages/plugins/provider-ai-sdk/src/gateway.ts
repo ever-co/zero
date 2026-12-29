@@ -7,7 +7,7 @@
  * on full exhaustion it raises a fatal `gateway-exhausted` error — never partial/fabricated output
  * (edge case, data-model §4).
  *
- * AI SDK v6 surface (verified against the v6 docs, not stale memory):
+ * AI SDK v7 surface:
  *   - The AI Gateway is the DEFAULT global provider, so a plain `provider/model` string passed as
  *     `model:` to `generateText`/`streamText` is already a routed gateway call.
  *   - The gateway credential is the `AI_GATEWAY_API_KEY` env var; we resolve it BY NAME via the
@@ -219,7 +219,7 @@ export function resolveOpenAICompatibleGateway(
     ...(extraBody !== undefined ? { transformRequestBody: (body: Record<string, unknown>) => ({ ...body, ...extraBody }) } : {}),
   });
   return {
-    model: (id: string): LanguageModel => provider(id) as unknown as LanguageModel,
+    model: (id: string): LanguageModel => provider(id),
     chain: modelChain(config),
   };
 }
@@ -256,7 +256,7 @@ export function resolveAnthropicGateway(config: AgentConfig, options: CustomGate
     ...(baseURL !== undefined ? { baseURL } : {}),
   });
   return {
-    model: (id: string): LanguageModel => provider(stripAnthropicVendorPrefix(id)) as unknown as LanguageModel,
+    model: (id: string): LanguageModel => provider(stripAnthropicVendorPrefix(id)),
     chain: modelChain(config),
   };
 }

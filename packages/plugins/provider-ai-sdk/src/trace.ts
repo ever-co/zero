@@ -15,7 +15,7 @@
  *
  * C3 (spec Clarification 3 — RESOLVED): only `cost.usd` is MANDATED at MVP; the token metrics are
  *   RECORDED WHEN REPORTED, asserted only for cost. The token set the reader surfaces is now the
- *   COMPLETE `LanguageModelUsage` shape the installed `ai@6` exposes (§72.2): prompt/output/total
+ *   COMPLETE `LanguageModelUsage` shape the installed `ai@7` exposes (§72.2): prompt/output/total
  *   tokens plus the cache (read + write) and reasoning detail counts. Every token key stays optional
  *   so a gateway that omits a field simply omits the attribute — no field is ever invented.
  */
@@ -33,13 +33,13 @@ export interface AgentGenerateAttributes {
   /** §72.2 shows these; per C3 they are RECORDED-WHEN-REPORTED (not mandated). Optional throughout. */
   "prompt.tokens"?: number;
   "output.tokens"?: number;
-  /** Total tokens for the turn (v6 `usage.totalTokens`); recorded additively when reported. */
+  /** Total tokens for the turn (v7 `usage.totalTokens`); recorded additively when reported. */
   "total.tokens"?: number;
-  /** Cached input tokens read (v6 `usage.inputTokenDetails.cacheReadTokens`); when reported. */
+  /** Cached input tokens read (v7 `usage.inputTokenDetails.cacheReadTokens`); when reported. */
   "cache.read.tokens"?: number;
-  /** Cached input tokens written (v6 `usage.inputTokenDetails.cacheWriteTokens`); when reported. */
+  /** Cached input tokens written (v7 `usage.inputTokenDetails.cacheWriteTokens`); when reported. */
   "cache.write.tokens"?: number;
-  /** Reasoning/thinking output tokens (v6 `usage.outputTokenDetails.reasoningTokens`); when reported. */
+  /** Reasoning/thinking output tokens (v7 `usage.outputTokenDetails.reasoningTokens`); when reported. */
   "reasoning.tokens"?: number;
 }
 

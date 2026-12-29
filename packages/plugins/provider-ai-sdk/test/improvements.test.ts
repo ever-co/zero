@@ -1,7 +1,7 @@
 /**
  * improvements.test.ts — additive coverage for the flagship-hardening pass on @ever-zero/provider-ai-sdk.
  * Every test here exercises a NEW behavior added without changing any existing contract:
- *   - the agent reads the STABLE v6 result accessors (`output` / `partialOutputStream`), with the
+ *   - the agent reads the STABLE v7 result accessors (`output` / `partialOutputStream`), with the
  *     `@deprecated experimental_*` aliases still honored as a fallback;
  *   - the COMPLETE C3 mandated-metric set (totalTokens / cache read + write / reasoning tokens) is
  *     recorded on the trace when present — preferring the nested `*Details` shape, falling back to the
@@ -28,7 +28,7 @@ vi.mock("ai", () => {
     // jsonSchema() wraps a JSON Schema into the SDK's Schema (memory-tool.ts's PATH_SCHEMA); the mock
     // preserves the JSON-schema-bearing shape so the loop stores it verbatim into the tool.
     jsonSchema: (schema: unknown) => ({ jsonSchema: schema }),
-    stepCountIs: (n: number) => ({ __stop: "stepCount", n }),
+    isStepCount: (n: number) => ({ __stop: "stepCount", n }),
     hasToolCall: (name: string) => ({ __stop: "hasToolCall", name }),
     isLoopFinished: () => ({ __stop: "isLoopFinished" }),
     generateText: (opts: unknown) => generateText(opts),
@@ -66,7 +66,7 @@ beforeEach(() => {
   streamText.mockReset();
 });
 
-describe("stable v6 result accessors (the @deprecated experimental_* are a fallback)", () => {
+describe("stable v7 result accessors (the @deprecated experimental_* are a fallback)", () => {
   it("generate reads the STABLE `result.output` (not only experimental_output)", async () => {
     const agent = new AiSdkAgent({
       config: fakeConfig(),
@@ -78,7 +78,7 @@ describe("stable v6 result accessors (the @deprecated experimental_* are a fallb
     expect(out).toBeDefined();
   });
 
-  it("generate still honors the @deprecated `experimental_output` when that is all the SDK returns", async () => {
+  it("generate still honors the @deprecated `experimental_output` from an older client", async () => {
     const agent = new AiSdkAgent({
       config: fakeConfig(),
       secret: fakeSecret("AI_GATEWAY_API_KEY", "gw-key"),
@@ -139,7 +139,7 @@ describe("richer usage metrics on the trace (additive)", () => {
       secret: fakeSecret("AI_GATEWAY_API_KEY", "gw-key"),
       startSpan: spanOpener(sink as never),
     });
-    // The full ai@6 LanguageModelUsage shape: cache read+write under inputTokenDetails, reasoning
+    // The full ai@7 LanguageModelUsage shape: cache read+write under inputTokenDetails, reasoning
     // under outputTokenDetails. All four token detail counts must reach the trace verbatim.
     generateText.mockImplementation(async () => ({
       output: validPlan,

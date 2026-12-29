@@ -2,7 +2,7 @@
  * tool-input-schema.test.ts — REGRESSION for the live hosted-console crash
  * "TypeError: schema is not a function" (asSchema, prepareToolsAndToolChoice).
  *
- * AI SDK v6's `asSchema` (@ai-sdk/provider-utils) is:
+ * AI SDK v7's `asSchema` (@ai-sdk/provider-utils) is:
  *   schema == null ? jsonSchema(…) : isSchema(schema) ? schema
  *     : "~standard" in schema ? (zod|standard) : schema()
  * — a value that is NOT null, NOT a wrapped AI-SDK Schema, and NOT a Standard Schema is CALLED as a
@@ -23,7 +23,7 @@ const AI_SDK_SCHEMA_SYMBOL = Symbol.for("vercel.ai.schema");
 const isWrappedSchema = (v: unknown): boolean =>
   typeof v === "object" && v !== null && (v as Record<PropertyKey, unknown>)[AI_SDK_SCHEMA_SYMBOL] === true;
 
-describe("toToolInputSchema — normalises tool inputSchema for AI SDK v6 asSchema (crash regression)", () => {
+describe("toToolInputSchema — normalises tool inputSchema for AI SDK v7 asSchema (crash regression)", () => {
   it("wraps a RAW json-schema object (the console's tool shape) so asSchema does NOT throw", () => {
     const raw = { type: "object", properties: { file: { type: "string" } }, additionalProperties: false };
     const normalised = toToolInputSchema(raw);

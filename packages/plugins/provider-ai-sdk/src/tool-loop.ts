@@ -1,35 +1,24 @@
 /**
- * @ever-zero/provider-ai-sdk · tool-loop.ts — the budgeted render-time tool loop driven by the AI SDK v6
+ * @ever-zero/provider-ai-sdk · tool-loop.ts — the budgeted render-time tool loop driven by the AI SDK v7
  * functional `generateText`/`streamText` + `stopWhen` API (007-provider-ai-sdk; 027-agentic-primitives
- * §16b.3, §17, §9.1). This is the SAME multi-step `Agent` loop ai@6's `ToolLoopAgent` class wraps, but
+ * §16b.3, §17, §9.1). This is the SAME multi-step `Agent` loop ai@7's `ToolLoopAgent` class wraps, but
  * we never instantiate that class — assembling the vendor `tools`/`stopWhen`/`prepareStep` values here
  * and passing them to `generateText`/`streamText` (agent.ts) keeps every vendor type inside this
  * package (Principle 8).
  *
  * The render Agent runs a bounded `call → execute-tools → feed-results → repeat` loop: the model
  * may CALL a declared tool, its result is FED BACK as DATA (through safety.ts), and the loop runs
- * until `stopWhen` terminates it (default `stepCountIs(20)` — the SAME trajectory budget that bounds
- * the `0` console agent, §9.1, FR-013). `prepareStep` runs BEFORE each step to swap the model,
+ * until `stopWhen` terminates it (default eight steps, §9.1, FR-013).
+ * `prepareStep` runs BEFORE each step to swap the model,
  * restrict `activeTools`/`toolChoice`, and select which skills/memory enter that step (FR-011). A
  * tool WITHOUT `execute` is a STOP SIGNAL (the model emits the call and the loop ends). Every tool
  * call clears the §58 policy gate BEFORE execution; a denial DEGRADES (FR-014, FR-021).
  *
- * AI SDK v6 surface (verified against the installed ai@6 .d.ts, not stale memory):
- *   - `ToolLoopAgent` is ai@6's default `Agent` class; `generateText`/`streamText` run the IDENTICAL
- *     loop when given `tools` + a multi-step `stopWhen` (the functional form we use here), so this
- *     module never constructs `ToolLoopAgent`. `tool()`/`dynamicTool({ description, inputSchema,
- *     execute })` (v6 renamed `parameters` → `inputSchema`); multi-step loops use
- *     `stopWhen: stepCountIs(n)` (v6 removed `maxSteps`); `hasToolCall(name)` / `isLoopFinished()`
- *     are the other stop conditions; `StopCondition<TOOLS>` is `(opts) => boolean | PromiseLike`;
- *     `prepareStep({ steps, stepNumber, model, messages }) => { model?, toolChoice?, activeTools? }`.
- *   - The non-streaming `generateText`/`streamText` calls in agent.ts already drive this loop via
- *     `tools` + `stopWhen`; this module assembles those vendor values from the core contract.
- *
- * Vendor edge: this is one of the THREE files (with memory-tool.ts, skills-loader.ts) that touch
- * `ai`. The core's `StopCondition`/`PrepareStep`/`ToolDef` shapes stay vendor-free (@ever-zero/core).
+ * The runtime owns the public StopCondition and StepDirective contracts. This
+ * adapter alone maps them to the SDK's isStepCount and prepareStep functions.
  */
 
-import { dynamicTool, stepCountIs, hasToolCall, isLoopFinished, jsonSchema } from "ai";
+import { dynamicTool, isStepCount, hasToolCall, isLoopFinished, jsonSchema } from "ai";
 import type {
   ToolSet as AiToolSet,
   FlexibleSchema,
@@ -98,7 +87,7 @@ const AI_SDK_SCHEMA_SYMBOL = Symbol.for("vercel.ai.schema");
 /**
  * Normalise a tool's declared `inputSchema` into a value the AI SDK's `asSchema` accepts.
  *
- * THE BUG THIS FIXES (live hosted-console crash "TypeError: schema is not a function"): AI SDK v6's
+ * THE BUG THIS FIXES (live hosted-console crash "TypeError: schema is not a function"): AI SDK v7's
  * `asSchema` (@ai-sdk/provider-utils) is `schema == null ? jsonSchema(…) : isSchema(schema) ? schema
  * : "~standard" in schema ? … : schema()` — i.e. a value that is NOT null, NOT a wrapped AI-SDK
  * Schema, and NOT a Standard Schema falls through to being CALLED as a function. The console hands its
@@ -135,16 +124,11 @@ export function toToolInputSchema(input: unknown): FlexibleSchema<unknown> {
   return jsonSchema<unknown>({ type: "object", properties: {}, additionalProperties: true });
 }
 
-/**
- * Default loop bound — the SAME trajectory budget that bounds the `0` console agent (§9.1). v6's
- * own default is `stepCountIs(20)`; we keep a smaller render default but the render layer MUST set
- * `stopWhen` explicitly (FR-013). Kept for the legacy single-turn path; the agentic render path
- * maps `GenOpts.stopWhen` through {@link toAiStopWhen}.
- */
+/** Render budget when the host does not supply a step limit (FR-013). */
 export const DEFAULT_MAX_STEPS = 8;
 
 /**
- * Build the AI SDK v6 `ToolSet` from the turn's legacy declared tools (the pre-027 shape on
+ * Build the AI SDK v7 `ToolSet` from the turn's legacy declared tools (the pre-027 shape on
  * `AgentTurn.tools`). Each tool's `execute`:
  *   1. emits a `tool-call` event,
  *   2. invokes the user-provided `invoke` (the actual DataSource query / declared action),
@@ -162,15 +146,15 @@ export function buildToolSet(
 ): AiToolSet {
   const set: AiToolSet = {};
   for (const t of tools) {
-    // v6: runtime tools whose input/output types are not known at dev time use `dynamicTool`
+    // v7: runtime tools whose input/output types are not known at dev time use `dynamicTool`
     // (the typed `tool({...})` overloads infer INPUT/OUTPUT from a static schema we don't have).
     set[t.name] = dynamicTool({
       ...(t.description !== undefined ? { description: t.description } : {}),
-      // v6: `inputSchema` (was `parameters`). Zod / Standard-Schema validators are accepted; a RAW
+      // v7: `inputSchema` (was `parameters`). Zod / Standard-Schema validators are accepted; a RAW
       // json-schema object (what the console hands its tools) is normalised via {@link toToolInputSchema}
-      // so v6 `asSchema` never tries to call it as a function ("schema is not a function" crash).
+      // so v7 `asSchema` never tries to call it as a function ("schema is not a function" crash).
       inputSchema: toToolInputSchema(t.input),
-      // v6 `execute(input, options)` — we ignore the options (no abort/streaming hooks here).
+      // v7 `execute(input, options)` — we ignore the options (no abort/streaming hooks here).
       // Gating + eventing + DATA-framing run through the ONE shared gated executor (DRY).
       execute: makeGatedToolExecute(t.name, (args) => t.invoke(args), onEvent, gate),
     });
@@ -179,10 +163,10 @@ export function buildToolSet(
 }
 
 /**
- * Build the AI SDK v6 `ToolSet` from the 027 core {@link CoreToolSet} (`GenOpts.tools`) — the three
+ * Build the AI SDK v7 `ToolSet` from the 027 core {@link CoreToolSet} (`GenOpts.tools`) — the three
  * sources (`plugin` / `capability` / `wired`) all join the render loop (FR-012). Each `ToolDef`'s
  * `execute` is gate-checked then framed as DATA; a tool WITHOUT `execute` is registered as a STOP
- * SIGNAL (v6: a tool with no `execute` ends the loop — §16b.3, isStopTool). Returns `{}` for an
+ * SIGNAL (v7: a tool with no `execute` ends the loop — §16b.3, isStopTool). Returns `{}` for an
  * empty/undefined set so a baseline render adds no tools (FR-002).
  */
 export function buildAgenticToolSet(
@@ -198,7 +182,7 @@ export function buildAgenticToolSet(
   return set;
 }
 
-/** One core {@link ToolDef} → a gated v6 `dynamicTool`. `execute`-less = stop signal (§16b.3). */
+/** One core {@link ToolDef} → a gated v7 `dynamicTool`. `execute`-less = stop signal (§16b.3). */
 function agenticTool(
   name: string,
   def: ToolDef,
@@ -210,7 +194,7 @@ function agenticTool(
     inputSchema: toToolInputSchema(def.inputSchema),
   };
   // A tool WITHOUT execute is a STOP SIGNAL: register a dynamic tool with NO execute so the loop
-  // ends when the model emits the call (AI SDK v6 semantics; isStopTool narrows it). `dynamicTool`
+  // ends when the model emits the call (AI SDK v7 semantics; isStopTool narrows it). `dynamicTool`
   // requires `execute`, so a stop tool is registered as the equivalent dynamic-tool object literal.
   const execute = def.execute;
   if (execute === undefined) {
@@ -223,14 +207,16 @@ function agenticTool(
   });
 }
 
-/** The v6 multi-step stop condition (replaces the removed `maxSteps`). Legacy single-turn default. */
+/** The v7 multi-step stop condition (replaces the removed `maxSteps`). Legacy single-turn default. */
 export function stopAfter(maxSteps: number = DEFAULT_MAX_STEPS): AiStopCondition<AiToolSet> {
-  return stepCountIs(maxSteps);
+  // isStepCount matches an exact integer. A zero or fractional cap would never fire.
+  const steps = Math.trunc(maxSteps);
+  return isStepCount(Number.isSafeInteger(steps) && steps > 0 ? steps : DEFAULT_MAX_STEPS);
 }
 
 /**
- * Map the core vendor-free {@link StopCondition} (`GenOpts.stopWhen`) to the AI SDK v6 stop
- * condition — `stepCountIs(n)` / `hasToolCall(name)` / `isLoopFinished()` (§16b.3, §9.1). When the
+ * Map the core vendor-free {@link StopCondition} (`GenOpts.stopWhen`) to the AI SDK v7 stop
+ * condition — `isStepCount(n)` / `hasToolCall(name)` / `isLoopFinished()` (§16b.3, §9.1). When the
  * render layer sets no budget we fall back to the loop default so it can never thrash unbounded
  * (FR-013, NFR-005).
  *
@@ -246,11 +232,11 @@ export function toAiStopWhen(
   stopWhen: StopCondition | undefined,
   fallbackSteps: number = DEFAULT_MAX_STEPS,
 ): AiStopCondition<AiToolSet> {
-  if (!stopWhen) return stepCountIs(fallbackSteps);
+  if (!stopWhen) return stopAfter(fallbackSteps);
   switch (stopWhen.kind) {
     case "stepCount":
       // Guard a non-finite/negative step count from a hand-built condition so the loop stays bounded.
-      return stepCountIs(Number.isFinite(stopWhen.n) && stopWhen.n > 0 ? Math.trunc(stopWhen.n) : fallbackSteps);
+      return stopAfter(Number.isSafeInteger(Math.trunc(stopWhen.n)) && stopWhen.n >= 1 ? stopWhen.n : fallbackSteps);
     case "hasToolCall":
       return hasToolCall(stopWhen.name);
     case "isLoopFinished":
@@ -262,7 +248,7 @@ export function toAiStopWhen(
       // is exhausted by the cases above, so `default` is unreachable TS-exhaustiveness defense.
       const _exhaustive: never = stopWhen;
       void _exhaustive;
-      return stepCountIs(fallbackSteps);
+      return stopAfter(fallbackSteps);
     }
     /* v8 ignore stop */
   }
@@ -270,17 +256,17 @@ export function toAiStopWhen(
 
 /**
  * Adapt the core vendor-free {@link PrepareStep} (per-step context engineering, FR-011) to the AI
- * SDK v6 `prepareStep` callback. Runs BEFORE each step and returns the per-step overrides v6
+ * SDK v7 `prepareStep` callback. Runs BEFORE each step and returns the per-step overrides v7
  * honors: `model` (swap), `activeTools` (restrict), `toolChoice` (restrict). Skill/memory SELECTION
  * carried on the core {@link StepDirective} is applied by the caller (it owns the typed tool/skill
- * maps); v6's surface only takes the model/tools knobs, so those pass straight through. Returns
+ * maps); v7's surface only takes the model/tools knobs, so those pass straight through. Returns
  * `undefined` (use outer settings) when the directive sets nothing for the step.
  *
- * `resolveModel` turns a core `ModelRef`-bearing directive into the routed v6 `LanguageModel`; when
+ * `resolveModel` turns a core `ModelRef`-bearing directive into the routed v7 `LanguageModel`; when
  * absent the step keeps the outer model. The per-step skill/memory selection is surfaced via
- * `onDirective` so the runner can re-frame the prompt fragment / gate the chosen skills. The v6
+ * `onDirective` so the runner can re-frame the prompt fragment / gate the chosen skills. The v7
  * surface only carries the model/tools knobs, so `onDirective` is the ONLY way the runner sees the
- * per-step `skills`/`memory` selection; the returned callback AWAITS it (v6 `prepareStep` accepts a
+ * per-step `skills`/`memory` selection; the returned callback AWAITS it (v7 `prepareStep` accepts a
  * promise) so an async per-step skill GATE genuinely completes BEFORE the step proceeds (FR-011).
  */
 export function toAiPrepareStep(
@@ -295,7 +281,7 @@ export function toAiPrepareStep(
       ...(steps.length > 0 ? { lastOutput: steps[steps.length - 1] } : {}),
     });
     // Surface the per-step skill/memory selection to the runner BEFORE the step runs; await it so an
-    // async per-step gate (skill disclosure) completes first (the v6 callback may return a promise).
+    // async per-step gate (skill disclosure) completes first (the v7 callback may return a promise).
     await onDirective?.(stepNumber, directive);
     const model = resolveModel(directive);
     const result: {
@@ -312,7 +298,7 @@ export function toAiPrepareStep(
 
 /**
  * Map the core vendor-free tool-choice (a string like `"auto"`/`"required"`/`"none"`, or a named
- * `{ tool }` selector) to the AI SDK v6 {@link ToolChoice} shape (`"auto"` | `{ type: "tool",
+ * `{ tool }` selector) to the AI SDK v7 {@link ToolChoice} shape (`"auto"` | `{ type: "tool",
  * toolName }`). Extracted so the mapping lives in ONE place (DRY); behavior is unchanged.
  */
 function toAiToolChoice(
@@ -323,5 +309,5 @@ function toAiToolChoice(
     : { type: "tool", toolName: choice.tool };
 }
 
-/** The v6 `LanguageModel` a per-step model swap resolves to (kept vendor-internal). */
+/** The v7 `LanguageModel` a per-step model swap resolves to (kept vendor-internal). */
 export type PrepareStepResultModel = LanguageModel;

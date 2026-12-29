@@ -1,7 +1,7 @@
 /**
  * agent.ts — AiSdkAgent.generate / stream, the composed turn (FR-002, FR-003, FR-004, FR-012).
  *
- * The `ai` module (generateText/streamText/Output/gateway/dynamicTool/stepCountIs) is fully
+ * The `ai` module (generateText/streamText/Output/gateway/dynamicTool/isStepCount) is fully
  * mocked: NO network, NO real LLM. The mock simulates the model CALLING a declared tool (so the
  * plan->act->observe loop runs) and then emitting a structured object. We assert the public,
  * vendor-free behavior:
@@ -30,7 +30,7 @@ vi.mock("ai", () => {
     // jsonSchema() wraps a JSON Schema into the SDK's Schema (memory-tool.ts builds PATH_SCHEMA with
     // it); the mock preserves the JSON-schema-bearing shape the loop stores verbatim into the tool.
     jsonSchema: (schema: unknown) => ({ jsonSchema: schema }),
-    stepCountIs: (n: number) => ({ __stop: n }),
+    isStepCount: (n: number) => ({ __stop: n }),
     generateText: (opts: unknown) => generateText(opts),
     streamText: (opts: unknown) => streamText(opts),
   };
@@ -342,7 +342,7 @@ describe("AiSdkAgent.stream — partial-object streaming (scenario 7, FR-011)", 
       config: fakeConfig(),
       secret: fakeSecret("AI_GATEWAY_API_KEY", "gw-key"),
     });
-    // The stable `partialOutputStream` (v6) is preferred; `output` (stable) feeds the final.
+    // The stable `partialOutputStream` (v7) is preferred; `output` (stable) feeds the final.
     streamText.mockImplementation(() => ({
       partialOutputStream: (async function* () {
         yield { type: "page", title: "Stable" };

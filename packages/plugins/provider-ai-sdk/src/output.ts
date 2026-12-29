@@ -1,11 +1,9 @@
 /**
- * @ever-zero/provider-ai-sdk · output.ts — the structured-Output path via AI SDK v6 `Output.object`
+ * @ever-zero/provider-ai-sdk · output.ts — the structured-Output path via AI SDK v7 `Output.object`
  * (FR-004, FR-013, data-model §3, contracts/output-schema.ts).
  *
  * The turn ends in a typed UI plan / IR — never free-form markup (FR-004) — produced through the
- * v6 `Output.object` entry, NEVER the deprecated `generateObject` (FR-013; verified against the
- * v6 docs: "generateObject is deprecated; use generateText/streamText with `output:
- * Output.object({ schema })`").
+ * SDK 7 `Output.object` entry (FR-013).
  *
  * The Output GRAMMAR (the json-render catalog) is OWNED by the render kit (004-render-ir) and
  * IMPORTED as `req.outputSchema` — a Standard Schema. This adapter owns the PATH, not the IR.
@@ -36,11 +34,11 @@ export interface StructuredOutput<TPlan = unknown> {
 }
 
 /**
- * Build the AI SDK v6 `output` spec from the imported kit schema. We pass the kit's Standard
- * Schema straight to `Output.object({ schema })` — the v6 path accepts a Standard-Schema-shaped
+ * Build the AI SDK v7 `output` spec from the imported kit schema. We pass the kit's Standard
+ * Schema straight to `Output.object({ schema })` — the v7 path accepts a Standard-Schema-shaped
  * validator (Zod exposes `~standard`), so the kit's Zod catalog binds without a re-declared copy.
  *
- * Vendor-vs-core seam (FR-002, T033): v6 types `schema` as `FlexibleSchema<OBJECT>`, whose
+ * Vendor-vs-core seam (FR-002, T033): v7 types `schema` as `FlexibleSchema<OBJECT>`, whose
  *   Standard-Schema member is `StandardSchemaV1 & StandardJSONSchemaV1` — i.e. it additionally
  *   demands the `~standard.jsonSchema` converter. The kit hands the vendor-FREE `StandardSchemaV1`
  *   alias (core declares ONLY `~standard.validate`, never coupling to a validator), so it isn't
@@ -62,7 +60,7 @@ export function outputSpecFor<TPlan>(
     );
   }
   // BRIDGE a VALIDATE-ONLY Standard Schema so `Output.object` never throws on a missing JSON-Schema
-  // converter. AI SDK v6's `asSchema` routes a non-Zod `~standard` schema through `standardSchema()`,
+  // converter. AI SDK v7's `asSchema` routes a non-Zod `~standard` schema through `standardSchema()`,
   // whose lazy `get jsonSchema` evaluates `schema["~standard"].jsonSchema.input(...)` — so a schema
   // whose `~standard` carries only `validate` (the vendor-FREE core alias, e.g. the console's
   // permissive DEFAULT_KIT_OUTPUT_SCHEMA) makes the SDK read `.input` on `undefined` →

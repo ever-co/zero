@@ -34,7 +34,7 @@ vi.mock("ai", () => ({
   // jsonSchema() wraps a JSON Schema into the SDK's Schema (memory-tool.ts's PATH_SCHEMA); the mock
   // preserves the JSON-schema-bearing shape so the loop stores it verbatim into the tool.
   jsonSchema: (schema: unknown) => ({ jsonSchema: schema }),
-  stepCountIs: (n: number) => ({ __stop: n }),
+  isStepCount: (n: number) => ({ __stop: n }),
   generateText: (o: unknown) => generateText(o as never),
   streamText: (o: unknown) => streamText(o as never),
 }));
