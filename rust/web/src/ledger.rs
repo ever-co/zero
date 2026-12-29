@@ -43,6 +43,12 @@ pub struct ActionKey {
 }
 
 impl ActionKey {
+    pub(crate) fn from_receipt(scope: &str, fingerprint: &str) -> Self {
+        Self {
+            scope: digest(scope.as_bytes()),
+            fingerprint: digest(fingerprint.as_bytes()),
+        }
+    }
     pub fn new(
         endpoint: &str,
         action: &str,

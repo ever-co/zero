@@ -17,6 +17,9 @@ on:
       - "docs/specs/063-turn-composition/**"
       - "packages/plugins/agent-delegation/**"
       - "packages/plugins/agent-protocols/**"
+      - "packages/plugins/api-accounts/**"
+      - "packages/plugins/proto-rest/**"
+      - "docs/specs/065-api-connections/**"
       - "packages/plugins/queue/**"
       - "packages/plugins/conversation-channel/**"
       - "packages/plugins/conversation-client/**"
@@ -39,6 +42,9 @@ on:
       - "docs/specs/063-turn-composition/**"
       - "packages/plugins/agent-delegation/**"
       - "packages/plugins/agent-protocols/**"
+      - "packages/plugins/api-accounts/**"
+      - "packages/plugins/proto-rest/**"
+      - "docs/specs/065-api-connections/**"
       - "packages/plugins/queue/**"
       - "packages/plugins/conversation-channel/**"
       - "packages/plugins/conversation-client/**"
@@ -93,6 +99,7 @@ jobs:
           pnpm --filter @ever-zero/proto-rest test
           pnpm --filter @ever-zero/plugin-api-accounts typecheck
           pnpm --filter @ever-zero/plugin-api-accounts test
+          cargo +stable test --locked --all-features --manifest-path rust/web/Cargo.toml --test changes -- --ignored
           pnpm --filter '@ever-zero/provider-ai-sdk...' build
           pnpm --filter @ever-zero/provider-ai-sdk exec vitest run test/step-policy.test.ts test/no-vendor-leak.test.ts
           pnpm --filter @ever-zero/queue build

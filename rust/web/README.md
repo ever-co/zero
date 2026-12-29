@@ -61,3 +61,9 @@ Enable `transfer` for [reviewed handoff](../../docs/specs/059-agent-operations/t
 Use `with_site` to enable [metadata, redirects and fallback pages](../../docs/specs/058-portable-web/site.md) for a document application. Static HTML uses the same validated page settings. JSON and Markdown remain independent.
 
 The `conversation` feature adds [private actions](../../docs/specs/067-conversation-clients/guide.md#mount-rust-actions) without requiring SQLite. Bind identity and CSRF on the host. Map the four grants independently.
+
+## Approved API changes
+
+Under `sqlite`, construct a `changes::Change` from host-validated inputs, a fixed canonical URL and a sorted map of scalar fields. Use `review` to show the authorized operator the normalized JSON and store the approved digest with an expiry. Implement `changes::Host` with independent identity, account and transport providers. Call `execute` with the original input and a shared ledger. Restrict HTTP delivery to that exact destination. Reconcile ambiguous outcomes with the upstream operation before issuing another key.
+
+See [the wire format](../../docs/specs/065-api-connections/portable-writes.md). To exercise the two-process test, build the TypeScript runtime and REST plugin, then run `cargo test --locked --all-features --manifest-path rust/web/Cargo.toml --test changes -- --ignored`.

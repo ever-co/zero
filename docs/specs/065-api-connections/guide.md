@@ -73,4 +73,4 @@ This example expects a reviewed `POST /projects/{project}/labels` with a require
 
 An acknowledgement means the API accepted the request. Completion of a background operation needs separate verification. The tool discards response bytes, including error messages. It sends its digest in `Idempotency-Key`. Confirm that the server supports this convention. Use [durable receipts](../059-agent-operations/durable-ledger.md) and retain them longer than both the approval and retry window. Keep a request key bound to one logical operation. If the server may have received a request, reconcile against that server before issuing another key. Never feed an indeterminate response into an automated retry with a new key.
 
-[Account bindings and signed callbacks](./accounts.md) · [Acceptance tasks](./tasks.md)
+[Rust and TypeScript approvals](./portable-writes.md) · [Account bindings and signed callbacks](./accounts.md) · [Acceptance tasks](./tasks.md)
