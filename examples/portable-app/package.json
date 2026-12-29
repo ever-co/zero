@@ -1,0 +1,27 @@
+{
+  "name": "@ever-zero-example/portable-app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "description": "Serve a public trail guide and a private offline conversation over loopback HTTP.",
+  "scripts": {
+    "start": "tsx src/run.ts",
+    "export": "tsx src/run.ts export",
+    "smoke": "tsx src/smoke.ts",
+    "test": "tsx src/smoke.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/kit-html": "workspace:*",
+    "@ever-zero/runtime": "workspace:*",
+    "@ever-zero/runtime-native": "workspace:*",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3"
+  }
+}
