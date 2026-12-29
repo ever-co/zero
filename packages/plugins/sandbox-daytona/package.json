@@ -1,0 +1,77 @@
+{
+  "name": "@ever-zero/plugin-sandbox-daytona",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/sandbox-daytona"
+  },
+  "version": "0.1.0",
+  "description": "Optional Daytona isolated execution provider for gate-cleared JavaScript (057 FR-005).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "ever": {
+    "name": "@ever-zero/plugin-sandbox-daytona",
+    "needs": {
+      "net": [
+        "app.daytona.io",
+        "proxy.app.daytona.io"
+      ],
+      "secrets": [
+        "DAYTONA_API_KEY",
+        "DAYTONA_STRICT_NETWORK"
+      ]
+    },
+    "provides": [
+      "ever.sandbox"
+    ],
+    "category": "sandbox",
+    "kind": "provider",
+    "selectionKey": "sandbox",
+    "selectionId": "daytona"
+  },
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@ever-zero/sandbox-hosted": "workspace:*",
+    "@daytonaio/sdk": "^0.244.0"
+  },
+  "peerDependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*"
+  },
+  "devDependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/plugin": "workspace:*",
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted",
+    "main": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js",
+        "default": "./dist/index.js"
+      }
+    }
+  }
+}
