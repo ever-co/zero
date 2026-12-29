@@ -4,7 +4,7 @@ An application can publish its own REST API through a projection and independent
 
 ## FR-001 · A small portable contract
 
-Compile a selected operation from a host-reviewed OpenAPI 3 document. Bind a name, a fixed HTTPS base URL and one unique operation ID. Support GET requests with scalar path and query arguments. The host can bind parameters such as an account ID outside model control. Ignore server suggestions from the document. Refuse ambiguous, unresolved and unsupported operations rather than weakening a contract. This is a deliberately constrained consumer. Full schema conversion, webhooks, uploads and writes require their own adapters.
+Compile a selected operation from a host-reviewed OpenAPI 3 document. Bind a name, a fixed HTTPS base URL and one unique operation ID. Support GET requests with scalar path and query arguments. The host can bind parameters such as an account ID outside model control. Ignore server suggestions from the document. Refuse ambiguous, unresolved and unsupported operations rather than weakening a contract. This is a deliberately constrained consumer. Full schema conversion, webhooks and uploads require separate adapters. A write requires a separate explicit binding.
 
 ## FR-002 · Scoped access
 
@@ -13,6 +13,18 @@ Expose a single executable tool for that grant. Require both the inference adapt
 ## FR-003 · Bounded data
 
 Confine paths to the exact reviewed origin and mount, encode path segments and query scalars separately and reject ambiguous path segments. Reject redirects. Apply a deadline covering grant checks, credentials, transport and response streaming. Require bounded JSON. Errors, authorization data and diagnostic bodies must stay out of the model response. Treat results as untrusted evidence. Do not retry on a different account.
+
+## FR-004 · Confirm one change
+
+Expose one reviewed POST operation with a required, closed, flat JSON object, typed scalar arguments and an explicit application or caller identity. The host can bind body fields as well as parameters. Require a host-issued request key and account binding, a live operation grant and a separate confirmation of the exact caller, credential slot, account, target and serialized body. Pass these values only to trusted host callbacks. No model argument can authorize an effect. Check the approval deadline again after credential resolution. A credential renewal must preserve the bound account.
+
+## FR-005 · Bound delivery and replay
+
+Reserve one effect per actor and host request key through the action ledger. Reject any changed operation, account, endpoint or body under the same key. Issue at most one HTTP request within the receipt retention window. Send a stable provider idempotency key and reject redirects. Never expose upstream content. Record only an acknowledgement or a fixed failure. A timeout, failed transport or abandoned process requires reconciliation. Never infer that a failed read allows another write. Require fresh authorization and matching confirmation even to read a prior acknowledgement.
+
+## FR-006 · Account lifecycle and subscriptions
+
+Keep login and refresh state in the host's credential broker. Model an expiring grant with a stable account and distinct authorization generation. Exercise refresh coalescing, disconnection during refresh and a new authorization for the same account. Select subscriptions only from the host registry. Authenticate the exact callback bytes before parsing, bind verified events to a live account and topic, and deduplicate by provider delivery identity. Never let callback content choose its own recipients.
 
 ## Operating modes
 

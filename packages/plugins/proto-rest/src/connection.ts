@@ -41,7 +41,7 @@ export interface ReadOperation {
   }): Promise<boolean>;
 }
 
-function actor(source: ReadOperation): ApiCaller {
+function actor(source: Pick<ReadOperation, "caller">): ApiCaller {
   const { application, tenant, principal } = source.caller();
   for (const id of [application, tenant, principal]) {
     if (typeof id !== "string" || !id.trim() || id.length > 512) throw new Error("Missing caller");
@@ -83,72 +83,84 @@ async function body(response: Response, signal: AbortSignal) {
   }
 }
 
-/** Construct in the authenticated request scope. Never cache across users. */
-export function createReadOperation(config: ReadOperation): ToolDef<unknown, Untrusted<unknown>> {
-  const { operationId, name, description, baseUrl, timeoutMs = 10000, fetch: transport = fetch } = config;
-  const credential = config.credential;
+type CommonOperation = Pick<ReadOperation, "name" | "description" | "caller" | "timeoutMs" | "signal" | "fetch">;
+
+/** Capture scope at binding time and fence every later asynchronous boundary. */
+export function bindOperation(config: CommonOperation, credential: Pick<ApiCredential, "mode"> & { name?: string }) {
+  const { name, description, timeoutMs = 10000, fetch: transport = fetch } = config;
   if (typeof name !== "string" || !/^[a-z][a-z0-9_-]{0,30}$/.test(name) || !description.trim() || description.length > 384 ||
       !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120_000 ||
       !credential || !["public", "caller", "application"].includes(credential.mode) ||
-      (credential.mode !== "public" && !/^[A-Z][A-Z0-9_]{0,127}$/.test(credential.name))) {
+      (credential.mode !== "public" && (typeof credential.name !== "string" || !/^[A-Z][A-Z0-9_]{0,127}$/.test(credential.name)))) {
     throw new Error("Invalid API grant");
   }
   const original = actor(config);
+  async function execute<T>(perform: (signal: AbortSignal, check: () => void) => Promise<T>): Promise<T> {
+    const timeout = AbortSignal.timeout(timeoutMs);
+    const signal = config.signal ? AbortSignal.any([timeout, config.signal]) : timeout;
+    function check() {
+      signal.throwIfAborted();
+      const now = actor(config);
+      if (now.application !== original.application || now.tenant !== original.tenant ||
+          now.principal !== original.principal) throw new Error("Caller changed");
+    }
+    let terminate!: () => void;
+    const aborted = new Promise<never>((_, reject) => {
+      terminate = () => reject(new Error("Operation stopped"));
+      signal.addEventListener("abort", terminate, { once: true });
+    });
+    try {
+      check();
+      return await Promise.race([perform(signal, check), aborted]);
+    } catch {
+      throw new Error("API operation unavailable");
+    } finally {
+      signal.removeEventListener("abort", terminate);
+    }
+  }
+  return { original, execute, transport };
+}
+
+export function bearer(token: string | undefined) {
+  if (typeof token !== "string" || token.length > 16_384 || !/^[a-zA-Z0-9._~+\/-]+=*$/.test(token)) {
+    throw new Error("No credential");
+  }
+  return "Bearer " + token;
+}
+
+/** Construct in the authenticated request scope. Never cache across users. */
+export function createReadOperation(config: ReadOperation): ToolDef<unknown, Untrusted<unknown>> {
+  const { operationId, name, description, baseUrl, credential } = config;
+  const { original, execute, transport } = bindOperation(config, credential);
   const { schema, prepare } = compileRead(config.document, operationId, baseUrl, config.bind ?? {});
   return {
     name, description, source: "wired", inputSchema: schema,
-    async execute(input) {
-      const timeout = AbortSignal.timeout(timeoutMs);
-      const signal = config.signal ? AbortSignal.any([timeout, config.signal]) : timeout;
-      function check() {
-        signal.throwIfAborted();
-        const now = actor(config);
-        if (now.application !== original.application || now.tenant !== original.tenant ||
-            now.principal !== original.principal) throw new Error("Caller changed");
-      }
-      async function perform() {
+    execute: input => execute(async (signal, check) => {
+      const { target } = prepare(input);
+      async function grant() {
         check();
-        const { target } = prepare(input);
-        async function grant() {
-          check();
-          const allowed = await config.authorize({
-            caller: original, operationId, target: target.href, mode: credential.mode, signal,
-          });
-          check();
-          if (allowed !== true) throw new Error("No grant");
-        }
-        await grant();
-        const headers = new Headers({ accept: "application/json" });
-        if (credential.mode !== "public") {
-          const subject = credential.mode === "caller" ? original
-            : { application: original.application, tenant: original.tenant };
-          const token = await credential.resolve(credential.name, subject, signal);
-          if (typeof token !== "string" || token.length > 16_384 || !/^[a-zA-Z0-9._~+\/-]+=*$/.test(token)) {
-            throw new Error("No credential");
-          }
-          await grant();
-          headers.set("authorization", "Bearer " + token);
-        }
-        check();
-        const response = await transport(target, {
-          method: "GET", signal, headers, credentials: "omit", redirect: "error", cache: "no-store",
+        const allowed = await config.authorize({
+          caller: original, operationId, target: target.href, mode: credential.mode, signal,
         });
-        const result: unknown = await body(response, signal);
+        check();
+        if (allowed !== true) throw new Error("No grant");
+      }
+      await grant();
+      const headers = new Headers({ accept: "application/json" });
+      if (credential.mode !== "public") {
+        const subject = credential.mode === "caller" ? original
+          : { application: original.application, tenant: original.tenant };
+        const token = await credential.resolve(credential.name, subject, signal);
+        headers.set("authorization", bearer(token));
         await grant();
-        return brandUntrusted(result);
       }
-      let terminate!: () => void;
-      const aborted = new Promise<never>((_, reject) => {
-        terminate = () => reject(new Error("Operation stopped"));
-        signal.addEventListener("abort", terminate, { once: true });
+      check();
+      const response = await transport(target, {
+        method: "GET", signal, headers, credentials: "omit", redirect: "error", cache: "no-store",
       });
-      try {
-        return await Promise.race([perform(), aborted]);
-      } catch {
-        throw new Error("API operation unavailable");
-      } finally {
-        signal.removeEventListener("abort", terminate);
-      }
-    },
+      const result: unknown = await body(response, signal);
+      await grant();
+      return brandUntrusted(result);
+    }),
   };
 }

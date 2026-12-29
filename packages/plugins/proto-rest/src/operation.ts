@@ -1,5 +1,5 @@
 /**
- * 065 FR-001. Compile one host-approved read operation without dereferencing
+ * 065 FR-001/004. Compile one host-approved operation without dereferencing
  * documents, resolving server URLs or accepting caller-controlled headers.
  */
 import { z } from "zod";
@@ -28,7 +28,7 @@ function scalar(schema: unknown, path: boolean) {
   }
 }
 
-function find(document: unknown, operationId: string) {
+function find(document: unknown, operationId: string, methodToFind: "get" | "post") {
   if (typeof operationId !== "string" || !record(document) || typeof document.openapi !== "string" ||
       !/^3\.[012]\.\d+$/.test(document.openapi) || !record(document.paths) ||
       !id.test(operationId)) return invalid();
@@ -38,8 +38,8 @@ function find(document: unknown, operationId: string) {
     for (const method of methods) {
       const operation = item[method];
       if (!record(operation) || operation.operationId !== operationId) continue;
-      if (method !== "get" || selected || "$ref" in item || "$ref" in operation ||
-          "requestBody" in operation || operation.deprecated === true) return invalid();
+      if (method !== methodToFind || selected || "$ref" in item || "$ref" in operation ||
+          (method === "get" && "requestBody" in operation) || operation.deprecated === true) return invalid();
       selected = { path, item, operation };
     }
   }
@@ -47,10 +47,11 @@ function find(document: unknown, operationId: string) {
   return selected;
 }
 
-export function compileRead(
+function compileParameters(
+  method: "get" | "post",
   document: unknown, operationId: string, baseUrl: string, bound: Readonly<Record<string, OperationScalar>>,
 ) {
-  const { path, item, operation } = find(document, operationId);
+  const { path, item, operation } = find(document, operationId, method);
   const base = new URL(baseUrl);
   if (base.protocol !== "https:" || base.username || base.password || base.search || base.hash ||
       !path.startsWith("/") || path.length > 1024) return invalid();
@@ -73,6 +74,7 @@ export function compileRead(
     for (const arg of group) {
       if (!record(arg) || typeof arg.name !== "string" || !id.test(arg.name) ||
           Object.hasOwn(Object.prototype, arg.name) || arg.name === "prototype" || names.has(arg.name) ||
+          (method === "post" && arg.name === "body") ||
           names.size >= 24 || "$ref" in arg || "content" in arg || arg.allowReserved === true ||
           (arg.required !== undefined && typeof arg.required !== "boolean")) return invalid();
       const name = arg.name;
@@ -106,6 +108,55 @@ export function compileRead(
     }
     if (target.href.length > 8192) return invalid();
     return { target };
+  }
+  return { schema, prepare, operation };
+}
+
+
+export function compileRead(
+  document: unknown, operationId: string, baseUrl: string, bound: Readonly<Record<string, OperationScalar>>,
+) {
+  return compileParameters("get", document, operationId, baseUrl, bound);
+}
+
+export function compileWrite(
+  document: unknown, operationId: string, baseUrl: string, bound: Readonly<Record<string, OperationScalar>>,
+  fields: Readonly<Record<string, OperationScalar>>,
+) {
+  const params = compileParameters("post", document, operationId, baseUrl, bound);
+  const request = params.operation.requestBody;
+  if (!record(request) || request.required !== true || "$ref" in request || !record(request.content) ||
+      Object.keys(request.content).length !== 1) return invalid();
+  const media = request.content["application/json"];
+  if (!record(media) || "encoding" in media || "$ref" in media) return invalid();
+  const spec = media.schema;
+  if (!record(spec) || spec.type !== "object" || spec.additionalProperties !== false ||
+      Object.keys(spec).some(k => !["type", "description", "title", "properties", "required", "additionalProperties"].includes(k)) ||
+      !record(spec.properties)) return invalid();
+  const keys = Object.keys(spec.properties).sort();
+  const required = spec.required === undefined ? [] : spec.required;
+  if (!keys.length || keys.length > 24 || !Array.isArray(required) || required.some(k => !keys.includes(k)) ||
+      required.length !== new Set(required).size || Object.keys(fields).some(k => !keys.includes(k))) return invalid();
+  const inputs: Record<string, z.ZodType> = Object.create(null);
+  const fixed: Record<string, OperationScalar> = Object.create(null);
+  for (const key of keys) {
+    if (!id.test(key) || key === "prototype" || Object.hasOwn(Object.prototype, key)) return invalid();
+    const validator = scalar(spec.properties[key], false);
+    if (Object.hasOwn(fields, key)) {
+      const field = validator.safeParse(fields[key]);
+      if (!field.success) return invalid();
+      fixed[key] = field.data;
+    } else inputs[key] = required.includes(key) ? validator : validator.optional();
+  }
+  const schema = z.strictObject({ ...params.schema.shape, body: z.strictObject(inputs) });
+  function prepare(input: unknown) {
+    const checked = schema.safeParse(input);
+    if (!checked.success) return invalid();
+    const { body, ...args } = checked.data;
+    const values: Record<string, unknown> = { ...body, ...fixed };
+    const json = JSON.stringify(values, keys);
+    if (new TextEncoder().encode(json).length > 16_384) return invalid();
+    return { ...params.prepare(args), json };
   }
   return { schema, prepare };
 }

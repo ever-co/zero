@@ -158,3 +158,6 @@ export const VERSION = "0.0.0";
 export { createReadOperation } from "./connection.js";
 export type { ApiCaller, ApiCredential, ReadOperation } from "./connection.js";
 export type { OperationScalar } from "./operation.js";
+
+export { createWriteOperation, reviewWriteOperation } from "./write.js";
+export type { AccountBinding, ApiLedger, WriteCredential, WriteIntent, WriteOperation } from "./write.js";
