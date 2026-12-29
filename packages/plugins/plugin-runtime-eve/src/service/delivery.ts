@@ -3,7 +3,7 @@
  * public SDK. Its types stay private to the adapter and emit no runtime imports.
  */
 import {
-  conversationTextTypes, prepareConversationFiles,
+  conversationTextTypes, prepareConversationFiles, describeInteraction, type InteractionPrompt,
   type ConversationControls, type ConversationReply, type ConversationSendOptions,
 } from "@ever-zero/core";
 import { createTurnConsumer, type TurnConsumer, type TurnReceipt } from "@ever-zero/runtime";
@@ -103,10 +103,17 @@ function controls(session: SessionHandle): ConversationControls {
       const { events, view, reply, ended } = await observe(session, signal);
       const { inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd } = events.usage(view).total;
       const pending = new Map<string, string[]>();
+      const prompts = new Map<string, InteractionPrompt[]>();
       for (const item of events.openInteractions(view)) {
         const ids = pending.get(item.turnId) ?? [];
         ids.push(item.interactionId);
         pending.set(item.turnId, ids);
+        const prompt = describeInteraction(item.interactionId, item.request);
+        if (prompt) {
+          const open = prompts.get(item.turnId) ?? [];
+          open.push(prompt);
+          prompts.set(item.turnId, open);
+        }
       }
       const deliveries = new Map<string, Array<ReturnType<typeof events.deliveries>[number]>>();
       for (const item of events.deliveries(view)) {
@@ -127,6 +134,7 @@ function controls(session: SessionHandle): ConversationControls {
             receipts: batch.map(d => d.deliveryId),
             status: outcome ?? (ids.length ? "awaiting-input" as const : "running" as const),
             pending: ids,
+            ...(ids.length && !outcome && !ended ? { prompts: prompts.get(turnId) ?? [] } : {}),
             message: lines.length ? lines.join("\n") : undefined,
             text: outcome === "completed" ? reply(turnId) : undefined,
             files: parts.filter(p => p.kind === "file").map(({ filename, mediaType, size }) => ({
@@ -146,10 +154,21 @@ function controls(session: SessionHandle): ConversationControls {
       if (text !== undefined) return { receipt, status: "completed", interactions: [], text, ended };
     },
     async respond(answers, signal) {
-      if (!answers.length || answers.some((a) => !a.interactionId || (!a.optionId && !a.text))) {
-        throw new Error("An answer requires an interaction and a choice or text.");
-      }
-      return readReply(await session.respond(answers, { signal }), signal);
+      const invalid = () => new Error("An answer requires an interaction and one choice or text.");
+      if (!Array.isArray(answers) || !answers.length || answers.length > 32) throw invalid();
+      const seen = new Set<string>();
+      const valid = (value: unknown, limit: number): value is string =>
+        typeof value === "string" && !!value.trim() && !/[\ud800-\udfff]/u.test(value) && Buffer.byteLength(value) <= limit;
+      const checked = Array.from(answers, answer => {
+        if (!answer || typeof answer !== "object") throw invalid();
+        const { interactionId, optionId, text } = answer;
+        if (!valid(interactionId, 256) || seen.has(interactionId)) throw invalid();
+        seen.add(interactionId);
+        if (optionId === undefined && valid(text, 8192)) return { interactionId, text };
+        if (text === undefined && valid(optionId, 128)) return { interactionId, optionId };
+        throw invalid();
+      });
+      return readReply(await session.respond(checked, { signal }), signal);
     },
     async cancel(turnId) {
       if (!turnId?.trim()) throw new Error("Cancellation requires a turn ID.");

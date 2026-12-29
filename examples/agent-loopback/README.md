@@ -17,3 +17,5 @@ An authenticated second reader tries both the existing handle and a fresh attach
 The conversation sends an inline text note. A fresh handle reads back its file descriptor and checks the committed text, delivery ID and token counts reported by the deterministic model. No hosted account is needed.
 
 Use `pnpm --filter @ever-zero-example/agent-loopback exec tsx src/export.ts` from the repository root to print a public file table. Pass an absolute path to the Rust host's file table as an argument to compare the exported UTF-8 contents instead. See [public site files](../../docs/specs/058-portable-web/static-files.md).
+
+The agent also asks a question through an optional workflow tool. The example restores it on a fresh handle, rejects a second reader's inspection and answer, then continues with the owner's answer. The prompt disappears from the settled view.

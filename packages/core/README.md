@@ -339,3 +339,7 @@ Spec: `docs/specs/002-core-contracts/`.
 ## Interactive sessions
 
 An optional `Session.conversation` belongs to the same caller and lifetime as `Session.facet`. The latter produces structured render plans. Use conversational controls for plain replies, pending questions and targeted cancellation. Check optional capabilities before enabling actions. Authorize the caller before opening a handle. Never turn untrusted text into markup or use a session ID as authentication.
+
+### Restoring pending input
+
+`ConversationSnapshot` keeps pending IDs and can also include bounded `prompts` for the current reader. Treat text as untrusted. Only the authenticated host can authorize a response. See [the interaction contract](../../docs/specs/059-agent-operations/conversation-input.md).

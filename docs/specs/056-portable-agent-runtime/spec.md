@@ -5,7 +5,7 @@ An operator can change the service runtime without changing a data repo or its r
 - FR-001. Load an optional service client only inside its runtime plugin. Accept both service origins and existing URLs ending in the protocol prefix. Preserve reverse proxy paths. Read secrets by name. An operator-only inspection call is not a readiness probe.
 - FR-002. Create a session when opening, attach by opaque ID when resuming, send all turns to the selected handle and terminate that handle on explicit close. Distinguish cancellation on the server from detaching a reader. Never silently replace a stranded session.
 - FR-003. Request structured output, retain the distinction between instructions and grounded data, forward cancellation and verify the terminal plan. Ignore reasoning and unrelated turns. Failed, paused, cancelled, missing or malformed results cannot yield a successful render. A legacy client remains supported behind the adapter.
-- FR-004. Bind supervised traffic to loopback. Keep the port, health target and route prefix consistent. Reap only owned children on startup failure and shutdown. Load no credentials outside declared names.
+- FR-004. Bind supervised traffic to loopback. Keep the port, health target and route prefix consistent. Check availability of the supervised port before launching. Reap only owned children on startup failure and shutdown. Load no credentials outside declared names.
 - FR-005. Retain the existing inference, streaming, cost, tool, memory and sandbox contracts when refreshing SDKs. Validate against real package types and an actual client with an offline transport.
 
 ### Provider compatibility

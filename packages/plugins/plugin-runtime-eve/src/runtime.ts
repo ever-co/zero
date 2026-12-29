@@ -282,6 +282,7 @@ export class EveRuntimeProvider implements EveRuntime {
       // dir (never `.ever/`; P1). Materialization OFF ⇒ this is skipped and boot is unchanged.
       await this.materializeAgentArtifacts(projectDir);
       const supervisor = createSupervisedService({
+        checkPort: this.deps.spawn === undefined,
         config: this.config,
         projectDir,
         spawn,

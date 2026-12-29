@@ -345,9 +345,14 @@ it("upgrades an untagged SQLite session on an authorized write and refuses a fut
     await expect(current.sessions.resumeSession(handle, "future")).rejects.toThrow("Invalid session record");
     await expect(worker("gate", "other").sessions.resumeSession(handle, "desk")).rejects.toThrow("unavailable");
     const wrong = await worker("new-policy").sessions.resumeSession(handle, "desk");
+    expect((await wrong.conversation.inspect!()).turns[1]!.prompts).toBeUndefined();
     await expect(wrong.conversation.respond(approve)).rejects.toThrow("Stale");
     const desk = await current.sessions.resumeSession(handle, "desk");
     expect(await desk.conversation.recover!("saved")).toMatchObject({ text: "retained" });
+    expect((await desk.conversation.inspect!()).turns[1]!.prompts).toEqual([{
+      id: "input", kind: "approval", prompt: "Proceed?", allowFreeform: false,
+      options: [{ id: "approve", label: "Approve" }, { id: "deny", label: "Deny" }],
+    }]);
     expect(generate).not.toHaveBeenCalled();
     expect(validate).not.toHaveBeenCalled();
     expect(store.load(key, "desk")).toEqual(previous);

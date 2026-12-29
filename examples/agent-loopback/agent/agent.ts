@@ -30,7 +30,22 @@ const model = new MockLanguageModelV4({
       };
     }
     const question = JSON.stringify(options.prompt.findLast(m => m.role === "user")?.content ?? "");
-    const reply = question.includes("reading room") ? "The reading room opens at nine."
+    const choose = question.includes("choose-library");
+    const result = options.prompt.findLast(m => m.role === "tool");
+    if (choose && !result) {
+      const ask = options.tools?.find(tool => tool.name === "ask_question" || tool.name.endsWith("__ask_question"));
+      if (!ask) throw new Error("Missing local question tool");
+      return {
+        stream: simulateReadableStream({ chunks: [
+          { type: "stream-start", warnings: [] },
+          { type: "tool-call", toolCallId: "local-question", toolName: ask.name,
+            input: JSON.stringify({ question: "Which library?" }) },
+          { type: "finish", finishReason: toolsDone, usage },
+        ] }),
+      };
+    }
+    const reply = choose && JSON.stringify(result ?? "").includes("Central") ? "Central selected."
+      : question.includes("reading room") ? "The reading room opens at nine."
       : question.includes("garden") ? "The garden closes at sunset." : "local-ready";
     return {
       stream: simulateReadableStream({ chunks: [

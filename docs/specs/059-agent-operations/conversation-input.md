@@ -30,3 +30,11 @@ A native policy can require a named connection or request a bounded output-token
 2. Missing verification fails closed. Authenticate again after the asynchronous check. Reject a changed policy, expired request or stale version before generation. A denial must work even when the external service is offline.
 3. Only the successful reservation of the session version can start inference. Cap the requested token count at the session limit. Keep the reservation until completion or reconciliation. A token hint to a model is not a financial guarantee. Use an enforcing model gateway or host meter for hard spending limits.
 4. Never interpolate a connection name, token balance or callback into the model prompt. The external service adapter continues to own its own interactive prompts and callbacks. Do not send a native option ID to a different provider.
+
+## Restore open questions
+
+059 FR-002, C02. An authenticated host may use `inspect()` after a refresh or a restart. Each visible turn still carries its pending IDs. If supported, `prompts` contains bounded, plain-text descriptions of active questions, approvals and prerequisites. A description includes the interaction ID, kind, prompt, available options and whether a free-text answer is accepted. Render text with escaping. No option is preselected.
+
+Never send a raw provider request to the browser. Exclude authorization URLs, codes, callback addresses, caller identity, provider metadata, tool arguments and delegated origins. A sign-in description uses a generic prompt. Send the user through the host's authenticated connection flow separately. Keep unsupported kinds and malformed descriptions out of the list. An ID without a displayable prompt requires a separate host interface.
+
+An advertised choice confers no authority. Resolve the caller and session again before answering. Use the ID from the current view and exactly one of `optionId` or `text`. The current approval policy must still allow the action, and a connection or spending requirement still needs independent verification. Never store these responses in public output or telemetry.

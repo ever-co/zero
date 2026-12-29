@@ -72,6 +72,8 @@ export interface SuperviseOptions {
   readonly eveBin?: string;
   /** The local `/eve/v1` origin to bind + probe (default {@link DEFAULT_LOCAL_BASE_URL}). */
   readonly baseUrl?: string;
+  /** A real launcher checks for a port already occupied by another process. */
+  readonly checkPort?: boolean;
   /** Override the readiness budget (tests use a tiny budget to fail fast). */
   readonly readiness?: SuperviseReadinessOptions;
 }
@@ -112,7 +114,8 @@ function runToCompletion(
 export function createSupervisedService(options: SuperviseOptions): EveServiceSupervisor {
   const { config, projectDir, spawn, makeClient, resolveSecret } = options;
   const eveBin = options.eveBin ?? "eve";
-  const baseUrl = options.baseUrl ?? DEFAULT_LOCAL_BASE_URL;
+  const baseUrl = options.baseUrl ?? (config.localPort === undefined
+    ? DEFAULT_LOCAL_BASE_URL : "http://127.0.0.1:" + config.localPort + "/eve/v1");
 
   let longLived: SpawnedChild | undefined;
   let reaped = false;
@@ -157,9 +160,22 @@ export function createSupervisedService(options: SuperviseOptions): EveServiceSu
       const env = childEnv();
       const spawnOpts = { cwd: projectDir, env };
 
+      // Avoid probing an unrelated service when the requested address is already occupied.
+      // This checks availability immediately before start. It cannot reserve the port for the child.
+      const check = async () => {
+        const { createServer } = await import("node:net");
+        const server = createServer();
+        await new Promise<void>((resolve, reject) => {
+          server.once("error", reject);
+          server.listen({ host: "127.0.0.1", port: Number(env.PORT), exclusive: true }, () => {
+            server.close(error => error ? reject(error) : resolve());
+          });
+        });
+      };
       const listen = ["--host", "127.0.0.1", "--port", env.PORT!];
       if (options.dev === true) {
         // Development: a single long-lived `eve dev` watch (build+serve+reload in one).
+        if (options.checkPort) await check();
         longLived = spawn(eveBin, ["dev", ...listen], spawnOpts);
       } else {
         // Production: `eve build` to completion, THEN a long-lived `eve start`.
@@ -169,6 +185,7 @@ export function createSupervisedService(options: SuperviseOptions): EveServiceSu
           reap();
           throw err;
         }
+        if (options.checkPort) await check();
         longLived = spawn(eveBin, ["start", ...listen], spawnOpts);
       }
 

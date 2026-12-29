@@ -785,4 +785,5 @@ export type {
   ConversationControls, ConversationReply, ConversationSnapshot, ConversationSendOptions,
   ConversationFile, ConversationFileInfo, InteractionAnswer,
 } from "./runtime/conversation.js";
+export { describeInteraction, type InteractionPrompt } from "./runtime/prompts.js";
 export { conversationTextTypes, prepareConversationFiles } from "./runtime/files.js";

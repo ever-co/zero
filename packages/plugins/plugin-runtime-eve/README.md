@@ -39,3 +39,7 @@ Run `pnpm --filter @ever-zero/plugin-runtime-eve test` after building dependenci
 ### Private turn input
 
 The optional Eve provider exposes `conversation.attachments` and `conversation.inspect()` through the public client. The adapter sends inline documents, PDFs, PNG, JPEG or WebP up to 2 MiB total. It does not retrieve remote URLs. Hosts must authorize and check the content first. The inspection view includes committed replies and reported token totals. Treat an absent price as unknown and keep inspection responses private. See [session input](../../../docs/specs/059-agent-operations/conversation-input.md).
+
+### Restoring a question
+
+Call `inspect()` on the reader's newly attached session. Check `turn.prompts` for active questions and supported choices. Answer with the current interaction ID and one text value or option ID. Callback addresses and sign-in codes stay out of the projected prompt. The [private input contract](../../../docs/specs/059-agent-operations/conversation-input.md) describes the limits.

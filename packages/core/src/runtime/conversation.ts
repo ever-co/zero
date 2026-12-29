@@ -43,6 +43,8 @@ export interface ConversationSnapshot {
     readonly text?: string;
     readonly files: readonly ConversationFileInfo[];
     readonly pending: readonly string[];
+    /** Optional, untrusted display text for the current caller. No provider challenge payloads. */
+    readonly prompts?: readonly import("./prompts.js").InteractionPrompt[];
   }[];
   /** Optional provider observations. An absent price is unknown. */
   readonly usage?: {

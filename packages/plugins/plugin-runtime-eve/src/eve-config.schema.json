@@ -67,6 +67,12 @@
       "description": "FR-008: options for the Eve integration. All keys optional with sane, OSS-first defaults.",
       "additionalProperties": false,
       "properties": {
+        "localPort": {
+          "type": "integer",
+          "minimum": 1024,
+          "maximum": 65535,
+          "description": "Supervised IPv4 loopback port. Only valid for subprocess mode."
+        },
         "mode": {
           "enum": [
             "subprocess",

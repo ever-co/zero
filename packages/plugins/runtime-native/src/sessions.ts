@@ -4,7 +4,7 @@
  */
 import { createHash, randomUUID } from "node:crypto";
 import { composeTurn, type NativeComposition } from "./composition.js";
-import { conversationTextTypes, prepareConversationFiles, runtimeCapabilityProvided, unwrap } from "@ever-zero/core";
+import { describeInteraction, conversationTextTypes, prepareConversationFiles, runtimeCapabilityProvided, unwrap } from "@ever-zero/core";
 import type {
   AgentProvider, ConversationControls, ConversationFile, ConversationReply, ConversationSendOptions, GenOpts, InteractionAnswer, Prompt, RuntimeProvider,
   Session, SessionFacet, StandardSchema,
@@ -140,6 +140,16 @@ function unfinished(turn?: StoredTurn): boolean {
 
 function cancelled(turn: StoredTurn): StoredTurn {
   return { ...turn, inputFiles: undefined, pending: undefined, status: "cancelled" };
+}
+
+function visiblePrompts({ id, request }: NativeInteraction) {
+  const { kind, prompt } = request;
+  const options = kind === "approval"
+    ? [{ id: "approve", label: "Approve" }, { id: "deny", label: "Deny" }]
+    : kind === "question" ? request.choices
+    : [{ id: "continue", label: "Continue" }, { id: "deny", label: "Deny" }];
+  const item = describeInteraction(id, { kind, prompt, options, allowFreeform: kind === "question" && !options });
+  return item ? [item] : [];
 }
 
 function asReply(turn: StoredTurn): ConversationReply {
@@ -396,6 +406,7 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
             turnId: t.receipt, receipts: [t.receipt], status: t.status,
             message: t.message, text: t.text, files: structuredClone(t.files ?? []),
             pending: t.pending ? [t.pending.interaction.id] : [],
+            ...(t.pending && t.pending.policyId === interactions?.id ? { prompts: visiblePrompts(t.pending.interaction) } : {}),
           })),
         };
       },

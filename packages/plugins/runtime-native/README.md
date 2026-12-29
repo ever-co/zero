@@ -305,3 +305,5 @@ Pass `composition` to `makeNativeRuntime` to select the model, instructions, ski
 ### Upgrading a session store
 
 The SQLite store reads untagged records and writes format 1 at the next successful update. The concurrency revision is independent of this tag. Unsupported formats fail closed. Keep a backup before upgrading. A pending approval stays bound to its original policy and owner. See the [upgrade drill](../../../docs/specs/059-agent-operations/telemetry.md).
+
+Pending requests can expose a prompt and choices in the reader's private inspection result when the original policy is still bound. Use the current interaction ID. Prompt visibility never replaces authorization, approval checks or account verification.

@@ -184,12 +184,18 @@ describe("installed service transport", () => {
     const view = await controls.inspect!();
     expect(view.turns).toMatchObject([{
       status: "awaiting-input", receipts: [paused.receipt], pending: ["review"], message: "Read",
+      prompts: [{ id: "review", kind: "question", prompt: "Approve?", allowFreeform: true, options: [] }],
       files: [{ filename: "review.txt", mediaType: "text/plain", size: 3 }],
     }]);
     expect(JSON.stringify(view)).not.toContain("internal");
-    await controls.respond([{ interactionId: "review", text: "OK" }]);
+    const reopened = await runtime.sessions.resumeSession(h, session.id);
+    const fresh = await reopened.conversation!.inspect!();
+    const [question] = fresh.turns[0]!.prompts!;
+    expect(question).toEqual(view.turns[0]!.prompts![0]);
+    await reopened.conversation!.respond([{ interactionId: question!.id, text: "OK" }]);
     const settled = await controls.inspect!();
     expect(settled.turns).toMatchObject([{ status: "completed", pending: [], text: "Done" }]);
+    expect(settled.turns[0]!.prompts).toBeUndefined();
     await runtime.teardown(h);
     await expect(controls.inspect!()).rejects.toThrow();
   });
@@ -210,6 +216,12 @@ describe("installed service transport", () => {
     await expect(controls.cancel(" ")).rejects.toThrow("turn ID");
     await expect(controls.respond([])).rejects.toThrow("answer");
     const answers = [{ interactionId: paused.interactions[0]!.id, text: "Approved" }];
+    const before = calls.length;
+    for (const invalid of [[...answers, ...answers], [{ ...answers[0]!, optionId: "approve" }],
+      [{ interactionId: "review", text: " " }], [{ interactionId: "review", text: "x".repeat(8193) }]]) {
+      await expect(controls.respond(invalid)).rejects.toThrow("answer");
+    }
+    expect(calls).toHaveLength(before);
     const resumed = await controls.respond(answers);
     expect(resumed.receipt).not.toBe(paused.receipt);
     expect(resumed).toMatchObject({ status: "completed", text: "Done" });

@@ -71,6 +71,10 @@ Use the [integration guide](../specs/057-optional-integrations/guide.md) for reg
 - **Schedules.** Each entry names a schedule and a cron expression. Choose one scheduler per occurrence. When using the native SQLite scheduler instead, run ticks from the host and deduplicate downstream effects using the occurrence ID.
 - **Connections.** Supply names and kinds (`mcp` or `openapi`). The service project owns credentials, OAuth scopes and operation filters. Native outbound MCP uses its own explicit grants.
 
+## Local service ports
+
+Supervised mode uses `127.0.0.1:43117` by default. Give concurrent projects distinct `localPort` values between 1024 and 65535 and separate output directories. A real launcher checks whether the address is already occupied immediately before starting its child. This check is not a port reservation. Use exclusive build workers and service authentication. Attach and remote modes use the selected service URL and reject a local port override.
+
 ## Provider modules and upgrades
 
 The adapter uses the public client and session event projection. The operator's project owns authoring, models, workflow tools, schedules, connections, channels, memory, sandbox, extensions and evaluation modules. User-interface bindings belong to the application. Keep experimental modules behind explicit selection in the provider project.

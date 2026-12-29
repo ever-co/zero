@@ -24,7 +24,7 @@ Use the [integration directory](../057-optional-integrations/guide.md) to choose
 ### 1. Continue safely after an interruption
 
 - [ ] **C01. Reconnect during a turn.** Expose a private cursor for provisional text and progress. Resume after an overlapping replay, a disconnected client and a worker restart. Never show another delivery's text. A stored terminal answer already has a separate recovery API.
-- [ ] **C02. Discover and answer pending input after restart.** Return display-safe prompts and choices to an authorized caller. Preserve the verification step for account and budget requirements. A revoked user must lose both the prompt and the right to answer.
+- [x] **C02. Discover and answer pending input after restart.** Restore bounded [prompt descriptions](../059-agent-operations/conversation-input.md) through a new service handle or a reopened native store. The host still verifies account and budget prerequisites. A foreign caller loses access to both inspection and response.
 - [ ] **C03. Preserve intent during concurrent work.** Advertise queue, steer, detach, interrupt and withdrawal separately. Check a running tool, an open prompt and a queued turn from another caller. Never convert an unsupported policy silently.
 - [ ] **C04. Offer Rust continuations and action receipts.** Use the TypeScript fixtures for attachment limits, policy version changes and crash recovery. Keep provider storage, runtime language and deployment choice independent.
 - [ ] **C05. Operate sessions across releases.** Drain callbacks, reconcile active work, enforce retention and test restoration of a private backup. Verify cross-tenant access denial before and after the restore.

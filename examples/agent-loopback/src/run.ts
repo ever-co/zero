@@ -73,7 +73,34 @@ async function verifyReader() {
   console.log("Received a structured plan from an isolated render.");
 }
 
+async function verifyQuestion() {
+  const original = await runtime.sessions.openSession(handle);
+  const paused = await original.conversation!.send("choose-library", { policy: "queue" });
+  assert.equal(paused.status, "awaiting-input");
+  const session = await runtime.sessions.resumeSession(handle, original.id);
+  const controls = session.conversation!;
+  const view = await controls.inspect!();
+  const question = view.turns.at(-1)?.prompts?.[0];
+  assert(question);
+  assert.equal(question.kind, "question");
+  assert.equal(question.prompt, "Which library?");
+  assert(question.allowFreeform);
+  assert.equal(question.id, paused.interactions[0]?.id);
+  await reader.run("guest", async () => {
+    await assert.rejects(controls.inspect!());
+    await assert.rejects(controls.respond([{ interactionId: question.id, text: "Other" }]));
+  });
+  const reply = await controls.respond([{ interactionId: question.id, text: "Central" }]);
+  assert.equal(reply.status, "completed");
+  assert.equal(reply.text, "Central selected.");
+  const after = await controls.inspect!();
+  assert(after.turns.every(turn => !turn.pending.length && !turn.prompts?.length));
+  await runtime.sessions.closeSession(session);
+  console.log("Restored a private question and accepted the authorized reader's answer.");
+}
+
 try {
+  await reader.run("reader", verifyQuestion);
   await reader.run("reader", verifyReader);
   await scenario(runtime.sessions, handle);
   console.log("Passed 17 reading desk requests with service sessions.");

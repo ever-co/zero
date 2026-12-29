@@ -19,6 +19,8 @@
  */
 
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { once } from "node:events";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -433,9 +435,16 @@ describe("runtime — production defaults exercise REAL node:child_process spawn
         },
       };
 
+      const available = createServer();
+      available.listen(0, "127.0.0.1");
+      await once(available, "listening");
+      const address = available.address();
+      await new Promise<void>(resolve => available.close(() => resolve()));
+      if (!address || typeof address === "string") throw new Error("Missing loopback address");
       const runtime = createEveRuntime({
         options: {
           mode: "subprocess",
+          localPort: address.port,
           sandbox: "just-bash",
           codegen: { outDir: proj },
           // PRODUCTION defaults: NO `spawn`, NO `writeArtifact`. Inject only the client (creds-free).
@@ -466,8 +475,17 @@ describe("runtime — production defaults exercise REAL node:child_process spawn
     // No `makeClient` injected → boot uses the default arrow `(o) => loadEveClient(o)` (runtime.ts:231),
     // which loads the REAL installed eve/client and constructs a Client at the loopback origin. We inject
     // only a trivial spawn (no real eve binary needed). The real client's health probe against an
-    // unroutable loopback honestly returns not-ok, so readiness fails and boot fails LOUD — but the
+    // isolated loopback returns 503, so readiness fails and boot fails loudly. The
     // default makeClient arrow + loadEveClient ran for real (no fabricated ready).
+    let probes = 0;
+    await using server = createServer((_req, res) => {
+      probes++;
+      res.writeHead(503, { connection: "close" }).end();
+    });
+    server.listen(0, "127.0.0.1");
+    await once(server, "listening");
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("Missing HTTP address");
     const spawn: InjectedSpawn = (_command, args): SpawnedChild => {
       const isBuild = args[0] === "build";
       return {
@@ -483,6 +501,7 @@ describe("runtime — production defaults exercise REAL node:child_process spawn
         mode: "subprocess",
         sandbox: "just-bash",
         codegen: { outDir: ".ever-build/eve" },
+        localPort: address.port,
         spawn, // trivial injected spawn (build exits 0; start never exits)
         // makeClient deliberately OMITTED → the real default arrow + loadEveClient run.
         readiness: { maxAttempts: 1, intervalMs: 0 },
@@ -492,6 +511,7 @@ describe("runtime — production defaults exercise REAL node:child_process spawn
     } as unknown as Parameters<typeof createEveRuntime>[0]);
 
     await expect(runtime.boot({} as never)).rejects.toThrow(/never became.*healthy|unhealthy|unreachable/i);
+    expect(probes).toBeGreaterThan(0);
   }, 30000);
 });
 

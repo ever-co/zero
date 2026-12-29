@@ -41,6 +41,8 @@ export interface EveScheduleConfig {
 export interface EveConfig {
   /** Run-mode; default `subprocess`. `attach`/`remote` need `EVE_BASE_URL` (by name). */
   readonly mode: EveRunMode;
+  /** Optional supervised IPv4 loopback port. */
+  readonly localPort?: number;
   /** Self-host sandbox backend; default `just-bash` (OSS). `vercel` is opt-in-within-opt-in. */
   readonly sandbox: EveSandboxBackend;
   /** Whether the materialized `agent/` tree is committed (marked) or cache-only (default false). */
@@ -249,6 +251,12 @@ export function parseEveConfig(options: Record<string, unknown>): EveConfig {
     );
   }
 
+  const localPort = options["localPort"];
+  if (localPort !== undefined && (mode !== "subprocess" || typeof localPort !== "number" ||
+      !Number.isInteger(localPort) || localPort < 1024 || localPort > 65535)) {
+    throw new EveConfigError("runtime.eve.localPort requires subprocess mode and an integer from 1024 to 65535.");
+  }
+
   const sandbox = (options["sandbox"] as EveSandboxBackend | undefined) ?? "just-bash";
   if (!SANDBOX_BACKENDS.has(sandbox)) {
     throw new EveConfigError(
@@ -278,6 +286,7 @@ export function parseEveConfig(options: Record<string, unknown>): EveConfig {
 
   const config: EveConfig = {
     mode,
+    ...(localPort === undefined ? {} : { localPort }),
     sandbox,
     commitGenerated,
     ...(eveVersion === undefined ? {} : { eveVersion }),
