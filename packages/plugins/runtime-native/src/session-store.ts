@@ -4,6 +4,7 @@
  * reservation visible to the next host, which must never silently repeat the call.
  */
 
+import type { ConversationFileInfo } from "@ever-zero/core";
 import type { StoredInteraction } from "./interactions.js";
 
 export interface NativeTurn {
@@ -15,6 +16,10 @@ export interface NativeTurn {
 
 export interface StoredTurn extends NativeTurn {
   readonly keyHash?: string;
+  readonly files?: readonly ConversationFileInfo[];
+  readonly fileHash?: string;
+  /** Present only while awaiting an interaction. Omitted from history. */
+  readonly inputFiles?: readonly string[];
   readonly forgotten?: boolean;
   readonly pending?: StoredInteraction;
   readonly answerHash?: string;

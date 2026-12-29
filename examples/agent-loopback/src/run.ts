@@ -21,7 +21,11 @@ try {
   const session = await runtime.sessions.openSession(handle);
   assert(session.conversation);
   const receipts: string[] = [];
-  const reply = await session.conversation.send("Check", {
+  assert(session.conversation.attachments);
+  const bytes = new TextEncoder().encode("Approved local attachment");
+  const reply = await session.conversation.attachments.send("Check", [
+    { filename: "note.txt", mediaType: "text/plain", data: bytes },
+  ], {
     idempotencyKey: "once", onAccepted(id) { receipts.push(id); },
   });
   assert.equal(reply.status, "completed");
@@ -30,6 +34,20 @@ try {
   const resumed = await runtime.sessions.resumeSession(handle, session.id);
   const saved = await resumed.conversation?.recover?.(reply.receipt);
   assert.equal(saved?.text, reply.text);
+  const journal = await resumed.conversation?.inspect?.();
+  assert(journal);
+  assert.equal(journal.ended, false);
+  assert.equal(journal.turns.length, 1);
+  const [first] = journal.turns;
+  assert(first);
+  assert.equal(first.status, "completed");
+  assert.deepEqual(first.receipts, receipts);
+  assert.equal(first.message, "Check");
+  assert.equal(first.text, reply.text);
+  assert.deepEqual(first.files, [{ filename: "note.txt", mediaType: "text/plain", size: bytes.length }]);
+  assert.equal(journal.usage?.inputTokens, 10);
+  assert.equal(journal.usage.outputTokens, 1);
+  console.log("Inspected one attachment, committed text and aggregate usage.");
   await runtime.sessions.closeSession(resumed);
   console.log("Conversation completed, recovered and closed.");
   const output = await runtime.requestFacet(handle).generate("Render the local page");

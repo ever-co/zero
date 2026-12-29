@@ -35,3 +35,7 @@ Use `send(message, { onAccepted })` to record a receipt before reading. For [rec
 ## Verification
 
 Run `pnpm --filter @ever-zero/plugin-runtime-eve test` after building dependencies. The installed client reads deterministic HTTP and NDJSON responses. Additional tests exercise absent peers, legacy injected clients, real child processes, health checks and output validation. The live test needs a model credential and an operator-provided `EVE_LIVE_PROJECT_DIR`. It does not provision infrastructure.
+
+### Private turn input
+
+The optional Eve provider exposes `conversation.attachments` and `conversation.inspect()` through the public client. The adapter sends inline documents, PDFs, PNG, JPEG or WebP up to 2 MiB total. It does not retrieve remote URLs. Hosts must authorize and check the content first. The inspection view includes committed replies and reported token totals. Treat an absent price as unknown and keep inspection responses private. See [session input](../../../docs/specs/059-agent-operations/conversation-input.md).

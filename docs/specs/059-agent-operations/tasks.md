@@ -8,8 +8,8 @@
 
 ## Verification boundaries
 
-- T001 covers the shared conversational contract and two runtime paths. Capability checks remain mandatory for optional controls.
-- T002 includes session-bound renders, persisted native approvals and questions, [recovery by receipt](./recovery.md), scoped history, cancellation and restart. The installed client uses a deterministic transport for remote deliveries. A hosted authentication and approval exercise remains open.
+- T001 covers the shared conversational contract, [private file input](./conversation-input.md), session inspection and two runtime paths. Capability checks remain mandatory for optional controls.
+- T002 includes session-bound renders, persisted native approvals and questions, [recovery by receipt](./recovery.md), scoped history, cancellation and restart. Native sign-in and budget requests require independent host verification. The local service example verifies a real inline file, token totals and reply recovery. A deterministic transport tests paused service turns. A hosted authentication and approval exercise remains open.
 - T005 includes one [private action](./application.md) run against both TypeScript providers. TypeScript and Rust share admission, routing and stream cases. Rust execution of the full application remains open.
 - T003 uses independent SQLite connections, expiring leases, fenced completion and stable occurrence IDs. Hosts drive the tick and deduplicate downstream effects.
 - A `@ever-zero/plugin-runner-workflow` adapter provides run grants, status, cancellation and bidirectional streams. The local fixture supplies dispatch. A worker and external queue still need an end-to-end check.

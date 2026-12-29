@@ -47,7 +47,10 @@ function scenario(outcome = "handled", value: unknown = { plan }) {
         { type: "turn.started", data: { turnId, cause: { deliveryId }, follows: null } },
       ] : []),
       ...(ended ? [] : pause ? [
-        { type: "delivery.consumed", data: { deliveryId, turnId, parts: [] } },
+        { type: "delivery.consumed", data: { deliveryId, turnId, parts: [
+          { kind: "text", text: "Read" },
+          { kind: "file", filename: "review.txt", mediaType: "text/plain", size: 3, url: "https://internal", ref: "internal" },
+        ] } },
         { type: "interaction.opened", scope, data: { interactionId, subject: { turnId },
           request: { kind: "question", prompt: "Approve?", allowFreeform: true } } },
         { type: "turn.paused", data: { turnId, awaiting: [{ interactionId }] } },
@@ -98,6 +101,30 @@ describe("installed service transport", () => {
     expect(calls.filter((c) => c.path.endsWith("/end"))).toHaveLength(1);
     await expect(resumed.facet.generate("Closed")).rejects.toThrow("no longer open");
     await runtime.teardown(h);
+  });
+
+  it("sends inline files and inspects a paused turn without exposing file references", async () => {
+    const { runtime, ctx, calls } = scenario("interactive");
+    const h = await runtime.boot(ctx);
+    const session = await runtime.sessions.openSession(h);
+    const controls = session.conversation!;
+    const file = { filename: "review.txt", mediaType: "text/plain", data: Buffer.from("doc") };
+    await expect(controls.attachments!.send("Read", [{ ...file, filename: "../review" }])).rejects.toThrow();
+    await expect(controls.attachments!.send("Read", [{ ...file, mediaType: "text/html" }])).rejects.toThrow();
+    expect(calls.some(c => c.body.message)).toBe(false);
+    const paused = await controls.attachments!.send("Read", [file]);
+    expect(JSON.stringify(calls.find(c => c.body.message)?.body.message)).toContain("data:text/plain;base64,ZG9j");
+    const view = await controls.inspect!();
+    expect(view.turns).toMatchObject([{
+      status: "awaiting-input", receipts: [paused.receipt], pending: ["review"], message: "Read",
+      files: [{ filename: "review.txt", mediaType: "text/plain", size: 3 }],
+    }]);
+    expect(JSON.stringify(view)).not.toContain("internal");
+    await controls.respond([{ interactionId: "review", text: "OK" }]);
+    const settled = await controls.inspect!();
+    expect(settled.turns).toMatchObject([{ status: "completed", pending: [], text: "Done" }]);
+    await runtime.teardown(h);
+    await expect(controls.inspect!()).rejects.toThrow();
   });
 
   it("carries interactive receipts, answers a pause and preserves turn policy", async () => {

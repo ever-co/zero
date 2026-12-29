@@ -289,3 +289,11 @@ Runtime deps: `@ever-zero/core`, `@ever-zero/plugin`.
 ## License
 
 [Apache-2.0](../../../LICENSE).
+
+### Attachments and inspection
+
+Use `conversation.attachments.send(message, files, options)` when the selected runtime exposes that capability. Each file has a basename, a declared media type and a `Uint8Array` in `data`. The native adapter accepts up to eight UTF-8 text, Markdown, CSV or JSON files totaling 64 KiB. It passes their contents as untrusted evidence for this turn. A pending question or approval retains decoded input until resolution. Protect the session database accordingly.
+
+Use `await conversation.inspect()` to restore visible turns, attachment descriptors and pending IDs. Use `transcript(after)` for the native incremental view. A clear drops the input and descriptors. Both the upload and the view belong on authenticated private routes.
+
+A policy can also request `sign-in` for a named connection or `budget` with a positive `maxTokens` under the session ceiling. A `continue` answer requires both `validate` and an independent `verifyPrerequisite` check. A `deny` answer cancels that turn. Use a host-enforced grant and a separate spending meter. See [the policy contract](../../../docs/specs/059-agent-operations/conversation-input.md).

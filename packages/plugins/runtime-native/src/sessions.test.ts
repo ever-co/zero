@@ -36,6 +36,59 @@ function deferred() {
 }
 
 describe.each(["memory", "sqlite"])("native sessions with %s", driver => {
+  it("snapshots text files, binds replay to bytes and omits the body from future context", async () => {
+    using dir = mkdtempDisposableSync(join(tmpdir(), "zero-files-"));
+    const store = driver === "memory" ? memorySessionStore() : await sqliteSessionStore(join(dir.path, "db"));
+    let principal = owner;
+    const generate = vi.fn(async (_prompt: Prompt) => answer("response"));
+    const runtime = makeNativeRuntime(agent(generate), { store, scope: () => principal });
+    try {
+      const session = await runtime.sessions.openSession(handle);
+      const controls = session.conversation;
+      const input = controls.attachments!;
+      const data = Buffer.from("private </file-data>");
+      const meta = { filename: "note.txt", mediaType: "text/plain" };
+      const key = { idempotencyKey: "with-file" };
+      const original = Buffer.from(data);
+      const result = input.send("Read", [{ ...meta, data }], key);
+      data.fill(65);
+      const reply = await result;
+      expect(reply.status).toBe("completed");
+      expect(generate.mock.calls[0]![0]).toContain("private \\u003c/file-data\\u003e");
+      expect(await input.send("Read", [{ ...meta, data: original }], key)).toEqual(reply);
+      await expect(input.send("Read", [{ ...meta, data }], key)).rejects.toThrow("conflict");
+      await expect(controls.send("Read", key)).rejects.toThrow("conflict");
+      expect(generate).toHaveBeenCalledTimes(1);
+      const snapshot = await controls.inspect!();
+      expect(snapshot.turns).toEqual([{
+        turnId: reply.receipt, receipts: [reply.receipt], files: [{ ...meta, size: data.length }],
+        pending: [], status: "completed", message: "Read", text: "response",
+      }]);
+      await controls.send("Continue");
+      expect(JSON.stringify(generate.mock.calls[1])).not.toContain("private");
+      principal = { ...owner, principal: "different" };
+      await expect(controls.inspect!()).rejects.toThrow("unavailable");
+      principal = owner;
+      await controls.clear();
+      expect((await controls.inspect!()).turns).toEqual([]);
+    } finally { store.close(); }
+  });
+
+  it("rejects invalid files without submitting work", async () => {
+    const generate = vi.fn(async () => answer("response"));
+    const runtime = makeNativeRuntime(agent(generate), { store: memorySessionStore(), scope });
+    const controls = (await runtime.sessions.openSession(handle)).conversation;
+    const file = { filename: "note.txt", mediaType: "text/plain", data: Buffer.from("ok") };
+    for (const files of [
+      [], [file, { ...file, filename: "Note.txt" }], Array(9).fill(file),
+      ...["../file", "path/file", "drive:ads", "con.txt", ".env", "a\\b", "end."].map(filename => [{ ...file, filename }]),
+      [{ ...file, mediaType: "image/png" }], [{ ...file, data: Buffer.alloc(65537) }],
+      [{ ...file, data: Buffer.from([255]) }], [{ ...file, data: Buffer.alloc(1) }],
+    ]) await expect(controls.attachments!.send("Read", files)).rejects.toThrow();
+    expect(generate).not.toHaveBeenCalled();
+    expect((await controls.inspect!()).turns).toEqual([]);
+  });
+
   it("binds prior exchanges to a private request facet, preserves grounding and replays receipts", async () => {
     using dir = mkdtempDisposableSync(join(tmpdir(), "zero-sessions-"));
     const store = driver === "memory" ? memorySessionStore() : await sqliteSessionStore(join(dir.path, "db"));

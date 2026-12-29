@@ -11,3 +11,5 @@ pnpm --filter @ever-zero-example/agent-loopback start
 The check builds its own service project, opens and resumes a conversation, reads an accepted delivery without resending the message, closes it and requests a separate structured plan. Temporary service output remains in this example's ignored build directories. Run one copy at a time.
 
 The local channel identifies one test principal. For a multi-user host, bind each session to its authenticated owner and authorize each operation. The local shell is for this controlled fixture and supplies no network isolation. See the [provider guide](../../docs/integrations/runtime-eve.md) and [application action](../../docs/specs/059-agent-operations/application.md).
+
+The conversation sends an inline text note. A fresh handle reads back its file descriptor and checks the committed text, delivery ID and token counts reported by the deterministic model. No hosted account is needed.

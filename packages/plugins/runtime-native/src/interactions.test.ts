@@ -33,6 +33,80 @@ function gate() {
 }
 
 describe("native human continuation", () => {
+  it.each([
+    { kind: "sign-in" as const, prompt: "Connect", connection: "privateAccount" },
+    { kind: "budget" as const, prompt: "Use more tokens?", maxTokens: 17 },
+  ])("requires independent verification for a $kind continuation", async requirement => {
+    const store = memorySessionStore();
+    const policy = { ...approval, request: () => requirement };
+    const first = setup(store, policy);
+    const session = await first.sessions.openSession(handle);
+    const pending = await session.conversation.send("hello");
+    const interactionId = pending.interactions[0]!.id;
+    const answer = { interactionId, optionId: "continue" };
+    await expect(session.conversation.respond([{ interactionId, text: "verified" }])).rejects.toThrow("Invalid");
+    await expect(session.conversation.respond([answer])).rejects.toThrow("rejected");
+    expect(first.generate).not.toHaveBeenCalled();
+
+    const verify = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    const next = setup(store, { ...policy, verifyPrerequisite: verify });
+    const { conversation } = await next.sessions.resumeSession(handle, session.id);
+    await expect(conversation.respond([answer])).rejects.toThrow("rejected");
+    const reply = await conversation.respond([answer]);
+    expect(reply.status).toBe("completed");
+    expect(await conversation.respond([answer])).toEqual(reply);
+    expect(verify).toHaveBeenCalledTimes(2);
+    expect(verify).toHaveBeenCalledWith(expect.objectContaining({
+      interactionId, scope: owner, turnId: pending.receipt, sessionId: session.id,
+      requirement: expect.objectContaining(requirement),
+    }));
+    expect(next.generate).toHaveBeenCalledTimes(1);
+    expect(next.generate).toHaveBeenCalledWith(expect.not.stringContaining("privateAccount"),
+      expect.objectContaining({ maxTokens: requirement.kind === "budget" ? 17 : 2048 }));
+  });
+
+  it("allows offline denial and refuses oversized allowances or a sign-in URL", async () => {
+    const validate = vi.fn().mockRejectedValue(new Error("offline"));
+    const { sessions, generate } = setup(memorySessionStore(), {
+      ...approval, validate, request: () => ({ kind: "sign-in", prompt: "Login", connection: "mail" }),
+    });
+    const { conversation } = await sessions.openSession(handle);
+    const wait = await conversation.send("hello");
+    const id = wait.interactions[0]!.id;
+    expect((await conversation.respond([{ interactionId: id, optionId: "deny" }])).status).toBe("cancelled");
+    expect(validate).not.toHaveBeenCalled();
+    expect(generate).not.toHaveBeenCalled();
+
+    for (const requirement of [
+      { kind: "budget" as const, maxTokens: 2500, prompt: "Add tokens" },
+      { kind: "budget" as const, maxTokens: -1, prompt: "Add tokens" },
+      { kind: "sign-in" as const, connection: "https://example.org", prompt: "Log in" },
+    ]) {
+      const bad = setup(memorySessionStore(), { ...approval, request: () => requirement });
+      const opened = await bad.sessions.openSession(handle);
+      await expect(opened.conversation.send("hello")).rejects.toThrow();
+      expect(bad.generate).not.toHaveBeenCalled();
+    }
+  });
+
+  it("keeps evidence through approval and strips it before generation is committed", async () => {
+    const store = memorySessionStore();
+    const commit = vi.spyOn(store, "compareAndSet");
+    const { sessions, generate } = setup(store);
+    const host = await sessions.openSession(handle);
+    const result = await host.conversation.attachments!.send("Read", [
+      { filename: "note.txt", mediaType: "text/plain", data: Buffer.from("private body") },
+    ]);
+    const { conversation } = await sessions.resumeSession(handle, host.id);
+    const view = await conversation.inspect!();
+    expect(JSON.stringify(view)).not.toContain("private body");
+    expect(view.turns[0]!.pending).toEqual([result.interactions[0]!.id]);
+    await conversation.respond([{ interactionId: result.interactions[0]!.id, optionId: "approve" }]);
+    expect(generate.mock.calls[0]![0]).toContain("private body");
+    expect(JSON.stringify(commit.mock.calls.slice(-2))).not.toContain("private body");
+    expect((await conversation.inspect!()).turns[0]?.status).toBe("completed");
+  });
+
   it("restores a waiting request and deduplicates settled acceptance across restarts", async () => {
     using dir = mkdtempDisposableSync(join(tmpdir(), "zero-input-"));
     const filename = join(dir.path, "db");

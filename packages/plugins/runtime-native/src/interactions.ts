@@ -3,10 +3,12 @@
  * Approval resumes one text turn. This module never executes or authorizes tools.
  */
 import { randomUUID } from "node:crypto";
-import type { InteractionAnswer } from "@ever-zero/core";
+import type { ConversationFileInfo, InteractionAnswer } from "@ever-zero/core";
 import type { NativeSessionScope } from "./sessions.js";
 
 export type NativeInteractionRequest =
+  | { readonly kind: "sign-in"; readonly prompt: string; readonly connection: string }
+  | { readonly kind: "budget"; readonly prompt: string; readonly maxTokens: number }
   | { readonly kind: "approval"; readonly prompt: string }
   | {
     readonly kind: "question";
@@ -26,6 +28,7 @@ export interface NativeInteractionContext {
   readonly sessionId: string;
   readonly turnId: string;
   readonly message: string;
+  readonly files?: readonly ConversationFileInfo[];
 }
 
 export interface NativeInteractionPolicy {
@@ -34,6 +37,13 @@ export interface NativeInteractionPolicy {
   readonly ttlMs: number;
   /** Return null explicitly to admit an ordinary turn. */
   request(context: NativeInteractionContext): NativeInteractionRequest | null;
+  /** Check a named account grant or a turn-specific allowance independently of the submitted option.
+   * Required for sign-in and budget continuation. Never issue credits or mint a credential here. */
+  verifyPrerequisite?(input: NativeInteractionContext & {
+    readonly interactionId: string;
+    readonly requirement: Extract<NativeInteractionRequest, { kind: "sign-in" | "budget" }>;
+    readonly signal: AbortSignal;
+  }): boolean | Promise<boolean>;
   /** Read-only checks. Concurrent hosts may validate concurrently before one reserves the turn. */
   validate(input: NativeInteractionContext & {
     readonly interaction: NativeInteraction;
@@ -63,6 +73,16 @@ export function checkPolicy(policy: NativeInteractionPolicy): void {
 function normalize(request: NativeInteractionRequest): NativeInteractionRequest {
   const prompt = bounded(request.prompt, 8192);
   if (request.kind === "approval") return { kind: "approval", prompt };
+  if (request.kind === "sign-in") {
+    const connection = bounded(request.connection, 128);
+    if (!/^[a-zA-Z][a-zA-Z0-9._-]*$/.test(connection)) throw new Error("Invalid connection name");
+    return { kind: "sign-in", prompt, connection };
+  }
+  if (request.kind === "budget") {
+    if (!Number.isSafeInteger(request.maxTokens) || request.maxTokens < 1 ||
+        request.maxTokens > 2_147_483_647) throw new Error("Invalid token allowance");
+    return { kind: "budget", prompt, maxTokens: request.maxTokens };
+  }
   if (request.kind !== "question") throw new Error("Invalid interaction request");
   if (request.choices === undefined) return { kind: "question", prompt };
   if (!Array.isArray(request.choices) || !request.choices.length || request.choices.length > 16) {
@@ -108,6 +128,8 @@ export function oneAnswer(answers: readonly InteractionAnswer[], maxBytes: numbe
 export function checkAnswer(request: NativeInteractionRequest, answer: InteractionAnswer): void {
   if (request.kind === "approval") {
     if (answer.optionId === "approve" || answer.optionId === "deny") return;
+  } else if (request.kind === "sign-in" || request.kind === "budget") {
+    if (answer.optionId === "continue" || answer.optionId === "deny") return;
   } else if (request.kind === "question") {
     if (request.choices ? request.choices.some(c => c.id === answer.optionId) : answer.text !== undefined) return;
   }

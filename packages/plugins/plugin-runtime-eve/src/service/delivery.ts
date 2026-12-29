@@ -2,7 +2,10 @@
  * 056 FR-002/003, 059 FR-001/002. This implementation is typechecked against the
  * public SDK. Its types stay private to the adapter and emit no runtime imports.
  */
-import type { ConversationControls, ConversationReply } from "@ever-zero/core";
+import {
+  conversationTextTypes, prepareConversationFiles,
+  type ConversationControls, type ConversationReply, type ConversationSendOptions,
+} from "@ever-zero/core";
 import { createTurnConsumer, type TurnConsumer, type TurnReceipt } from "@ever-zero/runtime";
 import type { EveEvent, EveSession, EveStreamOptions } from "./eve-client.js";
 
@@ -46,38 +49,101 @@ async function applyControl(receipt: Receipt): Promise<void> {
   }
 }
 
+const mediaTypes = Object.freeze([...conversationTextTypes, "application/pdf", "image/png", "image/jpeg", "image/webp"]);
+
+async function observe(session: SessionHandle, signal?: AbortSignal) {
+  signal?.throwIfAborted();
+  const projection = ["eve", "events"].join("/");
+  const events = await import(/* @vite-ignore */ projection) as typeof import("eve/events");
+  const snapshot = await session.snapshot({ signal });
+  signal?.throwIfAborted();
+  if (snapshot.session.sessionId !== session.id) throw new Error("Session changed during inspection.");
+  const view = events.foldEvents(events.emptySessionView(), snapshot.events);
+  function reply(turnId: string) {
+    const parts = events.reply(view, turnId)
+      .filter(part => part.kind === "text" && !part.interrupted)
+      .map(part => part.value)
+      .filter((text): text is string => typeof text === "string");
+    return parts.length ? parts.join("\n") : undefined;
+  }
+  return { events, view, reply, ended: events.session(view).status === "ended" };
+}
+
 function controls(session: SessionHandle): ConversationControls {
+  async function submit(
+    message: Parameters<SessionHandle["send"]>[0],
+    options: ConversationSendOptions = {},
+  ) {
+    const receipt = await session.send(message, {
+      signal: options.signal,
+      idempotencyKey: options.idempotencyKey,
+      turnPolicy: options.policy,
+    });
+    await options.onAccepted?.(receipt.deliveryId);
+    return readReply(receipt, options.signal);
+  }
   return {
-    async send(message, options = {}) {
-      const receipt = await session.send(message, {
-        signal: options.signal,
-        idempotencyKey: options.idempotencyKey,
-        turnPolicy: options.policy,
-      });
-      await options.onAccepted?.(receipt.deliveryId);
-      return readReply(receipt, options.signal);
+    send: submit,
+    attachments: {
+      mediaTypes,
+      async send(message, files, options) {
+        options?.signal?.throwIfAborted();
+        if (typeof message !== "string" || !message.trim()) throw new Error("Attachments require a message");
+        const copies = prepareConversationFiles(files, mediaTypes);
+        return submit([
+          { type: "text", text: message },
+          ...copies.map(({ filename, mediaType, data }) => ({
+            type: "file" as const, filename, mediaType,
+            data: "data:" + mediaType + ";base64," + Buffer.from(data).toString("base64"),
+          })),
+        ], options);
+      },
+    },
+    async inspect(signal) {
+      const { events, view, reply, ended } = await observe(session, signal);
+      const { inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd } = events.usage(view).total;
+      const pending = new Map<string, string[]>();
+      for (const item of events.openInteractions(view)) {
+        const ids = pending.get(item.turnId) ?? [];
+        ids.push(item.interactionId);
+        pending.set(item.turnId, ids);
+      }
+      const deliveries = new Map<string, Array<ReturnType<typeof events.deliveries>[number]>>();
+      for (const item of events.deliveries(view)) {
+        if (!item.turnId) continue;
+        const batch = deliveries.get(item.turnId) ?? [];
+        batch.push(item);
+        deliveries.set(item.turnId, batch);
+      }
+      return {
+        ended, usage: { inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, costUsd },
+        turns: events.turns(view).map(({ turnId, outcome }) => {
+          const batch = deliveries.get(turnId) ?? [];
+          const ids = pending.get(turnId) ?? [];
+          const parts = batch.flatMap(item => item.parts ?? []);
+          const lines = parts.filter(p => p.kind === "text").map(p => p.text);
+          return {
+            turnId,
+            receipts: batch.map(d => d.deliveryId),
+            status: outcome ?? (ids.length ? "awaiting-input" as const : "running" as const),
+            pending: ids,
+            message: lines.length ? lines.join("\n") : undefined,
+            text: outcome === "completed" ? reply(turnId) : undefined,
+            files: parts.filter(p => p.kind === "file").map(({ filename, mediaType, size }) => ({
+              filename, mediaType, size,
+            })),
+          };
+        }),
+      };
     },
     async recover(receipt, signal) {
-      signal?.throwIfAborted();
       if (!receipt?.trim()) throw new Error("Missing delivery receipt.");
-      const projection = ["eve", "events"].join("/");
-      const { delivery, emptySessionView, foldEvents, reply } =
-        await import(/* @vite-ignore */ projection) as typeof import("eve/events");
-      const snapshot = await session.snapshot({ signal });
-      signal?.throwIfAborted();
-      if (snapshot.session.sessionId !== session.id) throw new Error("Session changed during recovery.");
-      const view = foldEvents(emptySessionView(), snapshot.events);
-      const record = delivery(view, receipt);
-      if (record?.status !== "settled" || record.outcome !== "handled" || !record.turnId) return;
-      const parts = reply(view, record.turnId)
-        .filter(part => part.kind === "text" && !part.interrupted)
-        .map(part => part.value)
-        .filter((text): text is string => typeof text === "string");
-      if (parts.length === 0) return;
-      return {
-        receipt, status: "completed", interactions: [], text: parts.join("\n"),
-        ended: snapshot.events.some(event => event.type === "session.ended"),
-      };
+      const { events, view, reply, ended } = await observe(session, signal);
+      const record = events.delivery(view, receipt);
+      if (record?.status !== "settled" || record.outcome !== "handled" || !record.turnId ||
+          events.turn(view, record.turnId)?.outcome !== "completed") return;
+      const text = reply(record.turnId);
+      if (text !== undefined) return { receipt, status: "completed", interactions: [], text, ended };
     },
     async respond(answers, signal) {
       if (!answers.length || answers.some((a) => !a.interactionId || (!a.optionId && !a.text))) {
