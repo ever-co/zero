@@ -301,8 +301,8 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
             ? // Newline-separated so the hint reads as a tidy list (Ink renders `\n` as line breaks),
               // not one wall of text. Surfaces the zero-config local path (the auto-detect offer) first.
               "Running OFFLINE — deterministic echo, no model. Replies are placeholders.\n" +
-              "Have a local model already? Restart `0` and it will offer to use a running Ollama/vLLM/LM Studio,\n" +
-              "or an installed Claude Code / Codex CLI — no API key needed.\n" +
+              "If you forced offline mode, unset EVER_AGENT_OFFLINE before restarting `0`.\n" +
+              "If no provider or model is configured, `0` can offer to connect a local server or CLI.\n" +
               "Otherwise, to connect a hosted model:\n" +
               "  1) `0 add openrouter`\n" +
               "  2) set OPENROUTER_API_KEY in your environment\n" +
