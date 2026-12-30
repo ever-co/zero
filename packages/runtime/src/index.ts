@@ -30,7 +30,7 @@ export { createSqlitePageStore } from "./web/sqlite-page.js";
 export { decideWebRequest } from "./web/policy.js";
 export { createDocumentApplication, planStaticDocuments } from "./web/application.js";
 export type { DocumentApplicationOptions, DocumentArtifact } from "./web/application.js";
-export type { DocumentSite, PageMetadata } from "./web/site.js";
+export type { DocumentSite, PageMetadata, PageSection, SectionReader, SiteNavigation } from "./web/site.js";
 export { compileDocumentRoutes } from "./web/routes.js";
 export type {
   DocumentHost, DocumentMatch, DocumentParameters, DocumentResolution, DocumentRoute, DocumentTable,

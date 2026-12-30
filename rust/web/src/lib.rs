@@ -14,6 +14,7 @@ pub mod ledger;
 #[cfg(feature = "page")]
 pub mod page;
 pub mod plan;
+pub mod progressive;
 pub mod routes;
 pub mod site;
 #[cfg(feature = "transfer")]

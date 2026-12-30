@@ -28,3 +28,6 @@
 - [x] T010 Implement [conditional page publication](./page-cache.md) and shared admission fixtures. Test two processes, interrupted work and withdrawal in both languages.
 - [x] T011 Bind optional cache headers and retryable tag purges to versioned public files.
 - [ ] T012 Verify cache hits, credential bypass, preview routing and purge propagation on two isolated live deployments.
+
+- [x] T013 Verify [navigation and progressive delivery](./progressive.md) on both hosts.
+- [ ] T014 Verify a script-free browser and an isolated streaming deployment.

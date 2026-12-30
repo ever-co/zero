@@ -31,7 +31,7 @@ pub struct DocumentSite {
     pub redirects: Vec<Redirect>,
 }
 
-fn valid(value: &str, limit: usize) -> bool {
+pub(crate) fn valid(value: &str, limit: usize) -> bool {
     let whitespace = |c: char| (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}';
     value.len() <= limit
         && !value.trim_matches(whitespace).is_empty()

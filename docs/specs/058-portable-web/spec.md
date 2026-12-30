@@ -94,3 +94,7 @@ The [trail guide](./application.md) exercises the TypeScript application host. T
 ## Public regeneration v1
 
 The [page cache contract](./page-cache.md) covers admission (FR-013), conditional publication (FR-014), shared storage (FR-015) and optional edge delivery (FR-016).
+
+## Optional navigation and incremental HTML
+
+The [progressive page contract](./progressive.md) covers a site-owned menu (FR-017) and private, demand-driven additions to a grounded document (FR-018).

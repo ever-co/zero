@@ -2,7 +2,7 @@
  * Document application boot and static artifact export (§7, §11, 058 FR-005).
  * Produces the same tier0Routes/surfaces/routeAudiences fields the deployment seam consumes.
  */
-import { siteHandler, type DocumentSite } from "./site.js";
+import { siteHandler, type DocumentSite, type SectionReader } from "./site.js";
 import type { ResolvedProviders } from "../providers.js";
 import { createRuntime, type Runtime, type RuntimeConfig } from "../runtime.js";
 import { compileDocumentRoutes, type DocumentMatch, type DocumentRoute } from "./routes.js";
@@ -34,9 +34,12 @@ export function createDocumentApplication<const Path extends string>(
       ...(authorize ? { authorize: (request, match) => authorize(request, match as DocumentMatch<Path>) } : {}),
     },
   });
-  const application = options.site
-    ? { ...runtime, handle: siteHandler(options.site, table, options.routes, runtime.handle) }
-    : runtime;
+  const site = options.site && siteHandler(options.site, table, options.routes, runtime.handle);
+  const application = site ? { ...runtime, handle: (request: Request) => site(request) } : runtime;
+  function handleProgressive(request: Request, next: SectionReader) {
+    if (!site || typeof next !== "function") throw new TypeError("A site and section reader are required");
+    return site(request, next);
+  }
   async function exportStatic(paths: readonly string[]): Promise<DocumentArtifact> {
     const targets = [...new Set(paths)].sort();
     if (!targets.length || targets.some((path) => {
@@ -76,7 +79,7 @@ export function createDocumentApplication<const Path extends string>(
     return Object.fromEntries(Object.keys(files).sort().map(key => [key, files[key]!]));
   }
 
-  return Object.assign(application, { resolve: table.resolve, exportStatic, exportStaticFiles });
+  return Object.assign(application, { resolve: table.resolve, exportStatic, exportStaticFiles, handleProgressive });
 }
 
 export function portablePath(path: string) {

@@ -346,3 +346,5 @@ Enable [private file input](../../docs/specs/058-portable-web/uploads.md) on a c
 Use [conditional publication](../../docs/specs/058-portable-web/page-cache.md) for a public route. `openPublicPage` serves an entire HTML, JSON and Markdown revision from a memory, SQLite or host-supplied store. Call `refresh` from a publisher with a consistent source snapshot. Keep authenticated and preview requests on the dynamic handler.
 
 Use [conversation evaluations](../../docs/specs/059-agent-operations/evaluations.md) with `sessionEvaluationTarget` on a dedicated test runtime. The optional `@ever-zero/runtime/evaluations` entry exposes the case runner, content checks and JSON and JUnit projections without loading a service SDK.
+
+Use the optional [site navigation and progressive response](../../docs/specs/058-portable-web/progressive.md) to return a validated article followed by delayed read-only sections. Only the base page is eligible for static export.

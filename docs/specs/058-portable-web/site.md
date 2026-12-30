@@ -24,3 +24,5 @@ In TypeScript pass `site` alongside `routes` to `createDocumentApplication`. Typ
 In Rust, deserialize the settings as `ever_zero_web::site::DocumentSite`. Call `DocumentApplication::new(routes, source).with_site(site)?` before listening. The same call supplies static export. It requires no additional features or runtime dependencies.
 
 The shared site fixture contains 24 HTTP cases and twelve invalid redirect configurations. It checks full pages, including private noindex directives, fallback content, cache policy, machine formats, redirect destinations and rejected methods. A separate TypeScript test disconnects while a read is pending. The example compares all three exported files byte for byte.
+
+For ordinary public links and a slow secondary source, use [progressive page delivery](./progressive.md). The regular handler and static exporter still produce the complete base article in one representation.

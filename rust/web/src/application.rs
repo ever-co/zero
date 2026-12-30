@@ -2,6 +2,7 @@
 use crate::{
     Representation, WebDecision, WebRequest, decide_web_request,
     plan::{Document, DocumentError},
+    progressive::{PageSection, SectionBody, SiteNavigation},
     routes::{Access, DocumentMatch, DocumentTable},
     site::DocumentSite,
 };
@@ -34,6 +35,7 @@ pub struct DocumentApplication<S> {
     routes: DocumentTable,
     source: S,
     site: Option<DocumentSite>,
+    navigation: Option<SiteNavigation>,
 }
 
 impl<S: DocumentSource> DocumentApplication<S> {
@@ -42,6 +44,7 @@ impl<S: DocumentSource> DocumentApplication<S> {
             routes,
             source,
             site: None,
+            navigation: None,
         }
     }
 
@@ -52,15 +55,62 @@ impl<S: DocumentSource> DocumentApplication<S> {
         Ok(self)
     }
 
+    /// Add public, canonical links to the site's ordinary and static HTML.
+    pub fn with_navigation(mut self, menu: SiteNavigation) -> Result<Self, &'static str> {
+        if self.site.is_none() {
+            return Err("navigation requires a site");
+        }
+        menu.validate(&self.routes)?;
+        self.navigation = Some(menu);
+        Ok(self)
+    }
+
+    /// Keep delayed sections out of the public cache. The caller owns per-read authorization.
+    pub fn handle_progressive<B, I: Iterator<Item = Result<PageSection, DocumentError>>>(
+        &self,
+        request: &Request<B>,
+        actor: Option<&S::Principal>,
+        sections: I,
+    ) -> Result<Response<SectionBody<I>>, &'static str> {
+        let site = self
+            .site
+            .as_ref()
+            .ok_or("progressive rendering requires a site")?;
+        let mut response = self.handle(request, actor);
+        let html = response.status() == 200
+            && response
+                .headers()
+                .get(header::CONTENT_TYPE)
+                .is_some_and(|v| v == "text/html; charset=utf-8");
+        if html {
+            response.headers_mut().insert(
+                header::CACHE_CONTROL,
+                header::HeaderValue::from_static("private, no-store"),
+            );
+            response.headers_mut().remove(header::CONTENT_LENGTH);
+        }
+        let error = (html && request.method() == Method::GET).then_some(&site.error);
+        Ok(response.map(|body| SectionBody::new(body, sections, error)))
+    }
+
     fn project(
         &self,
+        path: &str,
         matched: &DocumentMatch<'_>,
         doc: &Document,
         media: Representation,
     ) -> Result<String, DocumentError> {
         let body = doc.project(media)?;
         match (&self.site, media) {
-            (Some(site), Representation::Html) => Ok(site.html(matched, &body)),
+            (Some(site), Representation::Html) => {
+                let mut content = self
+                    .navigation
+                    .as_ref()
+                    .map(|n| n.render(path))
+                    .unwrap_or_default();
+                content.push_str(&body);
+                Ok(site.html(matched, &content))
+            }
             _ => Ok(body),
         }
     }
@@ -124,7 +174,7 @@ impl<S: DocumentSource> DocumentApplication<S> {
         };
         match self
             .prepare(&matched, context)
-            .and_then(|doc| self.project(&matched, &doc, media))
+            .and_then(|doc| self.project(request.uri().path(), &matched, &doc, media))
         {
             Ok(body) => response(policy, body),
             Err(DocumentError::NotFound) => rejection(404),
@@ -200,7 +250,7 @@ impl<S: DocumentSource> DocumentApplication<S> {
             let markdown = format!("{path}?format=markdown");
             artifact.tier0_routes.push(HtmlRoute {
                 route: path.to_owned(),
-                html: self.project(&matched, &doc, Representation::Html)?,
+                html: self.project(path, &matched, &doc, Representation::Html)?,
             });
             for (key, media) in [
                 (&json, Representation::Json),

@@ -197,3 +197,88 @@ it("serves three formats from one exported public application without repeated g
   }
   expect(onRetrieve).not.toHaveBeenCalled();
 });
+
+describe("progressive site delivery (058 FR-017–018)", () => {
+  const data = JSON.parse(readFileSync(new URL("./progressive-v1.json", import.meta.url), "utf8")) as {
+    navigation: NonNullable<DocumentSite["navigation"]>; markup: string; invalid: string[];
+    section: { heading: string; paragraphs: string[] }; html: string; failure: string;
+  };
+  const site = { ...pages.site, navigation: data.navigation };
+  const url = "https://library.test/";
+  const decode = (part: { value?: Uint8Array }) => new TextDecoder().decode(part.value);
+
+  it("only links to declared public destinations", () => {
+    for (const path of data.invalid) {
+      expect(() => application(undefined, { ...site, navigation: {
+        label: "Library", links: [{path:"/", title:"Home"}, {path, title:"Target"}],
+      } })).toThrow();
+    }
+    expect(() => application().app.handleProgressive(new Request(url), () => undefined)).toThrow();
+  });
+
+  it("sends the original article before reading a section and closes after an isolated error", async () => {
+    const { app } = application(undefined, site);
+    const files = await app.exportStaticFiles(["/"]);
+    const html = files["index.html"]!;
+    expect(html).toContain(data.markup);
+    expect(html).not.toContain(data.section.heading);
+    const next = vi.fn().mockResolvedValueOnce(data.section).mockRejectedValueOnce(new Error("secret"));
+    const response = await app.handleProgressive(new Request(url), next);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    const reader = response.body!.getReader();
+    let first = decode(await reader.read());
+    expect(first).toContain(data.markup);
+    while (first.length < html.length - "</body></html>".length) {
+      const part = await reader.read();
+      expect(part.done).toBe(false);
+      first += decode(part);
+    }
+    expect(next).not.toHaveBeenCalled();
+    expect(first + "</body></html>").toBe(html);
+    expect(decode(await reader.read())).toBe(data.html);
+    expect(decode(await reader.read())).toBe(data.failure);
+    expect(decode(await reader.read())).toBe("</body></html>");
+    expect((await reader.read()).done).toBe(true);
+    expect(next).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not evaluate a section for a rejected, machine, redirect or HEAD request", async () => {
+    const { app } = application(undefined, site);
+    for (const [path,method,accept] of [
+      ["start","GET","text/html"], ["missing","GET","text/html"], ["workspace/blue","GET","text/html"],
+      ["","HEAD","text/html"], ["","POST","text/html"], ["","GET","application/json"], ["","GET","text/markdown"],
+    ] as const) {
+      const next = vi.fn();
+      const request = new Request(url + path, { method, headers: { accept } });
+      const response = await app.handleProgressive(request,next);
+      expect(await response.text()).toBe(await (await app.handle(request)).text());
+      expect(next).not.toHaveBeenCalled();
+    }
+  });
+
+  it("interrupts a delayed section when a reader leaves", async () => {
+    const { app } = application("blue", site);
+    let announce!: (signal: AbortSignal) => void;
+    const seen = new Promise<AbortSignal>(resolve => { announce = resolve; });
+    const response = await app.handleProgressive(new Request(url + "workspace/blue"), signal => {
+      announce(signal);
+      return new Promise(resolve => signal.addEventListener("abort", () => resolve(undefined)));
+    });
+    const reader = response.body!.getReader();
+    const waiting = (async () => { while (!(await reader.read()).done) { /* drain */ } })();
+    const signal = await seen;
+    await reader.cancel();
+    expect(signal.aborted).toBe(true);
+    await waiting;
+  });
+
+  it("enforces a finite budget even for an infinite source", async () => {
+    const { app } = application(undefined,site);
+    for (const [paragraph, count] of [["notes",16],["é".repeat(2048),15],[" ",0]] as const) {
+      const response = await app.handleProgressive(new Request(url), () => ({heading:"Index", paragraphs:[paragraph]}));
+      const body = await response.text();
+      expect(body.split("<h2>Index</h2>").length - 1).toBe(count);
+      expect(body.endsWith(data.failure + "</body></html>")).toBe(true);
+    }
+  });
+});

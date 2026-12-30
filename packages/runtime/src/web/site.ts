@@ -9,6 +9,7 @@ export interface PageMetadata {
 
 export interface DocumentSite<Path extends string = string> {
   readonly language: string;
+  readonly navigation?: SiteNavigation;
   readonly pages: Readonly<Record<Path, PageMetadata>>;
   readonly notFound: PageMetadata;
   readonly error: PageMetadata;
@@ -43,31 +44,96 @@ function fallback(language: string, page: PageMetadata) {
 }
 
 /** Preserve backpressure and propagate cancellation, including before the first fragment byte. */
-export function frameHtml(prefix: string, body: ReadableStream<Uint8Array>) {
+export function frameHtml(prefix: string, body: ReadableStream<Uint8Array>, extra?: {
+  next: SectionReader; failure: string; signal: AbortSignal;
+}) {
   const reader = body.getReader();
+  const controller = new AbortController();
+  const signal = extra ? AbortSignal.any([controller.signal, extra.signal]) : controller.signal;
+  let article = true;
   let stopped = false;
+  let bytes = 0;
+  let count = 0;
   return new ReadableStream<Uint8Array>({
-    start(controller) { controller.enqueue(encoder.encode(prefix)); },
-    async pull(controller) {
-      try {
-        const part = await reader.read();
-        if (stopped) return;
-        if (!part.done) return controller.enqueue(part.value);
-        reader.releaseLock();
-        controller.enqueue(encoder.encode(end));
-        controller.close();
-      } catch (error) {
-        if (!stopped) {
+    start(out) { out.enqueue(encoder.encode(prefix)); },
+    async pull(out) {
+      if (article) {
+        try {
+          const part = await reader.read();
+          if (stopped) return;
+          if (!part.done) return out.enqueue(part.value);
+          article = false;
           reader.releaseLock();
-          controller.error(error);
+        } catch (error) {
+          if (!stopped) {
+            reader.releaseLock();
+            out.error(error);
+          }
+          return;
         }
       }
+      if (extra && !signal.aborted) {
+        try {
+          const section = await extra.next(signal);
+          if (stopped) return;
+          if (section !== undefined && !signal.aborted) {
+            if (++count > 16 || !Array.isArray(section.paragraphs) ||
+                section.paragraphs.length < 1 || section.paragraphs.length > 16) throw new RangeError();
+            const value = (s: string, limit: number) => {
+              const html = text(s, limit);
+              bytes += encoder.encode(s).length;
+              if (bytes > 65536) throw new RangeError();
+              return html;
+            };
+            const title = value(section.heading, 256);
+            const paragraphs = Array.from(section.paragraphs, s => "<p>" + value(s, 4096) + "</p>").join("");
+            out.enqueue(encoder.encode("<section><h2>" + title + "</h2>" + paragraphs + "</section>"));
+            return;
+          }
+        } catch {
+          if (stopped) return;
+          if (!signal.aborted) out.enqueue(encoder.encode(extra.failure));
+        }
+      }
+      controller.abort();
+      out.enqueue(encoder.encode(end));
+      out.close();
     },
     async cancel(reason) {
       stopped = true;
-      try { await reader.cancel(reason); } finally { reader.releaseLock(); }
+      controller.abort();
+      if (article) {
+        try { await reader.cancel(reason); } finally { reader.releaseLock(); }
+      }
     },
+  }, { highWaterMark: 0 });
+}
+
+export interface SiteNavigation {
+  readonly label: string;
+  readonly links: readonly { readonly path: string; readonly title: string }[];
+}
+export interface PageSection {
+  readonly heading: string;
+  readonly paragraphs: readonly string[];
+}
+/** One section per pull. Returning undefined finishes the response. */
+export type SectionReader = (signal: AbortSignal) => PageSection | undefined | Promise<PageSection | undefined>;
+
+function compileNavigation(menu: SiteNavigation | undefined, table: DocumentTable) {
+  if (menu === undefined) return () => "";
+  const label = text(menu.label, 128);
+  if (!Array.isArray(menu.links) || !menu.links.length || menu.links.length > 16) throw new TypeError("Invalid menu");
+  const paths = new Set<string>();
+  const links = Array.from(menu.links, ({ path, title }) => {
+    const target = table.resolve(path);
+    if (paths.has(path) || target.status !== 200 || target.access !== "public") throw new TypeError("Invalid navigation path");
+    paths.add(path);
+    return { path, href: text(path, 2048), title: text(title, 128) };
   });
+  return (current: string) => '<nav aria-label="' + label + '">' +
+    links.map(({ path, href, title }) => '<a href="' + href + '"' +
+      (current === path ? ' aria-current="page"><strong>' + title + "</strong>" : ">" + title) + "</a>").join(" · ") + "</nav>";
 }
 
 export function siteHandler<Path extends string>(
@@ -79,6 +145,8 @@ export function siteHandler<Path extends string>(
   const { language, pages } = site;
   if (typeof language !== "string" || !/^[a-zA-Z]{2,3}(?:-[a-zA-Z]{2})?$/.test(language) ||
       Object.keys(pages).length !== routes.length) throw new TypeError("Invalid site settings");
+  const navigation = compileNavigation(site.navigation, table);
+  const failure = "<section><h2>" + text(site.error.title, 256) + "</h2><p>" + text(site.error.description, 1024) + "</p></section>";
   const prefixes = new Map<string, string>();
   for (const { pattern, access } of routes) {
     if (!Object.hasOwn(pages, pattern)) throw new TypeError("Missing site page");
@@ -96,7 +164,7 @@ export function siteHandler<Path extends string>(
     if (target.status !== 200 || target.access !== "public") throw new TypeError("Invalid site redirect target");
     aliases.set(from, { to, status });
   }
-  return async (request: Request): Promise<Response> => {
+  return async (request: Request, next?: SectionReader): Promise<Response> => {
     const path = new URL(request.url).pathname;
     const alias = aliases.get(path);
     const read = request.method === "GET" || request.method === "HEAD";
@@ -127,7 +195,9 @@ export function siteHandler<Path extends string>(
     if (match.status !== 200) return response;
     for (const name of ["content-length", "etag", "content-md5", "digest", "content-digest", "last-modified"]) headers.delete(name);
     headers.set("x-content-type-options", "nosniff");
-    const body = response.body && frameHtml(prefixes.get(match.pattern)!, response.body);
+    if (next) headers.set("cache-control", "private, no-store");
+    const body = response.body && frameHtml(prefixes.get(match.pattern)! + navigation(path), response.body,
+      next && request.method === "GET" ? { next, failure, signal: request.signal } : undefined);
     return new Response(body, { status, headers });
   };
 }

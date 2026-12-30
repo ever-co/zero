@@ -457,3 +457,127 @@ fn site_v1() {
         );
     }
 }
+
+#[test]
+fn progressive_site() {
+    use ever_zero_web::progressive::{PageSection, SiteNavigation};
+    #[derive(Deserialize)]
+    struct Data {
+        navigation: SiteNavigation,
+        section: PageSection,
+        markup: String,
+        html: String,
+        failure: String,
+        invalid: Vec<String>,
+    }
+    let data: Data = serde_json::from_str(include_str!(
+        "../../../packages/runtime/test/web/progressive-v1.json"
+    ))
+    .unwrap();
+    let fixture: Fixture = serde_json::from_str(include_str!(
+        "../../../packages/runtime/test/web/rendered-v1.json"
+    ))
+    .unwrap();
+    let pages: Pages = serde_json::from_str(include_str!(
+        "../../../packages/runtime/test/web/site-v1.json"
+    ))
+    .unwrap();
+    let calls = Cell::new(0);
+    let shared = Cell::new(false);
+    let app = || {
+        DocumentApplication::new(
+            DocumentTable::compile(fixture.routes.clone()).unwrap(),
+            Source {
+                plan: serde_json::to_vec(&fixture.plan).unwrap(),
+                calls: &calls,
+                shared: &shared,
+            },
+        )
+        .with_site(pages.site.clone())
+        .unwrap()
+    };
+    for path in data.invalid {
+        let mut menu = data.navigation.clone();
+        menu.links[1].path = path;
+        assert!(app().with_navigation(menu).is_err());
+    }
+    let host = app().with_navigation(data.navigation).unwrap();
+    let request = Request::get("/").body(()).unwrap();
+    let files = host.export_static_files(&["/"]).unwrap();
+    let html = &files["index.html"];
+    assert!(html.contains(&data.markup));
+    let reads = Cell::new(0);
+    let sections = || {
+        std::iter::from_fn(|| {
+            reads.set(reads.get() + 1);
+            Some(if reads.get() == 1 {
+                Ok(data.section.clone())
+            } else {
+                Err(DocumentError::Unavailable)
+            })
+        })
+    };
+    let response = host.handle_progressive(&request, None, sections()).unwrap();
+    assert_eq!(
+        response.headers()[header::CACHE_CONTROL],
+        "private, no-store"
+    );
+    let mut body = response.into_body();
+    assert_eq!(body.next().unwrap() + "</body></html>", *html);
+    assert_eq!(reads.get(), 0);
+    assert_eq!(body.next().unwrap(), data.html);
+    assert_eq!(body.next().unwrap(), data.failure);
+    assert_eq!(body.next().unwrap(), "</body></html>");
+    assert_eq!(body.next(), None);
+    assert_eq!(reads.get(), 2);
+
+    reads.set(0);
+    let mut cancelled = host
+        .handle_progressive(&request, None, sections())
+        .unwrap()
+        .into_body();
+    assert!(cancelled.next().unwrap().contains(&data.markup));
+    let _ = cancelled;
+    for (path, method, accept) in [
+        ("/start", "GET", "text/html"),
+        ("/missing", "GET", "text/html"),
+        ("/workspace/blue", "GET", "text/html"),
+        ("/", "HEAD", "text/html"),
+        ("/", "POST", "text/html"),
+        ("/", "GET", "application/json"),
+        ("/", "GET", "text/markdown"),
+    ] {
+        let req = Request::builder()
+            .uri(path)
+            .method(method)
+            .header(header::ACCEPT, accept)
+            .body(())
+            .unwrap();
+        let res = host
+            .handle_progressive(&req, None, sections())
+            .unwrap()
+            .into_body()
+            .collect::<String>();
+        assert_eq!(res, *host.handle(&req, None).body());
+    }
+    assert_eq!(reads.get(), 0);
+    for (paragraph, count) in [
+        ("notes".to_owned(), 16),
+        ("é".repeat(2048), 15),
+        (" ".to_owned(), 0),
+    ] {
+        let source = std::iter::repeat_with(|| {
+            Ok(PageSection {
+                heading: "Index".into(),
+                paragraphs: vec![paragraph.clone()],
+            })
+        });
+        let res = host
+            .handle_progressive(&request, None, source)
+            .unwrap()
+            .into_body()
+            .collect::<String>();
+        assert_eq!(res.matches("<h2>Index</h2>").count(), count);
+        assert!(res.ends_with(&format!("{}</body></html>", data.failure)));
+    }
+}
