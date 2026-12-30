@@ -104,7 +104,7 @@ function adaptClient(raw: unknown, tenantId: string): EveClientApi {
         const session = id === undefined
           ? (await current.sessions.create({ signal })).session
           : current.sessions.attach(id);
-        return adaptSession(session, tenantId);
+        return adaptSession(session, tenantId, sessionId => current.sessions.attach(sessionId, { streamIndex: 0 }));
       }
       // Preserve the injectable pre-delivery client contract.
       const create = methodOf(raw, "createSession") ?? methodOf(raw, "session");

@@ -70,14 +70,22 @@ async function observe(session: SessionHandle, signal?: AbortSignal) {
   return { events, view, reply, snapshot, ended: events.session(view).status === "ended" };
 }
 
-function controls(session: SessionHandle, tenantId: string): ConversationControls {
+type ReplayHandle = (sessionId: string) => SessionHandle;
+
+function controls(session: SessionHandle, tenantId: string, replay?: ReplayHandle): ConversationControls {
   async function submit(
     message: Parameters<SessionHandle["send"]>[0],
     options: ConversationSendOptions = {},
   ) {
     const policy = options.policy;
     if (policy !== undefined && policy !== "queue" && policy !== "steer") throw new Error("Unknown delivery policy.");
-    const receipt = await session.send(message, {
+    // A keyed HTTP send may refer to a delivery admitted before this handle's cursor.
+    // Read from the beginning on a separate handle. Do not retry the POST, reset a
+    // concurrent reader or assume that a previous reader still has permission.
+    const target = options.idempotencyKey !== undefined && replay && session.state?.streamIndex > 0
+      ? replay(session.id) : session;
+    if (target.id !== session.id) throw new Error("Session changed during submission.");
+    const receipt = await target.send(message, {
       signal: options.signal,
       idempotencyKey: options.idempotencyKey,
       turnPolicy: policy ?? "steer",
@@ -301,11 +309,11 @@ async function* render(session: SessionHandle, opts: EveStreamOptions, tenantId:
   if (result.kind === "completed") yield { type: "result", data: result.value };
 }
 
-export function adaptSession(session: SessionHandle, tenantId: string): EveSession {
+export function adaptSession(session: SessionHandle, tenantId: string, replay?: ReplayHandle): EveSession {
   return {
     id: session.id,
     stream: (opts) => render(session, opts, tenantId),
-    controls: controls(session, tenantId),
+    controls: controls(session, tenantId, replay),
     async end() {
       // Read from the pre-submission cursor. A one-shot control read can run
       // before the local worker journals the accepted end.

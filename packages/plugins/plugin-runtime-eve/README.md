@@ -30,7 +30,7 @@ A one-shot render opens an isolated session and retires it when the stream close
 
 For multi-turn work, use `runtime.sessions.openSession(handle)`, then `session.facet.generate(prompt)` for typed plans or `session.conversation?.send(message)` for an interactive reply. Use `respond` for pending questions and approvals and `cancel(turnId)` for the targeted turn. Cancelling an observation with an abort signal only stops the client read. Resume an authorized session by ID. Closing a session ends it on the service. Disposing an attached runtime only disconnects it.
 
-Use `send(message, { onAccepted })` to record a receipt before reading. For [recovery](../../../docs/specs/059-agent-operations/recovery.md), reauthorize the session, attach by ID and call `conversation.recover?.(receipt)` to read a retained text reply from the service snapshot. The read never resubmits the prompt.
+Use `send(message, { onAccepted })` to record a receipt before reading. For [recovery](../../../docs/specs/059-agent-operations/recovery.md), reauthorize the session, attach by ID and call `conversation.recover?.(receipt)` to read a retained text reply from the service snapshot. The read never resubmits the prompt. A deliberate keyed HTTP send can resolve to an earlier admission. If the original reader has already passed it, the adapter uses a separate reader from the beginning of the same session. This can read more history. Prefer receipt recovery when a completed answer is all you need.
 
 ## Verification
 

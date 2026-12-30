@@ -5,6 +5,7 @@ import { makeOutput, makeSourceRef, type AgentProvider, type ConversationControl
 import { project, type UINode } from "@ever-zero/kit-html";
 import { createDefaultCache, createDocumentApplication, type RenderPlan } from "@ever-zero/runtime";
 import { z } from "zod";
+import { createRecall } from "@ever-zero/plugin-recall";
 
 export const reader = new AsyncLocalStorage<string>();
 export function principal() {
@@ -84,11 +85,26 @@ export function library(sessions: Map<string, ConversationControls>) {
   });
 }
 
+async function preference() {
+  const scope = { application: "guide-local-books", tenant: "local", principal: principal() };
+  const lookup = createRecall({
+    scope,
+    source: { kind: "lexical", notes: [{
+      scope: { ...scope, principal: "reader" }, id: "reader-only",
+      text: "Preferred reference format is magnified print.",
+    }] },
+    allow: owner => owner.principal === principal() && owner.tenant === "local",
+  });
+  const facts = await lookup.search({ query: "reference format", limit: 1 });
+  return facts.some(hit => hit.text.includes("magnified print")) ? "Large print." : "No preference.";
+}
+
 export const localAnswers: AgentProvider = {
   async generate(prompt) {
     const intent = typeof prompt === "string" ? prompt : String(prompt.intent);
     const line = intent.split("\n").findLast(s => s.startsWith("Message: "));
-    const text = line?.includes("garden") ? article[2] : line?.includes("reading room") ? article[0] : "No matching passage.";
+    const text = line === 'Message: "recall-format"' ? await preference()
+      : line?.includes("garden") ? article[2] : line?.includes("reading room") ? article[0] : "No matching passage.";
     return makeOutput({ plan: { type: "text", props: { text } }, schema: z.unknown() });
   },
   async *stream(prompt, opts) { yield { kind: "final", output: await this.generate(prompt, opts) }; },

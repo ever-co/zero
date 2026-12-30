@@ -59,8 +59,11 @@ const model = new MockLanguageModelV4({
     }
     const question = JSON.stringify(options.prompt.findLast(m => m.role === "user")?.content ?? "");
     if (question.includes("slow-library") && !question.includes("steer-library")) {
+      // Steering must arrive before the first text. Leave time for the test client
+      // to observe admission and submit its amendment on a busy worker.
+      const initialDelayInMs = question.includes("slow-library-steering") ? 10000 : 2500;
       return {
-        stream: simulateReadableStream({ initialDelayInMs: 2500, chunkDelayInMs: 750, chunks: [
+        stream: simulateReadableStream({ initialDelayInMs, chunkDelayInMs: 750, chunks: [
           { type: "stream-start", warnings: [] },
           { type: "text-start", id: "p" },
           { type: "text-delta", id: "p", delta: "Reading" },

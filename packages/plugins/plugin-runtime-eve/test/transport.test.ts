@@ -8,7 +8,7 @@ const origin = "https://agent.example.org/proxy/eve/v1";
 const plan = { type: "article", props: { title: "Test" } };
 
 function scenario(outcome = "handled", value: unknown = { plan }) {
-  const calls: { path: string; body: Record<string, unknown> }[] = [];
+  const calls: { path: string; body: Record<string, unknown>; start: string | null }[] = [];
   let ended = false;
   let index = 0;
   let stored = "";
@@ -18,7 +18,7 @@ function scenario(outcome = "handled", value: unknown = { plan }) {
     expect(url.pathname.startsWith("/proxy/eve/v1/")).toBe(true);
     const path = url.pathname.slice("/proxy/eve/v1/".length);
     const body = init?.body ? JSON.parse(String(init.body)) : {};
-    calls.push({ path, body });
+    calls.push({ path, body, start: url.searchParams.get("startIndex") });
     if (path === "health") return Response.json({ ok: true, status: "ready", workflowId: "w" });
     if (path === "session") return Response.json({ sessionId: "s1" });
     if (path === "session/s1/end") {
@@ -34,11 +34,19 @@ function scenario(outcome = "handled", value: unknown = { plan }) {
         "x-eve-stream-version": "27", "x-eve-stream-tail-index": "2",
       } });
     }
+    if (outcome === "replay" && stored && body.idempotencyKey === "first") {
+      // The old admission is visible only to a reader starting before the original turn.
+      if (url.searchParams.get("startIndex") !== "0") return Response.json({}, { status: 409 });
+      return new Response(stored, { headers: {
+        "content-type": "application/x-ndjson", "x-eve-session-id": "s1",
+        "x-eve-delivery-id": "d1", "x-eve-stream-version": "27", "x-eve-stream-tail-index": "1",
+      } });
+    }
     const turnId = outcome === "interactive" ? "question-turn" : "t" + index;
     index++;
     const deliveryId = ended ? "close" : "d" + index;
     const scope = { turnId };
-    const chat = outcome === "interactive";
+    const chat = outcome === "interactive" || outcome === "replay";
     const pause = chat && !body.answers;
     const interactionId = "review";
     const facts = [
@@ -168,6 +176,23 @@ describe("installed service transport", () => {
     expect(calls.filter((c) => c.path.endsWith("/end"))).toHaveLength(1);
     await expect(resumed.facet.generate("Closed")).rejects.toThrow("no longer open");
     await runtime.teardown(h);
+  });
+
+  it("replays an earlier keyed admission without rewinding the live reader or posting twice", async () => {
+    const { runtime, ctx, calls } = scenario("replay");
+    const handle = await runtime.boot(ctx);
+    try {
+      const session = await runtime.sessions.openSession(handle);
+      const controls = session.conversation!;
+      const send = () => controls.send("Review this", { idempotencyKey: "first" });
+      const first = await send();
+      expect(first.status).toBe("awaiting-input");
+      expect(await send()).toEqual(first);
+      await controls.send("Next");
+      const messages = calls.filter(c => c.body.message);
+      expect(messages.map(c => c.start)).toEqual(["0", "0", "1"]);
+      expect(messages.map(c => c.body.idempotencyKey)).toEqual(["first", "first", undefined]);
+    } finally { await runtime.teardown(handle); }
   });
 
   it("sends inline files and inspects a paused turn without exposing file references", async () => {

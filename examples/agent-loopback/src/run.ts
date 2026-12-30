@@ -10,7 +10,7 @@ import { makeNativeRuntime, memorySessionStore } from "@ever-zero/runtime-native
 import { localAnswers, principal, reader } from "./library.js";
 import { verifyProtocols } from "./protocols.js";
 import { browserScenario } from "./browser.js";
-import { nativeScenario, scenario } from "./scenario.js";
+import { nativeScenario, scenario, verifyMemory } from "./scenario.js";
 
 import { offerSpecialist } from "./release.js";
 
@@ -116,15 +116,6 @@ async function verifyDelegation(actor: "reader" | "guest") {
   } finally { await runtime.sessions.closeSession(session); }
 }
 
-async function verifyMemory(actor: "reader" | "guest") {
-  const session = await runtime.sessions.openSession(handle);
-  try {
-    assert(session.conversation);
-    const reply = await session.conversation.send("recall-format", { idempotencyKey: "reading-preference" });
-    assert.equal(reply.text, actor === "reader" ? "Large print." : "No preference.");
-  } finally { await runtime.sessions.closeSession(session); }
-}
-
 async function verifyWorkspace() {
   const session = await runtime.sessions.openSession(handle);
   try {
@@ -190,7 +181,7 @@ async function verifySteering() {
   assert.equal(controls.behavior.withdrawal, "turn");
   const signal = AbortSignal.timeout(35_000);
   let receipt: string | undefined;
-  const first = controls.send("slow-library", {
+  const first = controls.send("slow-library-steering", {
     signal, policy: "queue", onAccepted(id) { receipt = id; },
   });
   const reply = await Promise.race([
@@ -290,14 +281,11 @@ try {
   }
   console.log("Delegated a reference lookup to the authorized local model and denied the guest.");
   await verifyProtocols(subject => createHmac("sha256", token).update(subject).digest("base64url"));
+  await verifyMemory(runtime.sessions, handle);
   await reader.run("reader", verifySteering);
   await reader.run("reader", verifyProgress);
   await reader.run("reader", verifyQuestion);
   await reader.run("reader", verifyReader);
-  for (const actor of ["reader", "guest"] as const) {
-    await reader.run(actor, () => verifyMemory(actor));
-  }
-  console.log("Verified private recall for a reader and an empty index for a guest.");
   await reader.run("reader", verifyWorkspace);
   await reader.run("reader", verifyTransfer);
   await reader.run("reader", () => browserScenario(runtime.sessions, handle));

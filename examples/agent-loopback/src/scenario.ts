@@ -20,6 +20,41 @@ const steps = z.array(z.strictObject({
   include: z.array(z.string()).default([]), exclude: z.array(z.string()).default([]),
 })).length(17).parse(JSON.parse(readFileSync(file, "utf8")));
 
+export async function verifyMemory(sessions: SessionFacet, handle: RuntimeHandle) {
+  const { question, cases } = z.strictObject({
+    question: z.string(),
+    cases: z.array(z.strictObject({ actor: z.enum(["reader", "guest"]), answer: z.string() })).length(2),
+  }).parse(JSON.parse(readFileSync(new URL(
+    "../../../docs/specs/064-scoped-recall/reading-preference-v1.json", import.meta.url), "utf8")));
+  for (const { actor, answer } of cases) {
+    await reader.run(actor, async () => {
+      const session = await sessions.openSession(handle);
+      try {
+        const { conversation } = session;
+        assert(conversation);
+        const send = async () => {
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          try {
+            // Exercise the default streaming transport. A caller signal can change its mode.
+            return await Promise.race([
+              conversation.send(question, { idempotencyKey: "reading-preference" }),
+              new Promise<never>((_, reject) => {
+                timer = setTimeout(() => reject(new Error("Reading preference delivery timed out")), 30_000);
+              }),
+            ]);
+          } finally { clearTimeout(timer); }
+        };
+        const reply = await send();
+        assert.equal(reply.text, answer);
+        const repeated = await send();
+        assert.equal(repeated.text, answer);
+        assert.equal(repeated.receipt, reply.receipt);
+      } finally { await sessions.closeSession(session); }
+    });
+  }
+  console.log("Verified private recall, guest isolation and duplicate recovery.");
+}
+
 export async function nativeScenario() {
   const store = memorySessionStore();
   const native = makeNativeRuntime(localAnswers, {
@@ -28,6 +63,7 @@ export async function nativeScenario() {
   const handle = await native.boot({ options: {}, secret: () => undefined });
   try {
     await native.attach(handle);
+    await verifyMemory(native.sessions, handle);
     await scenario(native.sessions, handle);
   } finally {
     await native.teardown(handle);

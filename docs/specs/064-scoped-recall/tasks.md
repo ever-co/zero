@@ -11,3 +11,5 @@
 - [ ] T009 Verify hosted recall against a dedicated seeded test bank with a read-only grant.
 - [x] T010 Verify turn-start recall with the optional service SDK. Recheck binding on revocation and stop duplicate writes using a host-selected receipt store.
 - [x] T011 Match local ranking, scope exclusion, revocation and query bounds on both hosts.
+
+- [x] T012 Run the same private preference and duplicate delivery on both native hosts and the optional service.

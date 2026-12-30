@@ -63,3 +63,9 @@ Back the ledger with a private persistent store in production. The store receive
 Use the same scoped note format for local retrieval in both languages. Admit up to 1,024 notes and validate the owner before indexing text. Keep a private snapshot. Partition on the authenticated application, tenant and principal. A search checks authorization on both sides of ranking. Rebuild the index when the source changes.
 
 Normalize text with Unicode NFKC, lowercase it, extract consecutive runs of letters and numbers and count unique query terms. Score each result by matching terms divided by total query terms. Discard zero scores and break ties in UTF-16 code unit order by ID, including non-BMP identifiers. Keep the requested prefix only. The shared [ranking examples](./ranking-v1.json) cover normalization, scope exclusion and ordering. Unicode classification of newly assigned characters may differ between runtime versions.
+
+## FR-012. A private preference in three hosts
+
+Run the same [reading preference cases](./reading-preference-v1.json) through the native TypeScript runtime, the Rust agent and a local instance of the optional service. The host chooses each reader from an authenticated fixture. Include a single private fact for the first reader and no fact for the guest. Route the exact same question through a fresh session for each person. Repeat the same delivery key to recover the existing answer. A deterministic local provider can only choose between two public phrases. Never echo the original evidence.
+
+Use `pnpm --filter @ever-zero-example/agent-loopback start` after building its dependencies. Use `cargo run --locked --manifest-path rust/agent/Cargo.toml --features recall --example preference` to run the Rust path alone.
