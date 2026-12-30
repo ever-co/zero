@@ -51,6 +51,15 @@ function recordingSpan() {
   return span;
 }
 
+describe("operator selection of separate tool steps", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it.each([undefined, "auto", "separate"])("reads %s only from the host", (value) => {
+    vi.stubEnv("EVER_LOCAL_AI_TOOL_MODE", value);
+    const deps = localDepsFromContext({ agent: { local: { enabled: true, toolMode: "separate" } } });
+    expect(deps.separateToolSelection).toBe(value === "separate" ? true : undefined);
+  });
+});
+
 describe("plugin shape", () => {
   it("provides the AgentProviderRef token (one winner per environment, §32)", () => {
     expect(plugin.name).toBe(PLUGIN_NAME);

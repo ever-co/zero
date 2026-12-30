@@ -77,11 +77,14 @@ import {
   type StreamChunk,
 } from "./stream.js";
 import { toAgentTurn, type AgentTurn } from "./request.js";
+import { separateSelection } from "./separate-selection.js";
 import { callCostUsd, resultCostUsd, streamResultCostUsd, sumCosts } from "./cost.js";
 import type { CallCostFields } from "./cost.js";
 
 /** Host hooks the kernel supplies at boot (least-privilege; never read from ever.yml). */
 export interface AgentDeps {
+  /** Opt in when the local server cannot combine tool selection and the final output grammar. */
+  separateToolSelection?: boolean;
   /** The parsed `agent:` config (config.ts). */
   config: AgentConfig;
   /** By-name handle to the gateway credential (secrets.ts) — resolved lazily, granted at boot. */
@@ -247,6 +250,7 @@ export class AiSdkAgent implements AgentProvider {
       // The trajectory budget bounds the loop so it can never thrash unbounded (§9.1, FR-013).
       stopWhen: toAiStopWhen(turn.stopWhen),
       ...(prepareStep !== undefined ? { prepareStep } : {}),
+      ...(this.deps.separateToolSelection ? separateSelection(turn, tools, onEvent, gate) : {}),
       prompt: this.#composePrompt(turn),
       ...(turn.maxTokens !== undefined ? { maxOutputTokens: turn.maxTokens } : {}),
       ...(turn.seed !== undefined ? { seed: turn.seed } : {}),

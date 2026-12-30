@@ -123,6 +123,9 @@ export function localDepsFromContext(ctx: LocalAgentBootContext): MaybeOfflineDe
     config,
     secret,
     gatewayFactory: localGatewayFactory(config.baseURL),
+    ...(typeof process !== "undefined" && process.env?.EVER_LOCAL_AI_TOOL_MODE === "separate"
+      ? { separateToolSelection: true }
+      : {}),
     mode: resolveLocalMode(ctx),
     ...(startSpan ? { startSpan } : {}),
     ...(ctx.gate ? { gate: ctx.gate } : {}),

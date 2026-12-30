@@ -129,6 +129,19 @@ As a developer standing up a new Ever Zero site, I want the framework to ship a 
 - **Offline (creds-free) provider (`OfflineAgent`)**: The deterministic, credential-free implementation of `AgentProvider` that synthesizes a schema-valid DEV/OFFLINE Output from the kit `outputSchema` (issue-driven fill + the shared validate boundary), labels it `meta.offline = true` + an offline provenance notice, and calls no model/network. Used automatically when no credential is present. Additive entity (FR-024/FR-027, NFR-013).
 - **Credential-aware selector (`MaybeOfflineAgent`)**: The kernel-bound `AgentProvider` that probes the credential once (memoized) and delegates to the real `AiSdkAgent` (credential present) or the `OfflineAgent` (credential absent), honoring the `mode` boot option and `EVER_AGENT_OFFLINE` env override. Additive entity (FR-025/FR-026).
 
+### Separate local tool selection
+
+Some local engines produce only the final JSON when a request contains both tools and
+a response schema. An operator can opt into two steps with
+`EVER_LOCAL_AI_TOOL_MODE=separate`. On an eligible turn the first step must choose from
+the gated tools, including an explicit way to answer without reading or editing the project.
+Only that step defers the response schema. The next step uses the original structured
+output and cannot run another tool. Repairs must never repeat an action.
+
+Keep the ordinary path for turns without executable tools, one-step budgets, caller-defined
+step policies, stop tools and name collisions. Use the existing tool gate for every choice.
+The default provider behavior stays unchanged.
+
 ## Out of Scope
 
 - Alternative `AgentProvider` adapters — LangGraph / durable human-in-loop, Mastra, LlamaIndex, and direct vendor SDKs (each a later plugin behind the same interface).

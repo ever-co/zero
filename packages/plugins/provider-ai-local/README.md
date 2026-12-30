@@ -9,6 +9,22 @@ AgentProvider wins per environment** (§32), so selecting `provider-ai-local` by
 default with **no edit to `@ever-zero/core` or any other plugin** (FR-010, NFR-004). It is the true OSS
 inference path: it runs **creds-free**, talks only to a **local** server, and is **never marked up**.
 
+## When a local model answers without using a tool
+
+Some local servers always produce the final JSON if a request also offers tools.
+For these servers, set `EVER_LOCAL_AI_TOOL_MODE=separate` in the environment
+that starts Zero. Leave it unset for normal operation.
+
+The first request asks the model to choose an action or `answer-directly`.
+That choice reads and changes nothing. The same permission checks apply to
+every action. The next request receives the result and produces the structured
+reply. Even an ordinary question can cost two local calls when tools are available.
+This mode supports one batch of actions per turn. Leave it off for workflows
+that require several successive tool decisions.
+
+The normal path still handles turns without tools, a one-step budget, stop
+tools, a custom step policy or a tool already named `answer-directly`.
+
 ## Why it satisfies the OSS-only-defaults rule
 
 - **No credentials required.** A local server needs no API key; this provider is constructible and
