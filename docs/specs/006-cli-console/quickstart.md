@@ -70,7 +70,10 @@ With a provider that supports tools, enter this in an initialized project with n
 
 > Create a home page using create-page with slug "index", title "Garden walks" and body "Meet at the lake."
 
-In prompt mode, check the proposed diff and press `y` to allow the write or `n` to decline.
+The console tells the provider to use the slug `index` for the home page.
+Check the proposed path as well as the text. A slug such as `garden-walks`
+would create a separate page at `/garden-walks`.
+In prompt mode, press `y` to allow the write or `n` to decline.
 The title and optional one-line body must be plain text from this prompt.
 The tool creates `content/index.md` and refuses to replace an existing page.
 The automatic loopback preview shows the pages created in this session. It reads

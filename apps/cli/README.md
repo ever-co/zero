@@ -23,6 +23,10 @@ type `ever zero …` or `ever 0 …`.
 In PowerShell a bare `0` is a number, so `0 build` is a syntax error there: type `zero build` or
 `ever 0 build`.
 
+With a tool-capable provider, try the [page tool](../../docs/specs/006-cli-console/quickstart.md#try-the-page-tool)
+in the interactive console. For a new home page, check that the proposed
+path is `content/index.md` before approving the write.
+
 ## Runs with no model key (offline provider) — IMPLEMENTED
 
 `0` is **demoable creds-free**: bare `0` opens the console and drives turns even when **no model

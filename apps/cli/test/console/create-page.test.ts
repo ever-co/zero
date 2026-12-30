@@ -6,6 +6,7 @@ import { resolveConsoleSurface } from "../../src/console/console-surface.js";
 import { launchConsole } from "../../src/console/launch.js";
 import type { ToolContext } from "../../src/console/contracts.js";
 import { ToolHost } from "../../src/console/tool-host.js";
+import { gatedToolSet } from "../../src/console/turn-loop.js";
 import { cannedOutput, makeEverRepo, makeTmpDir } from "../fakes.js";
 import { makeFakeStdin, makeFakeStdout } from "./ink-tty.js";
 
@@ -36,6 +37,15 @@ function guard(mode: ToolContext["mode"]) {
 }
 
 describe("create-page through the built-in console surface", () => {
+  it("explains the home route to the provider before a tool call", () => {
+    const host = new ToolHost();
+    const page = surface().find((item) => item.name === "create-page")!;
+    host.mount(page);
+    const tools = gatedToolSet(host, { sessionId: "home", repoRoot: root, mode: "prompt" });
+    expect(tools["create-page"]?.description).toMatch(/home page.*\bindex\b/i);
+    expect(tools["create-page"]?.inputSchema).toBe(page.inputSchema);
+  });
+
   it.each(["read-only", "plan", "prompt"] as const)("leaves the repo alone under %s", async (mode) => {
     const result = await guard(mode)(args);
     expect(result).toEqual({ ok: false, reason: mode === "prompt" ? "ask" : "denied" });

@@ -182,6 +182,7 @@ function consoleToolToGatedToolDef(
   return {
     name: tool.name,
     source: "plugin",
+    ...(tool.description !== undefined ? { description: tool.description } : {}),
     inputSchema: tool.inputSchema as ToolDef["inputSchema"],
     async execute(input: unknown): Promise<unknown> {
       let out = await guarded(input);

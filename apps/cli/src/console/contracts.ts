@@ -219,6 +219,8 @@ export interface ToolContext {
 
 export interface ConsoleTool<Args = unknown, Result = unknown> {
   readonly name: string;
+  /** Guidance for choosing this tool, shown to the provider alongside the input schema. */
+  readonly description?: string;
   readonly source: ConsoleToolSource;
   readonly kind: ConsoleToolKind;
   readonly capabilities: ReadonlyArray<string>;

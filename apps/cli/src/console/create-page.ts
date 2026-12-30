@@ -50,6 +50,7 @@ export function pageDiff(path: string, markdown: string): string {
 export function createPageTool(repoRoot: string): ConsoleTool<PageArgs, { edit: RepoEdit }> {
   return {
     name: "create-page",
+    description: "Create a new page from the supplied text. For the home page (/) always set slug to \"index\".",
     source: "builtin",
     kind: "edit",
     capabilities: ["edit"],
