@@ -47,6 +47,27 @@ agent:
 Defaults: model `ollama/llama3.1`, base URL `http://127.0.0.1:11434/v1` (overridable via
 `EVER_LOCAL_AI_BASE_URL`). No `secretRef` is required; a key-gated local server may name one.
 
+### Match the server's model IDs
+
+By default the request sends `vendor/name`. Check the IDs your local server
+lists at `GET /v1/models`. If it lists `model.one` and rejects
+`local/model.one`, set `agent.local.modelIdFormat` to `name`.
+
+```yaml
+agent:
+  provider: provider-ai-local
+  model: { vendor: local, name: model.one }
+  local:
+    baseURL: http://127.0.0.1:8080/v1
+    modelIdFormat: name
+```
+
+In this mode the provider sends each configured model's exact `name`,
+including any slashes or tags in that field. The same rule applies to
+`agent.routing.fallbacks`. Routing and traces keep the qualified IDs.
+An explicit `vendor/name` selects the default. The format by itself
+does not enable network access.
+
 ## Public API (named exports, `src/index.ts`)
 
 `default` (the `definePlugin` value), `plugin`, `agentProvider`, `localDepsFromContext`,

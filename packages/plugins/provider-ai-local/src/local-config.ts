@@ -44,6 +44,8 @@ export const DEFAULT_LOCAL_MODEL = { vendor: "ollama", name: "llama3.1" } as con
 export interface LocalAgentConfig extends AgentConfig {
   /** The local OpenAI-compatible server base URL the real path routes to (a FIELD; §43). */
   baseURL: string;
+  /** Model ID sent to the server. Routing and traces always use the qualified ID. */
+  modelIdFormat?: "vendor/name" | "name";
 }
 
 /** Read an env var without throwing if `process` is absent (browser/edge-safe). */
@@ -87,7 +89,11 @@ export function parseLocalAgentConfig(raw: unknown): LocalAgentConfig {
     // Default the provider id to this plugin when the block omits it (or carries the wrong one).
     provider: typeof block.provider === "string" ? block.provider : PROVIDER_ID,
   });
-  const localSlice = (block.local ?? {}) as { baseURL?: unknown };
+  const localSlice = (block.local ?? {}) as { baseURL?: unknown; modelIdFormat?: unknown };
+  const { modelIdFormat } = localSlice;
+  if (modelIdFormat !== undefined && modelIdFormat !== "vendor/name" && modelIdFormat !== "name") {
+    throw new TypeError('agent.local.modelIdFormat must be "vendor/name" or "name".');
+  }
   const fromField = typeof localSlice.baseURL === "string" && localSlice.baseURL.trim().length > 0
     ? localSlice.baseURL.trim()
     : undefined;
@@ -98,6 +104,7 @@ export function parseLocalAgentConfig(raw: unknown): LocalAgentConfig {
   return {
     ...base,
     baseURL: fromField ?? fromEnv ?? DEFAULT_LOCAL_BASE_URL,
+    ...(modelIdFormat !== undefined ? { modelIdFormat } : {}),
   };
 }
 
