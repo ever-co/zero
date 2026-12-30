@@ -4,6 +4,12 @@
 
 A release must preserve private pending input, avoid duplicate effects and keep expired sessions unavailable. The application owns the release boundary. Coordinate **all** processes before taking a cut across files. No provider-independent API can automatically discover every writer.
 
+## When a provider defers replay
+
+The optional Eve provider can leave a session active when an earlier provider version owns a stranded run. For example, the 1.32.0 local host can skip automatic replay of work owned by 1.30.0 or 1.31.0. Preserve the journal and original deployment binding. Reconcile accepted receipts and external effects before deciding whether to wait for the next ordinary channel message or the session timeout. An explicit reset is a separate operator decision that can affect conversation history. Never send a synthetic user message to force recovery.
+
+Use a [private view](./views.md) to distinguish a waiting prompt, an active turn and an existing answer. A successful new-session smoke test cannot establish that an old run resumed. Include pre-upgrade receipts in the release drill and record their individual outcomes.
+
 ## Before the release
 
 1. Stop routing new work to the old process and stop schedule ticks, subscriptions and queue consumers. Return a retryable response before accepting a new callback. Drain the operations admitted by this host, including the underlying work behind a detached response. A timeout does not establish that work stopped.

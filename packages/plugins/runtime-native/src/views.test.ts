@@ -12,14 +12,16 @@ it("selects running, settled, failed, waiting, cancelled and cleared deliveries 
   const store = memorySessionStore();
   const scope = () => ({ application: "desk", tenant: "org", principal: "reader" });
   const reader = makeNativeRuntime({ async generate() { throw new Error("failed"); }, async *stream() {} }, { scope, store });
-  const started = Promise.withResolvers<void>();
-  const finish = Promise.withResolvers<void>();
+  let started!: () => void;
+  let finish!: () => void;
+  const ready = new Promise<void>(resolve => { started = resolve; });
+  const resume = new Promise<void>(resolve => { finish = resolve; });
   const runtime = makeNativeRuntime({
     async generate() { throw new Error("unexpected send"); },
     async *stream() {
       yield { kind: "partial", patch: { partialPlan: { type: "text", props: { text: example.preview } } } };
-      started.resolve();
-      await finish.promise;
+      started();
+      await resume;
       yield { kind: "final", output: makeOutput({
         plan: { type: "text", props: { text: example.answer } },
         schema: { "~standard": { version: 1, vendor: "fixture", validate: value => ({ value }) } },
@@ -45,10 +47,10 @@ it("selects running, settled, failed, waiting, cancelled and cleared deliveries 
   check(empty, 0);
   let receipt = "";
   const sending = conversation.send(example.message, { idempotencyKey: "a", onAccepted(id) { receipt = id; } });
-  await started.promise;
+  await ready;
   const selected = () => conversation.inspect!(undefined, { observe: receipt }).then(conversationView);
   const active = await selected();
-  finish.resolve();
+  finish();
   check(active, 1);
   expect(active.byReceipt(receipt)?.text).toBeUndefined();
   expect(active.observation).toEqual({ receipt, status: "running", preview: example.preview, toolCalls: 0 });

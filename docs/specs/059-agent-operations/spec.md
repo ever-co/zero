@@ -12,6 +12,9 @@ An operator can stop a worker, resume outstanding work, inspect an audit record 
 | FR-006 Operations | Export redacted traces, spend, retention events, evaluations and regression fixtures. Support bundles and self-hosted stores. | Trace contains private content, storage migration or partial deployment. |
 | FR-007 Extensions | Offer code, browser, media and reviewable improvement extensions. Gate generated changes through tests and a human-reviewed diff. | An extension tries to bypass policy, publish directly or alter its own gate. |
 | FR-008 Handoff | Transfer a [reviewed excerpt](./transfer.md) between independent private bindings. | Reused permission, replay to another thread, wrong source receipt or ambiguous delivery. |
+| FR-009 Private views | Select retained turns, failures, open prompts and the latest answer from a [single snapshot](./views.md). | Snapshot mutation, changed policy or a cleared turn. |
+| FR-010 Ownership | Resolve the server's admission chain against the exact deliveries in a turn. | Ambiguous receipts, independent batched messages or an edit acting as an opening operation. |
+| FR-011 Delivery state | Keep provisional output and recovered answers separate on each observation. | A stale projection or an unrelated receipt bypasses ownership. |
 
 Experimental harness controls, workspace composition and dynamic context providers require explicit feature detection. No internal provider imports.
 
