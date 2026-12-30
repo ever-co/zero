@@ -53,3 +53,5 @@ The optional callback on `respond(answers, signal, onAccepted)` receives the new
 ## Optional sandbox definition
 
 Use `@ever-zero/plugin-runtime-eve/sandbox` only in a service project with the provider SDK installed. The [binding guide](../../../docs/specs/069-agent-workspace/service.md) covers trusted local use, Docker, the optional Vercel Sandbox and a host-provided environment. A client cannot change an active service's isolation policy.
+
+Import `defineServiceEvaluation` from `@ever-zero/plugin-runtime-eve/evals` in a provider test project. The [evaluation guide](../../../docs/specs/059-agent-operations/evaluations.md) explains the shared gates, optional scores and when to use the session runner instead. Keep provider-native artifacts private.

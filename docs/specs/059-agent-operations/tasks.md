@@ -16,6 +16,12 @@
 
 - [x] T010 Verify [reviewed conversation handoff](./transfer.md) with two languages and two session providers.
 
+- [x] T011 Compare [portable conversation cases](./evaluations.md) across the two native runtimes and a supervised service.
+
+- [x] T012 Exercise private reports, budget checks, failure handling and the optional provider CLI with synthetic questions.
+
+- [ ] T013 Verify scoped remote reporting, expiry, consented live judges and billing reconciliation on an isolated deployment.
+
 ## Verification boundaries
 
 - T001 covers the shared conversational contract, [private file input](./conversation-input.md), session inspection and two runtime paths. Capability checks remain mandatory for optional controls.

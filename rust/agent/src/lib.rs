@@ -2,6 +2,7 @@
 //! All generated responses are untrusted text.
 #![forbid(unsafe_code)]
 
+pub mod evaluations;
 mod files;
 mod interaction;
 mod provider;

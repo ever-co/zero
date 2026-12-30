@@ -35,3 +35,5 @@ The [protocol scenario](../../docs/specs/068-agent-protocols/guide.md) serves tw
 The browser scenario delivers [a private text file](../../docs/specs/058-portable-web/uploads.md) through the service. It checks recovery, denial for another identity and a repeat submission with one accepted attachment descriptor. It uses synthetic evidence only.
 
 The [sandbox example](../../docs/specs/069-agent-workspace/service.md) opens a trusted local JavaScript environment, writes a fixed public library card, reads it through the bounded file selector and returns one matching line. This development environment has unrestricted networking. The fixture accepts no shell commands, URLs or file paths from a caller.
+
+The two session providers each run [three conversation cases](../../docs/specs/059-agent-operations/evaluations.md) including an intentional content regression. Run `pnpm --filter @ever-zero-example/agent-loopback run test:eval` separately to exercise four required gates through the optional provider CLI. This command launches a fresh local server with an ephemeral service principal. It never uses an ordinary reader to access operator endpoints.

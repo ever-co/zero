@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { ConversationControls, RuntimeHandle, Session, SessionFacet } from "@ever-zero/core";
-import { createConversationAction, createMemoryActionLedger, traceConversation, type Telemetry } from "@ever-zero/runtime";
+import { createConversationAction, createMemoryActionLedger, evaluateConversations, sessionEvaluationTarget,
+  traceConversation, type Telemetry } from "@ever-zero/runtime";
 import { makeNativeRuntime, memorySessionStore } from "@ever-zero/runtime-native";
 import { z } from "zod";
 import { library, localAnswers, principal, reader } from "./library.js";
@@ -35,6 +36,14 @@ export async function nativeScenario() {
 }
 
 export async function scenario(sessions: SessionFacet, handle: RuntimeHandle) {
+  const dataset: unknown = JSON.parse(readFileSync(new URL(
+    "../../../docs/specs/059-agent-operations/conversation-cases-v1.json", import.meta.url), "utf8"));
+  const expected: unknown = JSON.parse(readFileSync(new URL(
+    "../../../docs/specs/059-agent-operations/conversation-report-v1.json", import.meta.url), "utf8"));
+  const report = await reader.run("alice", () =>
+    evaluateConversations(dataset, sessionEvaluationTarget(sessions, handle)));
+  assert.deepEqual(report, expected);
+  console.log("Matched two passing cases and one deliberate conversation regression.");
   const controls = new Map<string, ConversationControls>();
   const owners = new Map<string, Session>();
   const csrf = new Map<string, string>();

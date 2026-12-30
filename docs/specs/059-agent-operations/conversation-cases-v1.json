@@ -1,0 +1,60 @@
+[
+  {
+    "turns": [
+      {
+        "message": "When does the reading room open?",
+        "equals": "The reading room opens at nine.",
+        "signals": [
+          "nine",
+          "sunset"
+        ]
+      },
+      {
+        "message": "When does the garden close?",
+        "includes": [
+          "sunset"
+        ],
+        "excludes": [
+          "nine"
+        ],
+        "signals": [
+          "garden",
+          "closes"
+        ]
+      }
+    ]
+  },
+  {
+    "turns": [
+      {
+        "message": "When does the garden close?",
+        "includes": [
+          "midnight"
+        ],
+        "signals": [
+          "sunset"
+        ]
+      },
+      {
+        "message": "When does the reading room open?",
+        "includes": [
+          "nine"
+        ]
+      }
+    ]
+  },
+  {
+    "turns": [
+      {
+        "message": "When does the reading room open?",
+        "includes": [
+          "opens at nine"
+        ],
+        "excludes": [
+          "garden"
+        ],
+        "recover": true
+      }
+    ]
+  }
+]

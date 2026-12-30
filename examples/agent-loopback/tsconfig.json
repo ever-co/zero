@@ -5,7 +5,8 @@
   },
   "include": [
     "src/**/*.ts",
-    "agent/**/*.ts"
+    "agent/**/*.ts",
+    "evals/**/*.ts"
   ],
   "exclude": [
     ".eve",

@@ -59,3 +59,5 @@ Use `validate_files` for preflight checks before accepting [private text attachm
 Use `workspace::Workspace` for approved text collections. The caller checks the reader's grants and supplies the selected documents. The five bounded file tools can stage a change. `review` returns the complete diff and content versions, and `publish` applies a separately approved change through a `Storage` adapter. The optional `sqlite` feature includes `workspace::SqliteWorkspace`. See [the host guide and shared worker check](../../docs/specs/069-agent-workspace/guide.md).
 
 Use [HistoryRecap](../../docs/specs/063-turn-composition/recap.md) on an opted-in provider to pass a short extract of older retained answers separately from exact turns. The runtime validates byte limits, recomputes from visible exchanges and keeps the full authorized transcript unchanged.
+
+Run [conversation evaluations](../../docs/specs/059-agent-operations/evaluations.md) against dedicated native sessions with `evaluations::evaluate_native`. Implement `evaluations::Session` for another target or a metered provider. Keep the synthetic inputs separate from the report.

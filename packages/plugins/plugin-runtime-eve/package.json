@@ -19,6 +19,10 @@
     "./sandbox": {
       "types": "./dist/sandbox.d.ts",
       "default": "./dist/sandbox.js"
+    },
+    "./evals": {
+      "types": "./dist/evals.d.ts",
+      "default": "./dist/evals.js"
     }
   },
   "files": [
@@ -86,6 +90,11 @@
         "types": "./dist/sandbox.d.ts",
         "import": "./dist/sandbox.js",
         "default": "./dist/sandbox.js"
+      },
+      "./evals": {
+        "types": "./dist/evals.d.ts",
+        "import": "./dist/evals.js",
+        "default": "./dist/evals.js"
       }
     }
   }

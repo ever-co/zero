@@ -1198,3 +1198,12 @@ export type {
   ProcessSpawner,
   SpawnedProcess,
 } from "./durable/process-runner.js";
+
+export {
+  conversationArtifacts, evaluateConversations, gradeConversationTurn, parseConversationCases,
+  publishConversationReport, sessionEvaluationTarget,
+} from "./evaluations.js";
+export type {
+  ConversationCase, ConversationReport, ConversationResult, EvaluationFailure,
+  EvaluationSession, EvaluationTarget, EvaluationUsage,
+} from "./evaluations.js";

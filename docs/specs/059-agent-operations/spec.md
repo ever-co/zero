@@ -17,4 +17,4 @@ Experimental harness controls, workspace composition and dynamic context provide
 
 [Private backup and restore](./maintenance.md) · [Telemetry and upgrades](./telemetry.md) · [Reading desk](./reading-desk.md) · [Native composition](../063-turn-composition/guide.md) · [Rust host](../062-rust-agent/usage.md) · [Caller identity](./caller-identity.md) · [Private session input](./conversation-input.md) · [Durable action receipts](./durable-ledger.md) · [Concurrency](./concurrency.md) · [Private progress](./progress.md) · [Reply recovery](./recovery.md) · [Conversation actions](./application.md) · [Delegation](../060-agent-delegation/spec.md)
 
-[Delivery plan](../056-portable-agent-runtime/plan.md) · [Acceptance tasks](./tasks.md)
+[Conversation evaluations](./evaluations.md) · [Delivery plan](../056-portable-agent-runtime/plan.md) · [Acceptance tasks](./tasks.md)
