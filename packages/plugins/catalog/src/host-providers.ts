@@ -46,6 +46,8 @@ function recall(id: string, name: string, credential: string) {
 const providers: readonly HostProvider[] = Object.freeze([
   entry("agent/native", "Native agent", "local", "Supply the model, identity and store. Choose a local model for offline work.",
     ts("runtime-native", "makeNativeRuntime"), rust("Runtime")),
+  entry("model/chat-completions", "Compatible local or hosted chat completions", "host", "Select an explicit compatible endpoint and model. Rust requires a transport. Verify limits before enabling budget approvals.",
+    ts("provider-ai-sdk", "resolveOpenAICompatibleGateway"), rust("chat::ChatCompletions", "chat")),
   entry("agent/eve", "Eve runtime", "host", "Select an attached or supervised service and configure the project separately.",
     ts("plugin-runtime-eve", "createEveRuntime")),
   entry("agent/flue", "Flue runtime", "host", "Configure the optional runtime and the resources available to its project.",

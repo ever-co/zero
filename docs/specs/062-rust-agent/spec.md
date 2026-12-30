@@ -41,3 +41,7 @@ except for `fail`, which returns a provider error. Bind the first occurrence of 
 An unbound recovery alias means an unknown receipt. Check `expect`, optional
 `text`, cumulative provider `calls` and the visible settled `turns` count on
 inspection. The fixture contains synthetic data only.
+
+## Compatible inference
+
+An application may use [chat completions](./chat.md) on an approved route. Keep endpoint configuration outside session data and enforce a bounded tool loop.

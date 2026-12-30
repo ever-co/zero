@@ -7,7 +7,7 @@ Choose the host first. Use a static publisher when the answer comes entirely fro
 | Operation | TypeScript | Rust | Evidence |
 |---|---|---|---|
 | Route, render, negotiate, export | Document application and HTML kit | Document application and 12-component plan subset | [Web contract](../058-portable-web/spec.md) and shared response fixtures |
-| Host a public site with private questions | Native sessions or a bound service session | Local conversation runtime with replaceable text generation | [Library scenario](../059-agent-operations/reading-desk.md) and [browser example](../058-portable-web/application.md) |
+| Host a public site with private questions | Native sessions or a bound service session | Local conversation runtime with replaceable text generation and [compatible chat completions](../062-rust-agent/chat.md) | [Library scenario](../059-agent-operations/reading-desk.md) and [browser example](../058-portable-web/application.md) |
 | Refresh a public page | Memory, SQLite or a host store and two optional CDN adapters | Memory, interoperable SQLite or a host store and a deployment trait | [Conditional publication](../058-portable-web/page-cache.md) and cross-process interruption test |
 | Serve public images and fonts | Asset catalog, responsive images and optional URL adapters | Immutable media catalog, HTTP responses and an image transformation trait | [Public media](../058-portable-web/assets.md) and shared cache and markup fixtures |
 | Stage a public site | File table, directory staging and optional Build Output adapter | Native file table that either publisher can stage | [Static publishing](../058-portable-web/static-files.md) and byte comparison in CI |

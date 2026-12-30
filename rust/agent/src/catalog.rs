@@ -391,7 +391,9 @@ impl Driver<'_> {
                     recap,
                 },
                 observations: &previous,
-                tools_enabled: !catalog.allowed.is_empty() && remaining > 0,
+                tools_enabled: !catalog.allowed.is_empty()
+                    && remaining > 0
+                    && index + 1 < self.binding.steps,
             })?;
             self.check()?;
             let (operation, mut arguments) = match decision {
@@ -399,6 +401,10 @@ impl Driver<'_> {
                 Decision::Search(args) => ("catalog_search", args),
                 Decision::Call(args) => ("catalog_call", args),
             };
+            // No effect if there is no remaining model step to consume its result.
+            if index + 1 == self.binding.steps {
+                return Err(GenerationFailed);
+            }
             let result = if !fits(&arguments, 8192) {
                 arguments = Value::Null;
                 unavailable()

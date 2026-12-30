@@ -1,0 +1,33 @@
+{
+  "model": "desk-small",
+  "question": "When does the east room open?",
+  "room": "east",
+  "answer": "The east room opens at nine.",
+  "calls": [
+    [
+      "find-hours",
+      "catalog_search",
+      {
+        "query": "hours",
+        "limit": 1
+      }
+    ],
+    [
+      "read-hours",
+      "catalog_call",
+      {
+        "name": "desk.hours",
+        "input": {
+          "room": "east"
+        }
+      }
+    ]
+  ],
+  "opening": "09:00",
+  "allowance": 64,
+  "debits": [
+    6,
+    8,
+    7
+  ]
+}

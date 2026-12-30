@@ -93,3 +93,7 @@ Use `sandboxes::manage` with your own `Driver` and `Journal`. The `sqlite` featu
 Use `records::Records` with your own store or enable the SQLite feature for `records::SqliteRecords`. The [record guide](../../docs/specs/073-session-records/guide.md) shows how a Rust worker updates a record created by TypeScript. Each conditional write has its own outcome.
 
 Place `WindowedAgent` on each model route for [token-aware history selection](../../docs/specs/075-model-context/guide.md). Supply a local counter or enable the optional `tokenizer` feature to use `TextEncoding`. The provider enforces the reserved output ceiling.
+
+## Compatible model providers
+
+Enable the optional `chat` feature for [chat completions](../../docs/specs/062-rust-agent/chat.md). Bind one approved transport to each model. The adapter supports bounded text replies, local request measurement and the scoped catalog loop. Transport credentials and network enforcement stay with the host. Budget approvals require separate verification of model limits.

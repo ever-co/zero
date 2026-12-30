@@ -17,3 +17,7 @@ provider replacement, byte limits, a second connection during generation and
 late completion after close.
 
 See the [contract](./spec.md) and [host usage](./usage.md).
+
+- [x] T010 Encode chat completions in Rust and exercise the same [provider exchange](./chat.md) through the installed TypeScript adapter. Cover history, attachments, summaries and replay.
+- [x] T011 Validate a full search and call loop with a running output budget and a per-request input check. Refuse ambiguous calls, truncation, duplicate IDs and invalid usage.
+- [ ] T012 Verify transport identity, model token accounting, cancellation and retention for each live compatible endpoint selected by an operator.

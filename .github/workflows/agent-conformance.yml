@@ -199,7 +199,7 @@ jobs:
           pnpm --filter @ever-zero/plugin-api-accounts test
           cargo +stable test --locked --all-features --manifest-path rust/web/Cargo.toml --test changes -- --ignored
           pnpm --filter '@ever-zero/provider-ai-sdk...' build
-          pnpm --filter @ever-zero/provider-ai-sdk exec vitest run test/step-policy.test.ts test/no-vendor-leak.test.ts
+          pnpm --filter @ever-zero/provider-ai-sdk exec vitest run test/step-policy.test.ts test/chat-protocol.test.ts test/no-vendor-leak.test.ts
           pnpm --filter @ever-zero/queue build
           pnpm --filter @ever-zero/plugin-agent-delegation build
           pnpm --filter @ever-zero/plugin-agent-delegation typecheck

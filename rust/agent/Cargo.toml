@@ -9,6 +9,7 @@ description = "Scoped text conversations and local agent providers for Ever Zero
 [features]
 default = []
 catalog = ["dep:serde_json"]
+chat = ["catalog"]
 tokenizer = ["dep:tiktoken-rs"]
 recall = ["dep:serde_json", "dep:unicode-normalization", "dep:unicode-properties"]
 sqlite = ["dep:rusqlite", "dep:serde_json"]

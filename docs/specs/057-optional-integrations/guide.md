@@ -26,10 +26,11 @@ A host choice connects application code to a package or crate. Browse the choice
 0 integrations plan host/page-cache/sqlite
 ```
 
-The host directory contains 40 choices and 55 language bindings. Use `--host typescript` or `--host rust` to see only the selected binding. The CLI reports the import path or crate, symbol, any required Rust feature and setup guidance. A plan for an unavailable language or an incompatible `--local` request fails. An ID starting with `host/` never runs an installer. Add the selected dependency to the application, configure its binding and supply any live permissions in the host.
+The host directory contains 41 choices and 57 language bindings. Use `--host typescript` or `--host rust` to see only the selected binding. The CLI reports the import path or crate, symbol, any required Rust feature and setup guidance. A plan for an unavailable language or an incompatible `--local` request fails. An ID starting with `host/` never runs an installer. Add the selected dependency to the application, configure its binding and supply any live permissions in the host.
 
 | Task | Starting point | What to check |
 |---|---|---|
+| Generate text and use tools | `host/model/chat-completions` | Select a [compatible endpoint](../062-rust-agent/chat.md) explicitly. Rust receives the host's HTTP transport. |
 | Keep private notes | `host/memory/sqlite`, `host/memory/redis`, `host/memory/blob` | Select a scoped read-write store. Use `host/memory/custom` to supply a driver. |
 | Find earlier evidence | `host/recall/lexical`, `host/recall/hindsight`, `host/recall/mem0`, `host/recall/supermemory` | [Read-only retrieval](../064-scoped-recall/providers.md) requires current grants. For remote search Rust delegates HTTPS to the host. |
 | Run one approved job | `host/sandbox/agentos`, `host/sandbox/e2b`, `host/sandbox/daytona`, `host/sandbox/vercel` | Check the [execution policy](../054-server-sandbox-providers/spec.md) against the chosen TypeScript provider. Client execution has its own policy. |

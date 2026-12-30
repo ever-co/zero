@@ -28,6 +28,11 @@ impl TokenWindow {
             output_tokens,
         })
     }
+    /// Allow a complete positive input count after reserving framing and reply tokens.
+    pub fn fits_input(self, count: u32) -> bool {
+        count > 0 && count <= self.allowance
+    }
+
     pub fn output_tokens(self) -> u32 {
         self.output_tokens
     }

@@ -6,6 +6,8 @@ pub mod cards;
 #[cfg(feature = "catalog")]
 pub mod catalog;
 pub mod channel_documents;
+#[cfg(feature = "chat")]
+pub mod chat;
 pub mod controls;
 pub mod evaluations;
 mod files;
