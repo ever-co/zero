@@ -9,8 +9,8 @@
  * it consumes `AgentProvider.stream`, the SAME seam the runtime uses.
  */
 
-import type { AgentProvider, Delta, ToolSet, ToolDef, StopCondition, StandardSchema, Output } from "@ever-zero/core";
-import { isFinal, resolveStopCondition } from "@ever-zero/core";
+import type { AgentProvider, ToolSet, ToolDef, StopCondition, StandardSchema, Output } from "@ever-zero/core";
+import { resolveStopCondition } from "@ever-zero/core";
 import type { UserInput, TranscriptEntry, ToolContext, ConsoleTool, RepoEdit } from "./contracts.js";
 import type { ToolHost } from "./tool-host.js";
 import {
@@ -97,6 +97,10 @@ export type ConfirmGate = (request: ConfirmRequest) => Promise<boolean>;
 
 /** Optional wiring so a turn hands the console's GATED toolset to the agent (FR-016, §16b.3). */
 export interface TurnOptions {
+  /** Append each committed entry once, including the user input before the provider starts. */
+  readonly onEntry?: (entry: Readonly<TranscriptEntry>) => void;
+  /** Latest plan copy or tool name for the live step. Never includes tool arguments or results. */
+  readonly onLiveStep?: (text: string) => void;
   /** The host whose guard() each contributed tool is wrapped by before the agent may run it. */
   readonly host?: ToolHost;
   /** The active permission/session context the host gates against. */
@@ -292,11 +296,8 @@ export async function scheduleGatedToolCalls(
  * the gate `ask`s on (prompt mode, FR-006/-008) surfaces the Confirm UI and, on the user's approval,
  * RE-RUNS the now-cleared call — the inline approve-a-gated-write UX inside a REAL turn.
  *
- * TODO(M2): mid-stream tool execution stays in the 007 provider-ai-sdk `ToolLoopAgent` behind
- * `AgentProvider.stream` — deferred by design: the `Delta` union (`partial | final`) exposes no
- * tool-call event to demux (the `call → execute-tools → feed-results → repeat` loop runs inside the
- * adapter). The console only assembles the prompt + hands the gated toolset + budget — done here;
- * the deterministic re-render is the runtime's path (003/004).
+ * Tool execution stays in the adapter behind AgentProvider.stream. A tool-call event
+ * reports progress only. Executing it again here would repeat the action.
  */
 export async function runTurn(
   agent: AgentProvider | null,
@@ -307,13 +308,18 @@ export async function runTurn(
   const turnId = `turn-${Date.now()}`;
   const at = new Date().toISOString();
   const userText = input.kind === "prompt" ? input.text : `/${input.name} ${input.args}`;
-  const entries: TranscriptEntry[] = [{ turnId, role: "user", content: userText, at }];
+  const entries: TranscriptEntry[] = [];
+  function append(entry: TranscriptEntry): void {
+    entries.push(entry);
+    opts.onEntry?.(entry);
+  }
+  append({ turnId, role: "user", content: userText, at });
 
   // DEGRADE, never crash: with no resolved agent the console surfaces a clear, vendor-free notice as
   // a system transcript entry — the turn produces no generation, but the loop does not throw (the
   // model vendor appears nowhere; Principle 8). Every console primitive + permission mode is kept.
   if (agent === null) {
-    entries.push({ turnId, role: "system", content: NO_AGENT_NOTICE, at: new Date().toISOString() });
+    append({ turnId, role: "system", content: NO_AGENT_NOTICE, at: new Date().toISOString() });
     return { text: "", entries, finalReached: false, degraded: true };
   }
 
@@ -348,13 +354,22 @@ export async function runTurn(
   const partials: string[] = [];
   let finalOutput: Output | null = null;
   for await (const delta of agent.stream(prompt, genOpts)) {
-    if (isFinal(delta)) {
+    if (delta.kind === "final") {
       finalReached = true;
       finalOutput = delta.output;
       break;
     }
+    if (delta.kind === "tool-call") {
+      opts.onLiveStep?.("Running " + delta.name);
+      continue;
+    }
     const fragment = deltaToText(delta);
-    if (fragment.length > 0) partials.push(fragment);
+    if (fragment.length === 0) continue;
+    partials.push(fragment);
+    const patch = delta.patch;
+    if (patch !== null && typeof patch === "object" && "partialPlan" in patch) {
+      opts.onLiveStep?.(fragment);
+    }
   }
 
   // Prefer the FINAL Output's projected copy as the agent text (the complete plan); fall back to the
@@ -366,6 +381,6 @@ export async function runTurn(
   const reported = finalOutput !== null ? readUsageFromOutput(finalOutput) : undefined;
   const usage: TurnUsage = reported ?? { totalTokens: estimateTokens(text) };
 
-  entries.push({ turnId, role: "agent", content: text, at: new Date().toISOString() });
+  append({ turnId, role: "agent", content: text, at: new Date().toISOString() });
   return { text, entries, finalReached, degraded: false, usage };
 }

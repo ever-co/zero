@@ -20,6 +20,7 @@ import React from "react";
 import { render, type RenderOptions, type Instance } from "ink";
 import * as nodeFs from "node:fs";
 import * as path from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import type { AgentProvider } from "@ever-zero/core";
 import { App, type PendingConfirm } from "./app.js";
 import { newSession, SessionStore } from "./session.js";
@@ -477,13 +478,13 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
     return { kind: "prompt", text: trimmed };
   }
 
-  /** Append a turn's transcript entries into the live render-state container (re-renders). */
-  function appendTurn(result: TurnResult): void {
-    const mapped = result.entries.map((entry: TranscriptEntry) => ({
-      role: entry.role,
-      content: entry.content,
-    }));
-    if (mapped.length > 0) pushEntries(mapped);
+  /** Show the changing end of the plan in the existing live step. Keep the footer in view. */
+  function showLiveStep(text: string): void {
+    const line = stripVTControlCharacters(text).replace(/[\p{Cc}\s]+/gu, " ").trim();
+    if (!line) return;
+    // Sample at most 320 UTF-16 units to keep the last 160 complete code points.
+    const tail = Array.from(line.slice(-320)).slice(-160).join("");
+    setLiveStep(tail.length < line.length ? "…" + tail : line);
   }
 
   /**
@@ -511,6 +512,8 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
       // `requestConfirm` path the handle exposes. Approving grants a standing allow-rule for the edit,
       // so the turn loop re-runs the cleared call and the tool actually runs (no programmatic-only UX).
       const result = await runTurn(opts.agent, session.id, input, {
+        onEntry: ({ role, content }) => pushEntries([{ role, content }]),
+        onLiveStep: showLiveStep,
         host: tools,
         toolCtx: toolCtxFor(),
         confirmGate: async ({ tool, edit }) => {
@@ -526,8 +529,6 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
         },
         ...(submitOpts.stopWhen !== undefined ? { stopWhen: submitOpts.stopWhen } : {}),
       });
-      // Append the produced entries to the live transcript so the Ink tree re-renders (FR-003).
-      appendTurn(result);
       // Accumulate the turn's REAL token/cost usage so the footer's spend updates per turn (NFR-007).
       // `result.usage.totalTokens` is the adapter's reported count (provider-ai-sdk `usage.totalTokens`,
       // agent.ts `#finish`) when present, else a deterministic token estimate over the projected text —

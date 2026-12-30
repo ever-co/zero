@@ -17,9 +17,10 @@
  *   - the non-interactive programmatic `submit` path is preserved (tests/embedders).
  */
 
-import { afterEach, describe, expect, it } from "vitest";
+import { final, partial, toolCall } from "@ever-zero/core";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { launchConsole, type ConsoleHandle } from "../../src/console/launch.js";
-import { makeFakeAgent } from "../fakes.js";
+import { cannedOutput, makeFakeAgent } from "../fakes.js";
 import { makeFakeStdin, makeFakeStdout, flush, type FakeStdin, type FakeStdout } from "./ink-tty.js";
 import type { RenderOptions } from "ink";
 
@@ -123,6 +124,92 @@ afterEach(() => {
 });
 
 describe("interactive console — keystrokes route to submit (real Ink mount, creds-free)", () => {
+  it("acknowledges Enter before the first chunk and replaces live copy without committing it", async () => {
+    const first = Promise.withResolvers<void>();
+    const second = Promise.withResolvers<void>();
+    const finish = Promise.withResolvers<void>();
+    const { handle, stdin, stdout } = mount({
+      agent: {
+        ...makeFakeAgent(),
+        async *stream() {
+          await first.promise;
+          yield partial({ partialPlan: { type: "Text", props: { text: "River path" } } });
+          await second.promise;
+          yield partial({ partialPlan: { type: "Text", props: { text: "Forest trail" } } });
+          yield partial({ toolCall: { tool: "lookup", args: "private input" } });
+          yield partial({ toolResult: { tool: "lookup", result: "private result" } });
+          await finish.promise;
+          yield final(cannedOutput("Nearby walks"));
+        },
+      },
+    });
+    const frame = () => plain(stdout.lastFrame());
+    const ready = (text: string) => vi.waitFor(() => expect(frame()).toContain(text), { interval: 10 });
+    const start = handle.transcript().length;
+    const user = { role: "user", content: "Show trails" };
+    try {
+      await flush();
+      stdin.write(user.content);
+      await ready(user.content);
+      await flush();
+      stdin.write("\r");
+      await ready("thinking");
+      expect(frame()).toContain("user: Show trails");
+      expect(handle.transcript().slice(start)).toEqual([user]);
+      first.resolve();
+      await ready("River path");
+      second.resolve();
+      await ready("Forest trail");
+      expect(frame()).not.toContain("River path");
+      expect(allText(stdout)).not.toContain("private");
+      expect(handle.transcript().slice(start)).toEqual([user]);
+      expect(handle.footer().previewUrl).toBeNull();
+      finish.resolve();
+      await ready("Nearby walks");
+      expect(frame()).not.toContain("Forest trail");
+      expect(handle.transcript().slice(start)).toEqual([user, { role: "agent", content: "Nearby walks" }]);
+    } finally {
+      first.resolve();
+      second.resolve();
+      finish.resolve();
+    }
+  });
+
+  it("shows a tool name and a bounded plain-text draft, then clears both on failure", async () => {
+    const resume = Promise.withResolvers<void>();
+    const fail = Promise.withResolvers<void>();
+    const draft = "discard this " + "x".repeat(155) + "\n\u001b[31m🗺 end\u001b[0m";
+    const { handle, stdout } = mount({
+      agent: {
+        ...makeFakeAgent(),
+        async *stream() {
+          yield toolCall("readContent");
+          await resume.promise;
+          yield partial({ partialPlan: { type: "Text", props: { text: draft } } });
+          await fail.promise;
+          throw new Error("provider interrupted");
+        },
+      },
+    });
+    const start = handle.transcript().length;
+    const turn = handle.submitLine("Find walks");
+    const rejected = expect(turn).rejects.toThrow("provider interrupted");
+    try {
+      await vi.waitFor(() => expect(plain(stdout.lastFrame())).toContain("Running readContent"));
+      stdout.columns = 200;
+      resume.resolve();
+      await vi.waitFor(() => expect(plain(stdout.lastFrame())).toContain("🗺 end"));
+      expect(plain(stdout.lastFrame())).not.toMatch(/discard this|Running readContent|\uFFFD/);
+      expect(stdout.lastFrame()).not.toContain("\u001b[31m🗺");
+    } finally {
+      resume.resolve();
+      fail.resolve();
+      await rejected;
+    }
+    await vi.waitFor(() => expect(plain(stdout.lastFrame())).not.toContain("🗺 end"));
+    expect(handle.transcript().slice(start)).toEqual([{ role: "user", content: "Find walks" }]);
+  });
+
   it("a TYPED line + Enter routes through useInput to submit and appends user+agent to the transcript", async () => {
     const { handle, stdin } = mount();
     await flush();
