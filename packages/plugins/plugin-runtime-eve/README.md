@@ -1,6 +1,6 @@
 # @ever-zero/plugin-runtime-eve
 
-The optional Eve service provider implements `AgentRuntimeRef` (035, 043, 056). It uses the public service client, installed as an optional peer. The development dependency pins the compatibility suite to 1.31.0. No provider SDK is required by core.
+The optional Eve service provider implements `AgentRuntimeRef` (035, 043, 056). It uses the public service client, installed as an optional peer. The development dependency pins the compatibility suite to 1.32.0. No provider SDK is required by core.
 
 ## Select the provider
 
