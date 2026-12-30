@@ -87,7 +87,7 @@ it("checks provider inventory without activating unreviewed content or exposing 
 it("keeps all host plans separate from project installers and service setup", async () => {
   const launch = vi.fn(async () => 0);
   const items = listHostProviders();
-  expect(items).toHaveLength(42);
+  expect(items).toHaveLength(43);
   expect(new Set(items.map(item => item.id)).size).toBe(items.length);
   for (const item of items) {
     expect(item.id).toMatch(/^host\/[a-z-]+\/[a-z0-9-]+$/);
@@ -127,5 +127,9 @@ it("narrows concrete and application-supplied bindings without widening capabili
   }]);
   expect(listHostProviders("sandbox", { host: "rust", local: true })).toEqual([]);
   expect(listHostProviders("sandboxes.invalid")).toEqual([]);
+  expect(listHostProviders("sandbox-session/daytona")[0]?.bindings).toEqual([
+    { host: "typescript", module: "@ever-zero/plugin-sandbox-daytona/sessions", symbol: "createDaytonaSessions" },
+  ]);
+  expect(() => planIntegration("host/sandbox-session/daytona", { local: true })).toThrow();
   expect(listHostProviders("sandbox-session/e2b")[0]?.bindings[0]?.module).toBe("@ever-zero/plugin-sandbox-e2b/sessions");
 });

@@ -91,6 +91,8 @@ const providers: readonly HostProvider[] = Object.freeze([
     ts("plugin-sandbox-daytona", "createDaytonaSandboxProvider")),
   entry("sandbox-session/e2b", "E2B persistent sandbox", "network", "Supply a placement journal, account, credential resolver and retention period.",
     ts("plugin-sandbox-e2b/sessions", "createE2BSessions")),
+  entry("sandbox-session/daytona", "Daytona persistent files", "network", "Bind an approved CPU-only Linux template and a dedicated organization. Verify strict networking and lifetime. File access only.",
+    ts("plugin-sandbox-daytona/sessions", "createDaytonaSessions")),
   contract("sandbox-session/custom", "Persistent sandbox driver", "Implement the lifecycle driver and placement journal. Require idempotent provisioning and exact lookup.",
     ts("sandbox-hosted/sessions", "sandboxSessions"), rust("sandboxes::manage")),
   entry("service-sandbox/docker", "Docker service sandbox", "host", "Choose docker and a reviewed image in the Eve provider project. Supply the container host.",

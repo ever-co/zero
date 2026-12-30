@@ -6,3 +6,5 @@
 - [x] T004 Exercise the public service lifecycle, build templates and session callbacks without a live account.
 - [x] T006 Run the full native driver lifecycle including recovery, expiry and unavailable transport.
 - [ ] T005 Verify remote creation, suspension, retained files, provider network denial and shutdown on each selected hosted target. Confirm cleanup and retention policy separately.
+
+- [x] T007 Bind [file-only sessions](./daytona.md) to a second SDK. Verify lost create responses, owner checks, retention, stopped and resumed files, stream limits and denied execution.

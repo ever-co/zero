@@ -2,6 +2,8 @@
 
 Use this lifecycle for a private workspace that survives multiple turns. A build artifact seeds a new workspace. A placement represents a single live generation, including time spent suspended. A connection belongs to just one client. Use the existing [single-job adapters](../057-optional-integrations/guide.md) for a disposable checked artifact.
 
+Use the optional [Daytona file workspace](./daytona.md) for private files across a stop and restart without granting shell access. Choose the E2B driver below when the application separately authorizes process execution.
+
 ## Independent TypeScript host
 
 Install the shared journal and your chosen driver. The following example uses the optional E2B provider. The host supplies a private SQLite connection, a secret resolver and a scope from its authorization layer.

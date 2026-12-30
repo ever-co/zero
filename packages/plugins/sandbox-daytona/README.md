@@ -2,6 +2,10 @@
 
 Optional Daytona backend for the Ever Zero server sandbox (054, 057 FR-005). The plugin registers `ever.sandbox` and `ever.sandbox.daytona`. Its SDK loads on the first provisioned run.
 
+## Persistent files
+
+Import `createDaytonaSessions` from the separate [file-only entry](../../../docs/specs/072-sandbox-sessions/daytona.md) at `@ever-zero/plugin-sandbox-daytona/sessions`. It loads the SDK on import and opens a client only for an authorized operation. It can stop compute and resume access to the same private files. It grants no command execution. A stopped workspace is retained until its fixed expiry. Verify the account policy with an isolated deployment first.
+
 ## Use
 
 Install the plugin in the host, enable it in the project and provide `DAYTONA_API_KEY` by name. Keep the key outside the data repo.

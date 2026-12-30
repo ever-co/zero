@@ -27,3 +27,5 @@ Provider registration and local tests require no account. Test cross-process own
 A Rust host must be able to run the same lifecycle with a host-supplied driver and connection type, without a JavaScript process or a required network library. Bound each operation by both the transport deadline and the journal lease. Drop a late connection. An interrupted attach could have woken the machine, so a later idle request must still be able to suspend it. A service start may wait for a competing owner claim. A keyed start can allocate after confirming expiry. Resume must never take this path.
 
 [Host guide](./guide.md) · [Acceptance tasks](./tasks.md)
+
+[FR-007 to FR-009](./daytona.md) define a file-only driver with cold snapshots, bounded retention and exact recovery.
