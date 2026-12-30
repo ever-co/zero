@@ -35,6 +35,8 @@ let turn = view.by_receipt(receipt);
 
 The native host admits one opening delivery plus its optional corrections. The web action can read one operation by its original key in a single storage load. Key hashes and interaction prerequisites stay inside the host. A borrowed turn can outlive changes to storage, so take a fresh view for the next request.
 
+Use the [receipt check](./receipt-check.md) when comparing two authorized snapshots during a release. One view can describe the current owner. It cannot establish whether an externally recorded delivery is missing.
+
 ## Verification
 
 Run the [same state sequence](./views-v1.json) with each native host. Query during generation, while waiting for input, after failure and after clearing. Verify that an earlier snapshot is unchanged. Check correction ownership, duplicate admissions and a provider batch independently. Count loads during a browser observation and confirm that a completed plan, a provisional preview and a pending prompt cannot be confused.

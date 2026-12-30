@@ -351,6 +351,8 @@ fn writer_loss_never_restarts_admitted_work() {
         |_: Turn<'_>| panic!("uncertain effect repeated"),
         SqliteStore::open_shared(&file).unwrap(),
     );
+    use ever_zero_agent::{ReceiptCheck, compare_receipts};
+    let prior = host.view(&owner(), s).unwrap();
     let turn = host.operation_view(&owner(), s, "first").unwrap().unwrap();
     assert_eq!(turn.turn_id, id);
     assert_eq!(turn.status, ProgressStatus::Running);
@@ -362,6 +364,11 @@ fn writer_loss_never_restarts_admitted_work() {
     assert!(host.recover(&owner(), s, &id).unwrap().is_none());
     assert_eq!(host.cancel(&owner(), s, "other"), Err(Error::Stale));
     host.cancel(&owner(), s, &id).unwrap();
+    let after = host.view(&owner(), s).unwrap();
+    assert_eq!(
+        compare_receipts(&prior, &after, &[&id]),
+        vec![ReceiptCheck::Settled]
+    );
     let settled = host.send(&owner(), s, &f.opening, "first").unwrap();
     assert_eq!(settled.status, Status::Cancelled);
     assert_eq!(settled.receipt, id);

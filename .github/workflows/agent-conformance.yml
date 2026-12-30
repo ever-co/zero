@@ -37,6 +37,8 @@ on:
       - "docs/specs/074-turn-steering/**"
       - "docs/specs/075-model-context/**"
       - "packages/core/test/context-window.test.ts"
+      - "packages/core/test/receipt-check.test.ts"
+      - "docs/specs/059-agent-operations/receipt-check-v1.json"
       - "packages/plugins/runtime-native/**"
       - "packages/plugins/provider-ai-sdk/**"
       - "packages/core/src/agent/**"
@@ -100,6 +102,8 @@ on:
       - "docs/specs/074-turn-steering/**"
       - "docs/specs/075-model-context/**"
       - "packages/core/test/context-window.test.ts"
+      - "packages/core/test/receipt-check.test.ts"
+      - "docs/specs/059-agent-operations/receipt-check-v1.json"
       - "packages/plugins/runtime-native/**"
       - "packages/plugins/provider-ai-sdk/**"
       - "packages/core/src/agent/**"
@@ -189,7 +193,7 @@ jobs:
           pnpm --filter @ever-zero/runtime exec vitest run test/evaluations.test.ts test/action-form.test.ts test/uploads.test.ts
           cargo +stable test --locked --manifest-path rust/web/Cargo.toml --features conversation --test forms --test uploads --test conversation
           pnpm --filter @ever-zero-example/portable-app smoke
-          pnpm --filter @ever-zero/core exec vitest run test/context-window.test.ts
+          pnpm --filter @ever-zero/core exec vitest run test/context-window.test.ts test/receipt-check.test.ts
           pnpm --filter @ever-zero/runtime-native test
           pnpm --filter @ever-zero/plugin-agent-protocols typecheck
           pnpm --filter @ever-zero/plugin-agent-protocols test

@@ -15,6 +15,8 @@ An operator can stop a worker, resume outstanding work, inspect an audit record 
 | FR-009 Private views | Select retained turns, failures, open prompts and the latest answer from a [single snapshot](./views.md). | Snapshot mutation, changed policy or a cleared turn. |
 | FR-010 Ownership | Resolve the server's admission chain against the exact deliveries in a turn. | Ambiguous receipts, independent batched messages or an edit acting as an opening operation. |
 | FR-011 Delivery state | Keep provisional output and recovered answers separate on each observation. | A stale projection or an unrelated receipt bypasses ownership. |
+| FR-012 Release verification | [Compare accepted deliveries](./receipt-check.md) across two authorized reads without replay. | The report leaks content or calls the provider. |
+| FR-013 Continuity | Separate missing, ambiguous, changed and unfinished work. | Changed membership or a lost terminal answer appears stable. |
 
 Experimental harness controls, workspace composition and dynamic context providers require explicit feature detection. No internal provider imports.
 

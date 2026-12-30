@@ -15,6 +15,8 @@ mod interaction;
 mod provider;
 #[cfg(feature = "recall")]
 pub mod recall;
+mod receipt_check;
+pub use receipt_check::{ReceiptCheck, compare_receipts};
 mod recap;
 pub mod records;
 pub use recap::{Exchange, HistoryRecap};

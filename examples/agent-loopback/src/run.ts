@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createHmac, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { unwrap, type RuntimeCtx } from "@ever-zero/core";
+import { compareReceipts, unwrap, type RuntimeCtx } from "@ever-zero/core";
 import { createTelemetry, type Observation } from "@ever-zero/plugin-telemetry";
 import { createEveRuntime, EVE_SPAN_NAMES } from "@ever-zero/plugin-runtime-eve";
 import { createMemoryActionLedger, traceConversation, transferConversation, type TransferHost } from "@ever-zero/runtime";
@@ -241,8 +241,12 @@ async function verifyProgress() {
     await new Promise(resolve => setTimeout(resolve, 180));
   }
   assert(observed, "expected provisional text from a reattached reader");
-  assert.equal((await session.conversation!.inspect!()).turns.length, 1);
+  const before = await session.conversation!.inspect!();
+  assert.equal(before.turns.length, 1);
+  const fresh = await runtime.sessions.resumeSession(handle, session.id);
+  assert.deepEqual(compareReceipts(before, await fresh.conversation!.inspect!(), [receipt]), ["stable"]);
   await session.conversation!.clear!();
+  assert.deepEqual(compareReceipts(before, await fresh.conversation!.inspect!(), [receipt]), ["missing"]);
   assert.equal((await session.conversation!.progress!(receipt))?.status, "missing");
   assert.equal(await session.conversation!.recover!(receipt), undefined);
   await runtime.sessions.closeSession(session);
@@ -270,6 +274,15 @@ async function verifyQuestion() {
   assert.equal(reply.status, "completed");
   assert.equal(reply.text, "Central selected.");
   const after = await controls.inspect!();
+  // This service allocates another delivery for the answer. Check the exact
+  // group before treating the membership change as an expected continuation.
+  assert.notEqual(reply.receipt, paused.receipt);
+  assert.equal(after.turns.at(-1)?.turnId, view.turns.at(-1)?.turnId);
+  assert.deepEqual(after.turns.at(-1)?.receipts, [paused.receipt, reply.receipt]);
+  assert.deepEqual(compareReceipts(view, after, [paused.receipt, reply.receipt]), ["changed", "unverified"]);
+  const fresh = await runtime.sessions.resumeSession(handle, session.id);
+  assert.deepEqual(compareReceipts(after, await fresh.conversation!.inspect!(), [paused.receipt, reply.receipt]),
+    ["stable", "stable"]);
   assert(after.turns.every(turn => !turn.pending.length && !turn.prompts?.length));
   await runtime.sessions.closeSession(session);
   console.log("Restored a private question and accepted the authorized reader's answer.");

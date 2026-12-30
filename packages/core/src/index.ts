@@ -787,6 +787,7 @@ export type {
   ConversationFile, ConversationFileInfo, InteractionAnswer,
 } from "./runtime/conversation.js";
 export { conversationView, type ConversationView } from "./runtime/view.js";
+export { compareReceipts, type ReceiptCheck } from "./runtime/receipt-check.js";
 export type { ConversationObservation } from "./runtime/conversation.js";
 export { progressCursor } from "./runtime/conversation.js";
 export { describeInteraction, type InteractionPrompt } from "./runtime/prompts.js";

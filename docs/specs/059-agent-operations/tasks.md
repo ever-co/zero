@@ -24,6 +24,8 @@
 
 - [x] T014 Select [private conversation views](./views.md) from one revision in TypeScript and Rust. Test pending input, corrections, overlapping receipts and recovery without another provider read.
 
+- [x] T015 Compare accepted receipts across releases in both hosts. Check the same cases, an interrupted worker and a restored question on the optional service.
+
 ## Verification boundaries
 
 - T001 covers the shared conversational contract, [private file input](./conversation-input.md), session inspection and two runtime paths. Capability checks remain mandatory for optional controls.
