@@ -18,7 +18,7 @@
 import { existsSync } from "node:fs";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -239,13 +239,14 @@ describe("sandbox: additive open options + guards", () => {
     const s = await openSandbox("fixture://does-not-exist");
     opened.push(s);
     expect(existsSync(s.cwd)).toBe(true); // empty tree exists
-    expect(s.cwd.startsWith(tmpdir())).toBe(true);
+    // The fixture is one level below the generated sandbox, itself directly under the OS temp root.
+    expect(resolve(s.cwd, "..", "..")).toBe(resolve(tmpdir()));
   });
 
   it("a custom prefix tags the temp root (still under the OS temp dir)", async () => {
     const s = await openSandbox(ACME, { prefix: "ever-e2e-custom-" });
     opened.push(s);
-    expect(s.cwd.startsWith(tmpdir())).toBe(true);
+    expect(resolve(s.cwd, "..", "..")).toBe(resolve(tmpdir()));
     expect(s.cwd).toContain("ever-e2e-custom-");
     expect(DEFAULT_SANDBOX_PREFIX).toBe("ever-e2e-");
   });

@@ -115,6 +115,8 @@ const HAVE_BACKEND = gitHttpBackendAvailable();
 
 describe.skipIf(!HAVE_BACKEND)(
   'DataPlane against a REAL isomorphic-git + local bare remote (re-audit #13)',
+  // Each test starts several real Git processes, as in the generic provider suite.
+  { timeout: 30_000 },
   () => {
     let root: string;
     let remoteUrl: string;
