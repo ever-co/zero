@@ -73,7 +73,7 @@ A developer or content owner wants to bring Ever Zero to their project with one 
 - **FR-011**: When bare `0` detects an app, the system MUST identify it using framework signals (e.g. `next.config`, `astro.config`, `package.json` dependencies) and MUST report what it detected to the user (§24.7, §71.2).
 - **FR-012**: On detecting an app, the system MUST offer the user a choice among at least three relationships with the existing repo: (a) in-place init, (b) full source migration, and (c) observe traffic only (§24.7, §71.2).
 - **FR-013**: When the user chooses in-place init, the system MUST add a `.ever/` folder and a root `ever.yml` to the SAME repository (§24.7, §71.2).
-- **FR-014**: In-place init MUST leave the user's existing application untouched and MUST NOT delete or modify the existing app's files (§24.7, §71.2).
+- **FR-014**: In-place init MUST leave the user's existing application untouched and MUST NOT delete or modify the existing app's files (§24.7, §71.2). The local Git provider must refuse pre-existing staged changes before writing project files, including on an unborn branch. Untracked files and unstaged edits outside the planned destinations must stay out of the setup commit.
 - **FR-015**: In-place init MUST NOT create a new repository unless the user explicitly asks for one (§24.7).
 - **FR-016**: After in-place init, the system MUST report that Ever Zero now renders alongside the user's existing app (§24.7, §71.2).
 - **FR-017**: The system MUST provide an explicit `0 init` verb that initializes Ever Zero in place in the current repo without scaffolding a new repo, independent of bare-`0` branching (§70.1).

@@ -71,6 +71,11 @@ writer backs `initInPlace()` (used by `0 init` and the detected-app "init in pla
 adds `.ever/` + `ever.yml` to the **current** repo without creating a new repository or touching your
 existing files (FR-013..FR-016).
 
+Run `git diff --cached` before setup in an existing checkout. If you have staged
+changes, commit or unstage them first. Setup stops before writing project files
+so those changes stay out of its commit. Unstaged edits and untracked files
+outside the planned paths can stay where they are.
+
 ## The shared on-ramp engine
 
 `src/onramp/` is the single source of truth for the three on-ramps — `classifyDirectory`,
