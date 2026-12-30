@@ -14,18 +14,12 @@
  */
 
 import { initInPlace } from "create-ever-zero";
+import { IN_PLACE_SUCCESS_REPORT } from "../detected-app.js";
 import { EverCommand } from "../base-command.js";
 import type { CommandContext } from "../kernel-bridge.js";
 import type { VerbResult } from "../contracts.js";
 
-/**
- * The two verbatim in-place success lines (§71.2; contracts/cli-surface.md §3; FR-016). Kept as a
- * named constant so the exact wording lives in one place and the acceptance test can assert it.
- */
-export const IN_PLACE_SUCCESS_REPORT: readonly string[] = [
-  "+ added .ever/ + ever.yml to THIS repo · your app untouched",
-  "✓ Ever Zero now renders alongside what you have",
-];
+export { IN_PLACE_SUCCESS_REPORT };
 
 export default class Init extends EverCommand {
   static override summary = "Initialize Ever Zero in place in the current repo.";

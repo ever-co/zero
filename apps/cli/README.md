@@ -8,6 +8,24 @@
 > see `scripts/oclif-manifest.mjs`), so `0` starts without importing every command module: `0 --version`
 > took 1.7-2.8 s instead of 6-7 s. A development build has no manifest, so new commands appear at once.
 
+Run `0` from an empty folder in an interactive terminal to start guided setup.
+In PowerShell use `zero`. From a source checkout, run `node` with the absolute
+path to `scripts/zero.mjs` while in the empty folder. The prompts collect your
+choices and create a local Git commit in that folder. Ctrl-C during the prompts
+cancels setup before any files are written.
+
+With redirected input or output, or when `CI` is set, the empty-folder command
+prints JSON and leaves the folder unchanged. Run `0 init` for in-place setup
+without prompts. A content-only folder still gets a read-only hint.
+
+In an existing Next.js or Astro app, run `0` (`zero` in PowerShell) in a terminal.
+Choose **a** to add `.ever/` and `ever.yml` in one commit, creating a local Git
+repository if needed. **b** shows how to start a source migration with a separate
+destination. **c** points to `0 shadow --help` for traffic observation from an
+initialized repo. Neither choice starts a migration or contacts an origin.
+Press Enter or Ctrl-C to cancel. In CI or with redirected input or output, you
+get the three choices as JSON and the app stays untouched.
+
 The `0` binary: conventional verbs (oclif) + the teaching commands + the Ink agentic console. It
 carries **no model vendor** — every teaching/loop/why intent reaches the model through the resolved
 `AgentProvider` the kernel hands the runtime (Constitution Principle 8). Nothing here writes code to
