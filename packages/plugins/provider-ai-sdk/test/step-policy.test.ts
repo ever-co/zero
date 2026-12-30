@@ -64,7 +64,7 @@ it("routes each call, gates skill visibility and trims whole tool exchanges with
     const id = "tool-" + count++;
     return {
       content: [{ type: "tool-call" as const, toolName: "catalog_search", toolCallId: id,
-        input: JSON.stringify({ query: id === "tool-0" ? "distance" : "weather" }) }],
+        input: JSON.stringify(id === "tool-0" ? { query: "maps.", limit: 1 } : { query: "weather" }) }],
       finishReason: { unified: "tool-calls" as const, raw: undefined }, usage, warnings: [],
     };
   } });
@@ -115,6 +115,7 @@ it("routes each call, gates skill visibility and trims whole tool exchanges with
   expect(JSON.stringify(first!.prompt)).not.toContain("blocked-instructions");
   expect(JSON.stringify(second!.prompt)).not.toContain("directions-instructions");
   expect(JSON.stringify(second!.prompt)).toContain("maps.distance");
+  expect(JSON.stringify(second!.prompt)).not.toContain("maps.weather");
   expect(answer.doGenerateCalls).toHaveLength(1);
   expect(measured.map(([id]) => id)).toEqual(["default", "default", "private"]);
   expect(measured[0]![1]).toContain("catalog_search");

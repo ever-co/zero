@@ -76,17 +76,45 @@ function asRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
+function ranked(
+  catalog: ReadonlyMap<string, CatalogEntry>, allowed: ReadonlySet<string>, query: string,
+) {
+  const term = query.trim().toLowerCase();
+  const words = term.split(/\s+/);
+  const first = words[0]!;
+  const prefix = first.includes(".") ? first.slice(0, first.indexOf(".")) : undefined;
+  const matches = [];
+  for (const [name, { namespace, usage, tool }] of catalog) {
+    if (!allowed.has(namespace) || (prefix !== undefined && prefix !== namespace)) continue;
+    const description = tool.description ?? "";
+    const text = name + " " + description.toLowerCase();
+    const rank = name === term ? 0
+      : tool.name === term ? 1
+      : namespace === term ? 2
+      : name.startsWith(term) || tool.name.startsWith(term) ? 3
+      : words.every(word => text.includes(word)) ? 4 : -1;
+    if (rank >= 0) matches.push({ rank, hit: { name, description, usage } });
+  }
+  return matches.sort((a, b) => a.rank - b.rank);
+}
+
 function schema(search: boolean) {
   function valid(value: unknown) {
     if (!asRecord(value)) return false;
     return search
-      ? Object.keys(value).length === 1 && Object.hasOwn(value, "query") && bounded(value.query, 96)
+      ? Object.hasOwn(value, "query") && bounded(value.query, 96) &&
+        Object.keys(value).every(k => k === "query" || k === "limit") &&
+        (!Object.hasOwn(value, "limit") || (typeof value.limit === "number" &&
+          Number.isInteger(value.limit) && value.limit >= 1 && value.limit <= 50))
       : Object.keys(value).length === 2 && Object.hasOwn(value, "name") && Object.hasOwn(value, "input") &&
         typeof value.name === "string" && qualified.test(value.name) && asRecord(value.input);
   }
   const definition = () => ({
     type: "object", additionalProperties: false,
-    properties: search ? { query: { type: "string", minLength: 1, maxLength: 96 } }
+    properties: search ? {
+      query: { type: "string", minLength: 1, maxLength: 96 },
+      limit: { type: "integer", minimum: 1, maximum: 50 },
+    }
       : { name: { type: "string", pattern: qualified.source }, input: { type: "object", additionalProperties: true } },
     required: search ? ["query"] : ["name", "input"],
   });
@@ -220,6 +248,9 @@ export async function composeTurn(
           const value = await action(input, check);
           check();
           const data = jsonCopy(value, 16_384);
+          check();
+          // Grant visibility only for entries that made it through the entire response budget.
+          if (kind === "search") for (const hit of data as { name: string }[]) visible.add(hit.name);
           emit(kind, "completed");
           return { ok: true, data };
         } catch {
@@ -230,21 +261,19 @@ export async function composeTurn(
     };
   }
   const tools: ToolSet = {
-    catalog_search: operation("search", async ({ query }, check) => {
+    catalog_search: operation("search", async ({ query, limit = 8 }, check) => {
       const hits = [];
-      const term = String(query).trim().toLowerCase();
-      for (const [name, { namespace, usage, tool }] of catalog) {
-        if (!allowed.has(namespace)) continue;
-        const description = tool.description ?? "";
-        if (!(name + " " + description).toLowerCase().includes(term)) continue;
+      let bytes = 2;
+      for (const { hit } of ranked(catalog, allowed, String(query))) {
         check();
-        const permitted = await policy.authorize(context(), { kind: "discover", name });
+        const permitted = await policy.authorize(context(), { kind: "discover", name: hit.name });
         check();
         if (permitted !== true) continue;
-        hits.push({ name, description, usage });
-        if (hits.length >= 8) break;
+        bytes += (hits.length ? 1 : 0) + Buffer.byteLength(JSON.stringify(hit));
+        if (bytes > 16_384) break;
+        hits.push(hit);
+        if (hits.length === limit) break;
       }
-      for (const hit of hits) visible.add(hit.name);
       return hits;
     }),
     catalog_call: operation("call", async ({ name, input }, check) => {

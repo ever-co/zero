@@ -1,0 +1,34 @@
+{
+  "entries": [
+    ["guide.index","Look up maps and trails"],
+    ["private.map","Confidential trails"],
+    ["atlas.mapping","Plan trips"],
+    ["atlas.map","River trails"],
+    ["map.find","Find a trail"],
+    ["arts.map","Gallery"],
+    ["guide.walk","River maps"],
+    ["atlas.river","Seasonal trail map"],
+    ["catalog_search.sample","Example"]
+  ],
+  "denied": [
+    "private.map"
+  ],
+  "queries": [
+    ["MAP",null,["atlas.map","arts.map","map.find","atlas.mapping","guide.index","guide.walk","atlas.river"]],
+    ["river map",null,["atlas.map","guide.walk","atlas.river"]],
+    ["atlas.",null,["atlas.mapping","atlas.map","atlas.river"]],
+    ["atlas.map",null,["atlas.map","atlas.mapping"]],
+    ["maps",1,["guide.index"]],
+    ["map",2,["atlas.map","arts.map"]],
+    ["private.",null,[]],
+    ["other.",null,[]],
+    ["  CATALOG_SEARCH.sample ",null,["catalog_search.sample"]],
+    ["atlas.river",50,["atlas.river"]],
+    ["atlas. trail",null,["atlas.map","atlas.river"]],
+    ["map",0,"unavailable"],
+    ["map",1.5,"unavailable"],
+    ["map",51,"unavailable"],
+    ["",null,"unavailable"],
+    ["   catalog_call map",null,"catalog_command"]
+  ]
+}

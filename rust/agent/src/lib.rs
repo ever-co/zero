@@ -3,6 +3,8 @@
 #![forbid(unsafe_code)]
 
 pub mod cards;
+#[cfg(feature = "catalog")]
+pub mod catalog;
 pub mod channel_documents;
 pub mod controls;
 pub mod evaluations;

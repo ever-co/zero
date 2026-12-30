@@ -107,6 +107,24 @@ impl<P: AgentProvider, C> AgentProvider for WindowedAgent<P, C>
 where
     C: Fn(&ContextInput<'_>) -> Result<u32, GenerationFailed> + Send + Sync,
 {
+    #[cfg(feature = "catalog")]
+    fn accepts_catalog(&self) -> bool {
+        self.provider.accepts_catalog()
+    }
+
+    #[cfg(feature = "catalog")]
+    fn generate_with_catalog(
+        &self,
+        turn: Turn<'_>,
+        recap: Option<&str>,
+        driver: crate::catalog::Driver<'_>,
+        preview: &mut dyn FnMut(&str) -> Result<(), GenerationFailed>,
+    ) -> Result<String, GenerationFailed> {
+        let (turn, recap) = self.fit(turn, recap)?;
+        self.provider
+            .generate_with_catalog(turn, recap, driver, preview)
+    }
+
     fn accepts_files(&self) -> bool {
         self.provider.accepts_files()
     }

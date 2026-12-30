@@ -16,3 +16,6 @@
 - [x] T012 Check command misuse, leading whitespace, case, search grants, qualified names and operation limits.
 
 - [x] T013 Run [manual compaction](./recap.md#manual-controls) on TypeScript and Rust with the same memory and SQLite scenarios. Check cursor stability, unfinished work, repeated keys, retained replies and correction receipts across workers.
+
+- [x] T014 Run [ranked catalog searches](./catalog.md) in both native hosts with the same names, denied entries, qualified queries, command corrections, limits and byte ceilings. Verify that only returned entries become callable.
+- [x] T015 Exercise a scoped Rust tool loop on a real reservation, including authorization after validation, approval, cancellation during a grant, replay, model routing, step changes and summary windows. Check the default Rust build without catalog dependencies.

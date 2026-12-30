@@ -62,6 +62,8 @@ Use `workspace::Workspace` for approved text collections. The caller checks the 
 
 Use [manual compaction](../../docs/specs/063-turn-composition/recap.md#manual-controls) to forget content before the newest eight settled turns. Set `Runtime::with_context_turns(keep)` to change this count and the maximum exact history. Call `Runtime::compact` explicitly after authorizing the retention change. Both compaction and clearing preserve operation reservations and cursor positions.
 
+Enable the `catalog` feature for [ranked discovery and execution](../../docs/specs/063-turn-composition/catalog.md). Run `cargo run --locked --features catalog --example catalog` to test a scoped read and a guest denial locally. Bind `CatalogAgent` to a step model, or implement `generate_with_catalog` on a provider that can drive the loop. Each new turn checks current grants.
+
 Use [HistoryRecap](../../docs/specs/063-turn-composition/recap.md) on an opted-in provider to pass a short extract of older retained answers separately from exact turns. The runtime validates byte limits, recomputes from visible exchanges and keeps the full authorized transcript unchanged.
 
 Run [conversation evaluations](../../docs/specs/059-agent-operations/evaluations.md) against dedicated native sessions with `evaluations::evaluate_native`. Implement `evaluations::Session` for another target or a metered provider. Keep the synthetic inputs separate from the report.

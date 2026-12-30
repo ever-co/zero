@@ -19,6 +19,22 @@ pub struct GenerationFailed;
 pub trait AgentProvider: Send + Sync {
     fn generate(&self, turn: Turn<'_>) -> Result<String, GenerationFailed>;
 
+    #[cfg(feature = "catalog")]
+    fn accepts_catalog(&self) -> bool {
+        false
+    }
+
+    #[cfg(feature = "catalog")]
+    fn generate_with_catalog(
+        &self,
+        _turn: Turn<'_>,
+        _recap: Option<&str>,
+        _driver: crate::catalog::Driver<'_>,
+        _preview: &mut dyn FnMut(&str) -> Result<(), GenerationFailed>,
+    ) -> Result<String, GenerationFailed> {
+        Err(GenerationFailed)
+    }
+
     /// Called only when the host explicitly enables repeatable text generation.
     /// Check superseded during expensive work to stop an obsolete attempt early.
     /// The runtime independently fences the final result with the stored revision.

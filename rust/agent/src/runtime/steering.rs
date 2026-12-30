@@ -61,6 +61,10 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
         allow: impl Fn(&SteeringContext<'_>) -> bool + Send + Sync + 'static,
     ) -> Result<Self, Error> {
         checked(version, 256)?;
+        #[cfg(feature = "catalog")]
+        if self.catalog.is_some() {
+            return Err(Error::Rejected);
+        }
         if self.policy.is_some() {
             return Err(Error::Rejected);
         }

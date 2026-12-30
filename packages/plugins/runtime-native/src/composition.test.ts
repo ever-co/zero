@@ -1,4 +1,5 @@
 /** 063 FR-001–005. A catalog belongs to one admitted conversation turn. */
+import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { makeOutput, type GenOpts, type ToolSet } from "@ever-zero/core";
 import {
@@ -306,4 +307,55 @@ it("corrects a catalog command without discovering any entries or refunding the 
   });
   const session = await sessions.openSession(handle);
   expect((await session.conversation.send("catalog")).status).toBe("completed");
+});
+
+function named(id: string, description: string, execute: () => unknown): CatalogEntry {
+  const [namespace, name] = id.split(".");
+  const base = entry(namespace!, execute);
+  return { ...base, tool: { ...base.tool, name: name!, description } };
+}
+
+it("ranks only authorized entries and isolates explicit namespaces", async () => {
+  const cases: {
+    entries: [string, string][];
+    denied: string[];
+    queries: [string, number | null, string[] | string][];
+  } = JSON.parse(readFileSync(new URL("../../../../docs/specs/063-turn-composition/catalog-v1.json", import.meta.url), "utf8"));
+  const seen: string[] = [];
+  const { sessions } = launch({
+    maxOperations: 32,
+    select: () => ({ catalog: cases.entries.map(([id, description]) => named(id, description, () => "ok")) }),
+    authorize(_ctx, grant) { seen.push(grant.name); return !cases.denied.includes(grant.name); },
+  }, async tools => {
+    for (const [query, limit, expected] of cases.queries) {
+      seen.length = 0;
+      const result = await tools.catalog_search!.execute!({ query, ...(limit === null ? {} : { limit }) }) as {
+        ok: boolean; data?: { name: string }[]; code?: string;
+      };
+      expect(result.ok, query).toBe(Array.isArray(expected));
+      expect(result.data?.map(hit => hit.name) ?? result.code ?? "unavailable", query).toEqual(expected);
+      if (query.startsWith("atlas.")) expect(seen.every(name => name.startsWith("atlas."))).toBe(true);
+    }
+  });
+  const conversation = (await sessions.openSession(handle)).conversation;
+  expect((await conversation.send("Lookup")).status).toBe("completed");
+});
+
+it("withholds even an authorized name unless it fits in the search response", async () => {
+  const run = vi.fn(() => "ok");
+  const { sessions } = launch({
+    select: () => ({ catalog: Array.from({ length: 40 }, (_, i) =>
+      named("atlas.entry" + i, "界".repeat(384), run)) }),
+    authorize: () => true,
+  }, async tools => {
+    const result = await tools.catalog_search!.execute!({ query: "atlas", limit: 50 }) as {
+      data: { name: string }[];
+    };
+    expect(result.data).toHaveLength(13);
+    const call = (name: string) => tools.catalog_call!.execute!({ name, input: { code: 11 } });
+    expect(await call("atlas.entry13")).toMatchObject({ ok: false });
+    expect(await call("atlas.entry12")).toMatchObject({ ok: true });
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+  expect((await (await sessions.openSession(handle)).conversation.send("lookup")).status).toBe("completed");
 });

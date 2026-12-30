@@ -60,6 +60,25 @@ impl<F> AgentProvider for RoutedAgent<F>
 where
     F: Fn(RouteContext) -> Result<String, GenerationFailed> + Send + Sync,
 {
+    #[cfg(feature = "catalog")]
+    fn accepts_catalog(&self) -> bool {
+        self.providers
+            .values()
+            .all(|provider| provider.accepts_catalog())
+    }
+
+    #[cfg(feature = "catalog")]
+    fn generate_with_catalog(
+        &self,
+        turn: Turn<'_>,
+        recap: Option<&str>,
+        driver: crate::catalog::Driver<'_>,
+        preview: &mut dyn FnMut(&str) -> Result<(), GenerationFailed>,
+    ) -> Result<String, GenerationFailed> {
+        self.route(&turn)?
+            .generate_with_catalog(turn, recap, driver, preview)
+    }
+
     fn accepts_files(&self) -> bool {
         self.providers
             .values()

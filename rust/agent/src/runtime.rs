@@ -212,6 +212,8 @@ pub struct Runtime<P, S> {
     policy: Option<Policy>,
     steering: Option<steering::Policy>,
     lifetime_ms: Option<u64>,
+    #[cfg(feature = "catalog")]
+    catalog: Option<crate::catalog::Binding>,
     max_history_bytes: usize,
     context_turns: usize,
     recap: Option<crate::HistoryRecap>,
@@ -225,10 +227,22 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             policy: None,
             steering: None,
             lifetime_ms: None,
+            #[cfg(feature = "catalog")]
+            catalog: None,
             max_history_bytes: i32::MAX as usize,
             context_turns: DEFAULT_CONTEXT_TURNS,
             recap: None,
         }
+    }
+
+    /// Require an explicitly catalog-aware provider and prohibit repeated effects on correction.
+    #[cfg(feature = "catalog")]
+    pub fn with_catalog(mut self, binding: crate::catalog::Binding) -> Result<Self, Error> {
+        if self.steering.is_some() || !self.provider.accepts_catalog() {
+            return Err(Error::Rejected);
+        }
+        self.catalog = Some(binding);
+        Ok(self)
     }
 
     /// Limit exact history and choose how many settled turns manual compaction
@@ -507,7 +521,7 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
         if revisable {
             return self.generate_draft(scope, session, address, &receipt, recorded);
         }
-        self.generate(address, row, None, recorded, &files)
+        self.generate(scope, session, row, None, recorded, &files)
     }
 
     /// 067 FR-006. Resolve a host operation only inside the current private binding.
@@ -677,7 +691,7 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
         }
         last.state = State::Running;
         self.save(&address, &mut row)?;
-        self.generate(address, row, next, true, &files)
+        self.generate(scope, session, row, next, true, &files)
     }
 
     fn history(&self, row: &SessionRecord) -> (Vec<TranscriptTurn>, Option<String>) {
@@ -717,12 +731,14 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
 
     fn generate(
         &self,
-        address: [u8; 32],
+        scope: &Scope,
+        session: &str,
         mut row: SessionRecord,
         continuation: Option<Continuation>,
         recorded: bool,
         files: &[crate::Attachment],
     ) -> Result<Reply, Error> {
+        let address = scope.key(session)?;
         let turn = row.active().ok_or(Error::Stale)?;
         let receipt = turn.receipt.clone();
         let message = turn.message.clone();
@@ -737,35 +753,60 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
         // No database lock spans the call. A second worker sees the reservation.
         let mut writes = 0;
         let mut lost = None;
-        let result = self.provider.generate_with_recap(
-            Turn {
-                message: &message,
-                continuation: continuation.as_ref(),
-                files,
-                receipt: &receipt,
-                history: &history,
-            },
-            recap.as_deref(),
-            &mut |text| {
-                if lost.is_some() {
-                    return Err(GenerationFailed);
-                }
-                if writes >= 256 || checked(text, REPLY_BYTES).is_err() {
-                    return Ok(());
-                }
-                let active = row.turns.last_mut().ok_or(GenerationFailed)?;
-                if active.preview.as_deref() == Some(text) {
-                    return Ok(());
-                }
-                active.preview = Some(text.to_owned());
-                self.save(&address, &mut row).map_err(|error| {
-                    lost = Some(error);
-                    GenerationFailed
-                })?;
-                writes += 1;
-                Ok(())
-            },
-        );
+        let input = Turn {
+            message: &message,
+            continuation: continuation.as_ref(),
+            files,
+            receipt: &receipt,
+            history: &history,
+        };
+        let mut preview = |text: &str| {
+            if lost.is_some() {
+                return Err(GenerationFailed);
+            }
+            if writes >= 256 || checked(text, REPLY_BYTES).is_err() {
+                return Ok(());
+            }
+            let active = row.turns.last_mut().ok_or(GenerationFailed)?;
+            if active.preview.as_deref() == Some(text) {
+                return Ok(());
+            }
+            active.preview = Some(text.to_owned());
+            self.save(&address, &mut row).map_err(|error| {
+                lost = Some(error);
+                GenerationFailed
+            })?;
+            writes += 1;
+            Ok(())
+        };
+        #[cfg(feature = "catalog")]
+        let result = if let Some(binding) = &self.catalog {
+            let active = || {
+                self.current(&address).is_ok_and(|stored| {
+                    stored
+                        .active()
+                        .is_some_and(|t| t.receipt == receipt && matches!(t.state, State::Running))
+                })
+            };
+            let driver = crate::catalog::Driver {
+                binding,
+                caller: crate::catalog::Caller {
+                    scope,
+                    session,
+                    receipt: &receipt,
+                },
+                active: &active,
+            };
+            self.provider
+                .generate_with_catalog(input, recap.as_deref(), driver, &mut preview)
+        } else {
+            self.provider
+                .generate_with_recap(input, recap.as_deref(), &mut preview)
+        };
+        #[cfg(not(feature = "catalog"))]
+        let result = self
+            .provider
+            .generate_with_recap(input, recap.as_deref(), &mut preview);
         // A failed CAS must fence all later writes, even if the provider ignored it.
         if let Some(error) = lost {
             return Err(error);

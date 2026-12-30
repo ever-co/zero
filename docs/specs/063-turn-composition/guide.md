@@ -38,7 +38,7 @@ const runtime = makeNativeRuntime(agent, {
 
 Here the agent, store, identity resolver, inventory registry, access service and metrics belong to the application. `inventory.distance` is a reviewed `ToolDef` named `distance` with a Standard Schema input validator and an executable function. Bind its downstream data access to the authenticated scope and pass the supplied signal to long operations. Keep descriptions short and public to the permitted audience. Avoid transforms that depend on the caller's object identity.
 
-The inference adapter receives two gated tools when the catalog is nonempty. The model calls `catalog_search` with a keyword to receive up to eight authorized entries. It can then call `catalog_call` with a qualified name and an input object. Both operations consume the shared allowance. Failed validation and denied access yield a generic response. An invocation cannot use a name learned in a previous turn without rediscovering it. A tool can still have completed an effect when its result cannot be delivered. Use application-level deduplication for effects.
+The inference adapter receives two gated tools when the catalog is nonempty. The model calls `catalog_search` with a keyword to receive a [ranked list](./catalog.md) of authorized entries. The default limit is eight. An optional `limit` accepts 1 through 50. It can then call `catalog_call` with a qualified name and an input object. Both operations consume the shared allowance. Failed validation and denied access yield a generic response. An invocation cannot use a name learned in a previous turn without rediscovering it. A tool can still have completed an effect when its result cannot be delivered. Use application-level deduplication for effects.
 
 For a decision before each model call, see [step controls and context limits](./step-control.md). These include the Rust generation router and shared UTF-8 history cases.
 
@@ -48,7 +48,7 @@ For a decision before each model call, see [step controls and context limits](./
 |---|---|
 | Catalog | 128 entries per turn |
 | Names | Two lowercase segments of up to 31 characters each, separated by a period |
-| Search | 96 characters, matches qualified name or description |
+| Search | 96 UTF-16 code units, matches qualified name or description |
 | Operation budget | Default 12, configurable up to 64 per turn |
 | Model step budget | Default 8, configurable up to 64 on adapters supporting bounded steps |
 | Arguments | 8 KiB JSON including the call envelope |

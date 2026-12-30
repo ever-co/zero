@@ -8,6 +8,7 @@ description = "Scoped text conversations and local agent providers for Ever Zero
 
 [features]
 default = []
+catalog = ["dep:serde_json"]
 tokenizer = ["dep:tiktoken-rs"]
 recall = ["dep:serde_json", "dep:unicode-normalization", "dep:unicode-properties"]
 sqlite = ["dep:rusqlite", "dep:serde_json"]
@@ -25,6 +26,10 @@ uuid = { version = "1.30.0", features = ["v4"] }
 [dev-dependencies]
 serde_json = "1.0.157"
 tempfile = "3.27.0"
+
+[[example]]
+name = "catalog"
+required-features = ["catalog"]
 
 [[example]]
 name = "preference"

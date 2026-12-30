@@ -26,3 +26,7 @@ Use this composition mechanism for reviewed, read-only tools or tools that enfor
 ## Catalog commands
 
 **FR-011.** If the first word of a native catalog query names either of the two discovery or execution commands, return a fixed correction before inspecting entries or checking discovery grants. Count the attempt against the operation limit. Do not echo the query or suggest a hidden entry. Qualified tools whose namespace resembles a command remain searchable. Other providers own the names and admission rules of their own built-ins.
+
+## Discovery in both hosts
+
+The [catalog contract](./catalog.md) defines ranking, authorization, byte ceilings and the optional native Rust tool loop.
