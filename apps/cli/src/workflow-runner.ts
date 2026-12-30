@@ -6,7 +6,7 @@
  * `0 workflow` runs those steps DETERMINISTICALLY, in file order, collecting a per-step result. This
  * is distinct from `0 loop` (autonomous, model-driven): a workflow is fixed steps, never a search.
  *
- * Each step is run as a child `0` sub-invocation through the SAME binary (`bin/run.js`) so a step
+ * Each step is run as a child `0` sub-invocation through the same CLI entry point so a step
  * reuses the full verb tree. Execution STOPS at the first failing step (deterministic ordering: a
  * later step may depend on an earlier one). The step runner is injectable so tests drive the
  * outcomes without spawning a real subprocess.
@@ -40,11 +40,17 @@ export interface WorkflowRunResult {
 /** Runs one step (a `0` invocation, token-split) and resolves its exit code. Injectable for tests. */
 export type StepRunner = (argv: string[], cwd: string) => Promise<number>;
 
-/** Resolve the `0` binary entrypoint (`bin/run.js`) next to this module's compiled output. */
-function resolveBinPath(): string {
-  // This file compiles to dist/workflow-runner.js; the bin shim is dist/bin/run.js.
-  const here = path.dirname(fileURLToPath(import.meta.url));
-  return path.join(here, "bin", "run.js");
+/** Keep the checkout's TypeScript loader available even when the child runs in a separate data repo. */
+function cliArgs(): string[] {
+  const file = fileURLToPath(import.meta.url);
+  const ext = path.extname(file);
+  const entry = path.join(path.dirname(file), "bin", "run" + ext);
+  // scripts/zero.mjs loads tsx in-process. Its compiled commands still import workspace source.
+  // Published packages expose JavaScript and do not depend on the checkout's dev tooling.
+  if (ext === ".ts" || import.meta.resolve("@ever-zero/core").endsWith(".ts")) {
+    return ["--import", import.meta.resolve("tsx"), entry];
+  }
+  return [entry];
 }
 
 /**
@@ -54,13 +60,13 @@ function resolveBinPath(): string {
  */
 export const spawnStep: StepRunner = (argv, cwd) =>
   new Promise<number>((resolve) => {
-    const child = spawn(process.execPath, [resolveBinPath(), ...argv], {
+    const child = spawn(process.execPath, [...cliArgs(), ...argv], {
       cwd,
       stdio: "inherit",
       shell: false,
     });
     child.on("error", () => resolve(127));
-    child.on("close", (code) => resolve(code ?? 0));
+    child.on("close", (code) => resolve(code ?? 1));
   });
 
 /**
