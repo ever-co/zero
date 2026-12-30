@@ -311,3 +311,41 @@ fn interrupt_fences_late_inference_on_a_specific_turn() {
     assert_eq!(interrupted.status, Status::Cancelled);
     assert_eq!(host.recover(&owner(), "s", &interrupted.receipt), Ok(None));
 }
+
+#[test]
+fn private_card_authorizes_one_current_interaction() {
+    use ever_zero_agent::cards::{CardContext, private_answer, private_card};
+    let calls = Arc::new(AtomicUsize::new(0));
+    let host = Runtime::new(
+        Provider(calls.clone(), "approval".into()),
+        MemoryStore::default(),
+    )
+    .with_interactions(
+        "v1",
+        60_000,
+        Gate {
+            kind: "approval".into(),
+            mode: "allow".into(),
+            hook: None,
+        },
+    )
+    .unwrap();
+    let user = owner();
+    host.open(&user, "desk").unwrap();
+    host.send(&user, "desk", "report", "one").unwrap();
+    let pending = host.pending(&user, "desk").unwrap().unwrap();
+    let context = CardContext {
+        private: true,
+        route: "reader-v1",
+        now_ms: pending.expires_at_ms - 1,
+    };
+    let button = &private_card(&context, &pending).unwrap().controls[0];
+    let answer = || private_answer(&context, &pending, &button.action, None).unwrap();
+    let reply = host.respond(&user, "desk", &pending.id, answer()).unwrap();
+    assert_eq!(
+        host.respond(&user, "desk", &pending.id, answer()).unwrap(),
+        reply
+    );
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert!(host.pending(&user, "desk").unwrap().is_none());
+}

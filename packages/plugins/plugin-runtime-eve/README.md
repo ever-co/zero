@@ -57,3 +57,7 @@ Use `@ever-zero/plugin-runtime-eve/sandbox` only in a service project with the p
 Import `defineServiceEvaluation` from `@ever-zero/plugin-runtime-eve/evals` in a provider test project. The [evaluation guide](../../../docs/specs/059-agent-operations/evaluations.md) explains the shared gates, optional scores and when to use the session runner instead. Keep provider-native artifacts private.
 
 Use the optional `@ever-zero/plugin-runtime-eve/delegation` entry for [dynamic delegation](../../../docs/specs/060-agent-delegation/routing.md) in a 1.31 service project. Keep the existing session client independent of project-only imports. The service root copy inherits capabilities, so approve that whole environment before offering a child.
+
+## Private Slack controls
+
+The optional `@ever-zero/plugin-runtime-eve/slack` entry requires Eve 1.31.0 or later. In an interaction-card renderer pass the provider card and presentation options to `privateSlackControls`. Embed the returned actions block in the private layout if present. The original route always comes from the provider card. Leave callback authentication and answer admission with the provider. See [private controls](../../../docs/specs/066-conversation-channels/cards.md).

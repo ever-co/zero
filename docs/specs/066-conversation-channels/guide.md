@@ -37,3 +37,7 @@ Configure storage retention to outlast the entire callback and redelivery window
 | Chat SDK with Telegram | Real webhook secret verification and a private message reply with outbound requests intercepted | Confirm webhook registration, bot identity, private sender and account revocation |
 
 Other adapters remain opt-in. Test them individually against [the acceptance checklist](./tasks.md) before enabling traffic. The local runs use generated test credentials and synthetic messages.
+
+## Private interaction cards
+
+Follow [private answer admission](./cards.md) when a host opts into questions or approval actions. The default text handler still reports pending input without forwarding a prompt. Configure the interactive adapter independently. Test actual callback verification and sender authorization before enabling buttons.

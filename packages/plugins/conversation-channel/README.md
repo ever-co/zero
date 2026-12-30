@@ -44,3 +44,7 @@ bot.onSubscribedMessage(handler)
 Use a dedicated authenticated adapter per installation, set the delivery's channel to `adapter.name` and mount the SDK's verified webhook. Confirm the platform workspace or installation matches the configured audience. Reject mismatches before dispatch. Never instantiate handlers from user-supplied message objects. The adapter verifies its own wire protocol. The application controls subscription and platform visibility. Use a shared state adapter when running several workers. There is no automatic subscription or forwarding to a different room.
 
 The [operator guide](../../../docs/specs/066-conversation-channels/guide.md) covers the signed request format, retention, recovery and local checks.
+
+## Private controls
+
+Use `privateCard` with a current pending prompt and a host-owned private binding. After verifying the sender, use `privateAnswer` with a fresh inspection and the same binding to obtain a candidate for `conversation.respond`. Only a host with explicit approval permission should offer this action. See [admission and routes](../../../docs/specs/066-conversation-channels/cards.md) and the [session test](test/cards.test.ts). Neither helper posts or receives network messages.

@@ -2,3 +2,5 @@
 export { createChannelDelivery } from "./delivery.js";
 export type { ChannelAddress, ChannelEvent, ChannelGrant, ChannelOptions, ChannelDelivery, DeliveryStatus } from "./delivery.js";
 export { createSignedChannel, type SignedChannel } from "./webhook.js";
+
+export { privateCard, privateAnswer, type CardControl, type PrivateCard, type CardContext } from "./cards.js";

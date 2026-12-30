@@ -24,6 +24,10 @@
       "types": "./dist/evals.d.ts",
       "default": "./dist/evals.js"
     },
+    "./slack": {
+      "types": "./dist/slack.d.ts",
+      "default": "./dist/slack.js"
+    },
     "./delegation": {
       "types": "./dist/delegation.d.ts",
       "default": "./dist/delegation.js"
@@ -100,7 +104,11 @@
         "import": "./dist/evals.js",
         "default": "./dist/evals.js"
       },
-      "./delegation": {
+      "./slack": {
+      "types": "./dist/slack.d.ts",
+      "default": "./dist/slack.js"
+    },
+    "./delegation": {
         "types": "./dist/delegation.d.ts",
         "import": "./dist/delegation.js",
         "default": "./dist/delegation.js"
