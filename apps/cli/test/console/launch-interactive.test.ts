@@ -17,9 +17,9 @@
  *   - the non-interactive programmatic `submit` path is preserved (tests/embedders).
  */
 
-import { final, partial, toolCall } from "@ever-zero/core";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { launchConsole, type ConsoleHandle } from "../../src/console/launch.js";
+import { final, partial, toolCall } from "@ever-zero/core";
 import { cannedOutput, makeFakeAgent } from "../fakes.js";
 import { makeFakeStdin, makeFakeStdout, flush, type FakeStdin, type FakeStdout } from "./ink-tty.js";
 import type { RenderOptions } from "ink";
@@ -144,7 +144,10 @@ describe("interactive console — keystrokes route to submit (real Ink mount, cr
       },
     });
     const frame = () => plain(stdout.lastFrame());
-    const ready = (text: string) => vi.waitFor(() => expect(frame()).toContain(text), { interval: 10 });
+    const ready = async (text: string) => {
+      await waitForText(stdout, text);
+      expect(frame()).toContain(text);
+    };
     const start = handle.transcript().length;
     const user = { role: "user", content: "Show trails" };
     try {
@@ -195,10 +198,12 @@ describe("interactive console — keystrokes route to submit (real Ink mount, cr
     const turn = handle.submitLine("Find walks");
     const rejected = expect(turn).rejects.toThrow("provider interrupted");
     try {
-      await vi.waitFor(() => expect(plain(stdout.lastFrame())).toContain("Running readContent"));
+      await waitForText(stdout, "Running readContent");
+      expect(plain(stdout.lastFrame())).toContain("Running readContent");
       stdout.columns = 200;
       resume.resolve();
-      await vi.waitFor(() => expect(plain(stdout.lastFrame())).toContain("🗺 end"));
+      await waitForText(stdout, "🗺 end");
+      expect(plain(stdout.lastFrame())).toContain("🗺 end");
       expect(plain(stdout.lastFrame())).not.toMatch(/discard this|Running readContent|\uFFFD/);
       expect(stdout.lastFrame()).not.toContain("\u001b[31m🗺");
     } finally {
@@ -206,7 +211,8 @@ describe("interactive console — keystrokes route to submit (real Ink mount, cr
       fail.resolve();
       await rejected;
     }
-    await vi.waitFor(() => expect(plain(stdout.lastFrame())).not.toContain("🗺 end"));
+    await waitFor(() => !plain(stdout.lastFrame()).includes("🗺 end"));
+    expect(plain(stdout.lastFrame())).not.toContain("🗺 end");
     expect(handle.transcript().slice(start)).toEqual([{ role: "user", content: "Find walks" }]);
   });
 
