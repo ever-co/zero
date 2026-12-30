@@ -9,7 +9,7 @@ import { createCallbackGate } from "./maintenance.js";
 import { composeTurn, type NativeComposition } from "./composition.js";
 import { bindTokenWindow, type TokenWindow, progressCursor, describeInteraction, conversationTextTypes, prepareConversationFiles, runtimeCapabilityProvided, unwrap } from "@ever-zero/core";
 import type {
-  AgentProvider, ConversationControls, ConversationFile, ConversationReply, ConversationSendOptions, GenOpts, InteractionAnswer, Prompt, RuntimeProvider,
+  AgentProvider, ConversationControls, ConversationObservation, ConversationFile, ConversationReply, ConversationSendOptions, GenOpts, InteractionAnswer, Prompt, RuntimeProvider,
   Session, SessionFacet, StandardSchema,
 } from "@ever-zero/core";
 import {
@@ -515,10 +515,22 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
           return enqueue(message, options, files);
         },
       },
-      async inspect(signal) {
+      async inspect(signal, options) {
         signal?.throwIfAborted();
         const row = current();
+        const receipt = options?.observe;
+        let observation: ConversationObservation | undefined;
+        if (receipt !== undefined) {
+          checked(receipt, 512, "receipt");
+          const turn = row.turns.find(t => !t.forgotten && containsReceipt(t, receipt));
+          if (turn?.status === "running") {
+            observation = { receipt, status: "running", preview: turn.progress?.preview, toolCalls: turn.progress?.toolCalls ?? 0 };
+          } else if (turn?.status === "completed") {
+            observation = { receipt, status: "completed", text: turn.text };
+          } else observation = { receipt, status: turn?.status ?? "missing" };
+        }
         return {
+          ...(observation && { observation }),
           ended: false,
           turns: row.turns.filter(t => !t.forgotten).map(t => ({
             turnId: t.receipt, receipts: [t.receipt, ...(t.steering?.edits.map(e => e.receipt) ?? [])], status: t.status,

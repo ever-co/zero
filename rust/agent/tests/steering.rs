@@ -143,6 +143,24 @@ fn exercise<S: SessionStore>(connect: impl Fn() -> S) {
             other.delivery_receipts(&owner, "s", &target).unwrap(),
             receipts
         );
+        let snapshot = other.view(&owner, "s").unwrap();
+        for receipt in &receipts {
+            assert_eq!(snapshot.by_receipt(receipt).unwrap().turn_id, target);
+        }
+        assert!(
+            other
+                .operation_view(&owner, "s", "edit-0")
+                .unwrap()
+                .is_none()
+        );
+        assert_eq!(
+            other
+                .operation_view(&owner, "s", "initial")
+                .unwrap()
+                .unwrap()
+                .receipts,
+            receipts
+        );
         release.send(()).unwrap();
         first.join().unwrap().unwrap()
     });

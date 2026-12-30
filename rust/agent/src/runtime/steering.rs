@@ -24,6 +24,15 @@ pub(super) struct Policy {
 }
 
 impl Policy {
+    pub(super) fn available(&self, turn: &StoredTurn) -> bool {
+        matches!(turn.state, State::Running)
+            && turn.message.len() + 2 <= MESSAGE_BYTES
+            && turn
+                .steering
+                .as_ref()
+                .is_some_and(|draft| draft.policy == self.id && draft.edits.len() < 4)
+    }
+
     pub(super) fn draft(&self, message: &str) -> Draft {
         Draft {
             policy: self.id.clone(),
@@ -34,6 +43,14 @@ impl Policy {
 }
 
 impl StoredTurn {
+    pub(super) fn receipts(&self) -> Vec<String> {
+        let mut receipts = vec![self.receipt.clone()];
+        if let Some(draft) = &self.steering {
+            receipts.extend(draft.edits.iter().map(|edit| edit.receipt.clone()));
+        }
+        receipts
+    }
+
     pub(super) fn edit(&self, key: &[u8; 32]) -> Option<&Edit> {
         self.steering.as_ref()?.edits.iter().find(|e| &e.key == key)
     }
@@ -159,15 +176,9 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             return Ok(false);
         };
         let row = self.current(&scope.key(session)?)?;
-        Ok(row.active().is_some_and(|turn| {
-            turn.receipt == turn_id
-                && matches!(turn.state, State::Running)
-                && turn.message.len() + 2 <= MESSAGE_BYTES
-                && turn
-                    .steering
-                    .as_ref()
-                    .is_some_and(|draft| draft.policy == policy.id && draft.edits.len() < 4)
-        }))
+        Ok(row
+            .active()
+            .is_some_and(|turn| turn.receipt == turn_id && policy.available(turn)))
     }
 
     pub fn delivery_receipts(
@@ -182,11 +193,7 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             .iter()
             .find(|t| t.receipt == turn_id && !matches!(t.state, State::Forgotten))
             .ok_or(Error::Unavailable)?;
-        let mut receipts = vec![turn.receipt.clone()];
-        if let Some(draft) = &turn.steering {
-            receipts.extend(draft.edits.iter().map(|edit| edit.receipt.clone()));
-        }
-        Ok(receipts)
+        Ok(turn.receipts())
     }
 
     pub(super) fn generate_draft(

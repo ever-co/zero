@@ -70,7 +70,7 @@ export function traceConversation(controls: ConversationControls, telemetry?: Te
       mediaTypes: files.mediaTypes,
       send: (message, data, options) => run("sendFiles", () => files.send(message, data, options), delivery),
     } }),
-    ...(controls.inspect && { inspect: signal => run("inspect", () => controls.inspect!(signal), snapshot) }),
+    ...(controls.inspect && { inspect: (...args) => run("inspect", () => controls.inspect!(...args), snapshot) }),
     ...(controls.progress && { progress: (...args) => run("progress", () => controls.progress!(...args)) }),
     ...(controls.recover && { recover: (id, signal) => run("recover", () => controls.recover!(id, signal), delivery) }),
     ...(controls.clear && { clear: () => run("clear", () => controls.clear!()) }),

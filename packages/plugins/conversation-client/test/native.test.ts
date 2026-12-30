@@ -35,6 +35,8 @@ async function setup(pause = false, steering = false) {
   const receipts = new Map<string, string>();
   const access = { actor: "reader", csrf: "verified", origin, grants: ["ask", "ask.view", "ask.respond", "ask.cancel"] };
   const shared = { value: false };
+  const extraRead = vi.fn();
+  const mode: { read: "single" | "legacy" | "foreign" } = { read: "single" };
   const endpoint = createConversationEndpoint({
     url, binding: "desk", action: "ask", steering, ledger: createMemoryActionLedger(),
     authenticate: () => ({ tenantId: "org", principalId: access.actor, grants: access.grants }),
@@ -49,7 +51,17 @@ async function setup(pause = false, steering = false) {
     async resolve(actor): Promise<ConversationControls | undefined> {
       if (actor.principalId !== "reader") return;
       const { conversation } = await runtime.sessions.resumeSession(handle, session.id);
-      if (!shared.value) return conversation;
+      if (!shared.value) return { ...conversation,
+        async inspect(signal, options) {
+          const snapshot = await conversation.inspect!(signal, mode.read === "legacy" ? undefined : options);
+          if (mode.read === "foreign" && snapshot.observation) {
+            return { ...snapshot, observation: { ...snapshot.observation, receipt: "other" } };
+          }
+          return snapshot;
+        },
+        async recover(...args) { extraRead(); return conversation.recover!(...args); },
+        async progress(...args) { extraRead(); return conversation.progress!(...args); },
+      };
       return { ...conversation, async inspect() {
         const view = await conversation.inspect!();
         return { ...view, turns: view.turns.map(t => ({ ...t, receipts: [...t.receipts, "second"] })) };
@@ -66,11 +78,11 @@ async function setup(pause = false, steering = false) {
     },
   });
   const open = () => createConversationStore(transport, { pollMs: 100 });
-  return { access, work, store, session, receipts, transport, open, generate, shared };
+  return { access, work, store, session, receipts, transport, open, generate, shared, extraRead, mode };
 }
 
 it("resumes a single private approval with a fresh store, refuses stale input and rechecks every grant", async () => {
-  const { open, transport, access, receipts, session, store, generate } = await setup();
+  const { open, transport, access, receipts, session, store, generate, extraRead } = await setup();
   const first = open();
   await first.send("private question", operation);
   expect(first.getSnapshot().status).toBe("awaiting-input");
@@ -105,6 +117,7 @@ it("resumes a single private approval with a fresh store, refuses stale input an
   await next.resume(operation);
   await next.respond(answer, "decision");
   expect(next.getSnapshot()).toEqual({ operation, status: "completed", text: "done" });
+  expect(extraRead).not.toHaveBeenCalled();
   expect((await transport.respond!(operation, answer, "decision", signal)).status).toBe("completed");
   await expect(transport.respond!(operation, answer, "new", signal)).rejects.toMatchObject({ code: "conflict" });
   access.grants = [];
@@ -212,3 +225,22 @@ it("does not offer corrections for an ordinary client or an unmounted control", 
     store.close();
   }
 }, 15000);
+
+it("falls back only for a provider that omits observations and refuses a mismatched receipt", async () => {
+  const { open, transport, mode, extraRead, store } = await setup();
+  const client = open();
+  try {
+    await client.send("books", operation);
+    const current = client.getSnapshot();
+    if (current.status !== "awaiting-input") throw new Error("Missing approval");
+    await client.respond({ interactionId: current.prompts[0]!.id, optionId: "approve" }, "decision");
+    expect(client.getSnapshot().status).toBe("completed");
+    const view = () => transport.view!(operation, AbortSignal.timeout(10000));
+    mode.read = "foreign";
+    expect(await view()).toEqual({ status: "missing" });
+    expect(extraRead).not.toHaveBeenCalled();
+    mode.read = "legacy";
+    expect(await view()).toEqual({ status: "completed", text: "done" });
+    expect(extraRead).toHaveBeenCalledOnce();
+  } finally { client.dispose(); store.close(); }
+});

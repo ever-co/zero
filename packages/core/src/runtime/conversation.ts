@@ -33,7 +33,15 @@ export interface ConversationFileInfo {
   readonly size?: number;
 }
 
+/** Optional delivery projection from exactly the revision used by inspect. */
+export type ConversationObservation = { readonly receipt: string } & (
+  | { readonly status: "completed"; readonly text?: string }
+  | { readonly status: "running"; readonly preview?: string; readonly toolCalls: number }
+  | { readonly status: "queued" | "missing" | "awaiting-input" | "failed" | "cancelled" }
+);
+
 export interface ConversationSnapshot {
+  readonly observation?: ConversationObservation;
   readonly ended: boolean;
   readonly turns: readonly {
     readonly turnId: string;
@@ -115,7 +123,7 @@ export interface ConversationControls {
     send(message: string, files: readonly ConversationFile[], options?: ConversationSendOptions): Promise<ConversationReply>;
   };
   /** Private, read-only view. Message and reply content is untrusted. */
-  inspect?(signal?: AbortSignal): Promise<ConversationSnapshot>;
+  inspect?(signal?: AbortSignal, options?: { readonly observe?: string }): Promise<ConversationSnapshot>;
   /** Providers issuing a new receipt should journal it before observing the continued turn. */
   respond(
     answers: readonly InteractionAnswer[],

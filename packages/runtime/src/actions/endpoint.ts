@@ -2,7 +2,7 @@
  * 067 FR-002–004. A browser names a prior operation. The authenticated server
  * resolves the delivery and current turn. No provider session ID crosses the wire.
  */
-import type { ConversationControls, ConversationSnapshot } from "@ever-zero/core";
+import { conversationView, type ConversationControls, type ConversationSnapshot } from "@ever-zero/core";
 import { z } from "zod";
 import { createConversationAction, deliveryKey, type ConversationAction } from "./conversation.js";
 import { createServerAction, type ActionContext } from "./handler.js";
@@ -34,20 +34,8 @@ const refused = { ok: false, reason: "forbidden" } as const;
 const stale = { ok: false, reason: "conflict" } as const;
 
 async function current(controls: ConversationControls, chain: readonly string[]): Promise<Turn | undefined> {
-  const receipt = chain.at(-1)!;
   const snapshot = await controls.inspect?.();
-  const matches = snapshot?.turns.filter(t => t.receipts.includes(receipt));
-  // A continuation can add another delivery to the same turn. Every delivery must
-  // belong to this operation, including the original cause and subsequent answers.
-  const turn = matches?.[0];
-  if (!turn || matches?.length !== 1) return;
-  if (!turn.corrections) return turn.receipts.every(id => chain.includes(id)) ? turn : undefined;
-  // A correction is recorded atomically inside the turn. It never gives ownership
-  // to an edit key or to independent sends batched together by a provider.
-  const { original, edits } = turn.corrections;
-  const owned = [original, ...edits];
-  if (chain.length === 1 && receipt === original && owned.length === turn.receipts.length &&
-      new Set(owned).size === owned.length && owned.every((id, i) => !!id && id === turn.receipts[i])) return turn;
+  return snapshot && conversationView(snapshot).forOperation(chain);
 }
 
 /** Rebuild the public shape. Never pass through provider or tool fields. */
@@ -60,16 +48,21 @@ function prompts(turn: Turn) {
 
 async function view(controls: ConversationControls, chain: readonly string[], steering = false) {
   const receipt = chain.at(-1)!;
-  const turn = await current(controls, chain);
-  if (!turn) return { status: "missing" };
+  const snapshot = await controls.inspect?.(undefined, { observe: receipt });
+  const selected = snapshot && conversationView(snapshot);
+  const turn = selected?.forOperation(chain);
+  const observed = selected?.observation;
+  if (!turn || (observed && (observed.receipt !== receipt || observed.status !== turn.status))) {
+    return { status: "missing" };
+  }
   if (turn.status === "completed") {
-    const reply = await controls.recover?.(receipt);
-    if (reply?.status !== "completed" || reply.receipt !== receipt) return { status: "missing" };
+    const reply = observed ?? await controls.recover?.(receipt);
+    if (reply?.status !== "completed" || reply.receipt !== receipt || typeof reply.text !== "string") return { status: "missing" };
     return { status: "completed", text: reply.text };
   }
   if (turn.status === "awaiting-input") return { status: turn.status, prompts: prompts(turn) };
   if (turn.status !== "running") return { status: turn.status };
-  const progress = await controls.progress?.(receipt);
+  const progress = observed ?? await controls.progress?.(receipt);
   if (progress?.status === "missing") return { status: "missing" };
   return {
     status: "running",

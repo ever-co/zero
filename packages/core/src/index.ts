@@ -786,6 +786,8 @@ export type {
   ConversationBehavior, ConversationControls, ConversationProgress, ConversationReply, ConversationSnapshot, ConversationSendOptions,
   ConversationFile, ConversationFileInfo, InteractionAnswer,
 } from "./runtime/conversation.js";
+export { conversationView, type ConversationView } from "./runtime/view.js";
+export type { ConversationObservation } from "./runtime/conversation.js";
 export { progressCursor } from "./runtime/conversation.js";
 export { describeInteraction, type InteractionPrompt } from "./runtime/prompts.js";
 export { conversationTextTypes, isConversationFilename, prepareConversationFiles } from "./runtime/files.js";

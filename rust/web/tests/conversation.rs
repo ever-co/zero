@@ -323,3 +323,44 @@ fn only_the_opening_operation_controls_a_revisable_turn() {
         assert_eq!(host.inspect(&actor(), "thread").unwrap().turns.len(), 1);
     });
 }
+
+#[test]
+fn view_requires_one_storage_revision() {
+    use ever_zero_agent::{SessionRecord, SessionStore};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    struct Counted<'a>(&'a AtomicUsize, MemoryStore);
+    impl SessionStore for Counted<'_> {
+        fn load(&self, key: &[u8; 32]) -> Result<Option<SessionRecord>, Error> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            self.1.load(key)
+        }
+        fn compare_and_set(
+            &self,
+            key: &[u8; 32],
+            expected: u64,
+            next: &SessionRecord,
+        ) -> Result<bool, Error> {
+            self.1.compare_and_set(key, expected, next)
+        }
+    }
+    let loads = AtomicUsize::new(0);
+    let host = Runtime::new(
+        |_: Turn<'_>| Ok("done".into()),
+        Counted(&loads, MemoryStore::default()),
+    );
+    host.open(&actor(), "thread").unwrap();
+    host.send(&actor(), "thread", "private question", "operation")
+        .unwrap();
+    loads.store(0, Ordering::SeqCst);
+    let visible = View
+        .execute(
+            &auth(View),
+            &host,
+            &actor(),
+            "thread",
+            &serde_json::to_vec(&lookup()).unwrap(),
+        )
+        .unwrap();
+    assert_eq!(visible, json!({"status":"completed","text":"done"}));
+    assert_eq!(loads.load(Ordering::SeqCst), 1);
+}

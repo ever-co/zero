@@ -22,6 +22,8 @@
 
 - [ ] T013 Verify scoped remote reporting, expiry, consented live judges and billing reconciliation on an isolated deployment.
 
+- [x] T014 Select [private conversation views](./views.md) from one revision in TypeScript and Rust. Test pending input, corrections, overlapping receipts and recovery without another provider read.
+
 ## Verification boundaries
 
 - T001 covers the shared conversational contract, [private file input](./conversation-input.md), session inspection and two runtime paths. Capability checks remain mandatory for optional controls.

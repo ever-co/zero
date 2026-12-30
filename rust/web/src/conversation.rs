@@ -3,8 +3,7 @@
 //! Browser controls name an original operation. Only the server can select its turn.
 use crate::actions::{ActionAuthorization, authorize_action};
 use ever_zero_agent::{
-    AgentProvider, Answer, Error, InputKind, Interaction, ProgressStatus, Runtime, Scope,
-    SessionStore, Status,
+    AgentProvider, Answer, Error, ProgressStatus, Runtime, Scope, SessionStore, Status, TurnView,
 };
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -53,25 +52,29 @@ fn error(e: Error) -> u16 {
     }
 }
 
-fn describe(interaction: Interaction) -> Value {
-    let request = interaction.request;
-    let mut prompt = request.prompt;
-    let mut free = false;
-    let choices =
-        |id: &str, label: &str| json!([{"id":id,"label":label},{"id":"deny","label":"Deny"}]);
-    let (kind, options) = match request.kind {
-        InputKind::Approval => ("approval", choices("approve", "Approve")),
-        InputKind::Question { choices } => {
-            free = choices.is_empty();
-            ("question", json!(choices))
-        }
-        InputKind::SignIn { .. } => {
-            prompt = "Sign in through the application to continue.".to_owned();
-            ("sign-in", choices("continue", "Continue"))
-        }
-        InputKind::Budget { .. } => ("budget", choices("continue", "Continue")),
+fn display(turn: Option<&TurnView>) -> Value {
+    let Some(turn) = turn else {
+        return json!({"status":"missing"});
     };
-    json!({"id":interaction.id,"kind":kind,"prompt":prompt,"allowFreeform":free,"options":options})
+    match turn.status {
+        ProgressStatus::Running => {
+            let mut value = json!({"status":"running","canCancel":true});
+            if turn.can_steer {
+                value["canSteer"] = Value::Bool(true);
+            }
+            if let Some(preview) = &turn.preview {
+                value["preview"] = json!(preview);
+            }
+            value
+        }
+        ProgressStatus::AwaitingInput => {
+            json!({"status":"awaiting-input","prompts":turn.prompt.as_slice()})
+        }
+        ProgressStatus::Missing => json!({"status":"missing"}),
+        ProgressStatus::Cancelled => json!({"status":"cancelled"}),
+        ProgressStatus::Failed => json!({"status":"failed"}),
+        ProgressStatus::Completed => json!({"status":"completed","text":turn.text}),
+    }
 }
 
 fn view<P: AgentProvider, S: SessionStore>(
@@ -80,39 +83,8 @@ fn view<P: AgentProvider, S: SessionStore>(
     session: &str,
     id: &str,
 ) -> Result<Value, Error> {
-    let Some(progress) = runtime.progress(scope, session, id, None)? else {
-        return Err(Error::Unavailable);
-    };
-    Ok(match progress.status {
-        ProgressStatus::Running => {
-            let mut value = json!({"status":"running","canCancel":true});
-            if runtime.can_steer(scope, session, id)? {
-                value["canSteer"] = Value::Bool(true);
-            }
-            if let Some(preview) = progress.preview {
-                value["preview"] = Value::String(preview);
-            }
-            value
-        }
-        ProgressStatus::AwaitingInput => {
-            let prompts: Vec<_> = runtime
-                .pending(scope, session)?
-                .filter(|p| p.receipt == id)
-                .map(describe)
-                .into_iter()
-                .collect();
-            json!({"status":"awaiting-input","prompts":prompts})
-        }
-        ProgressStatus::Missing => json!({"status":"missing"}),
-        ProgressStatus::Cancelled => json!({"status":"cancelled"}),
-        ProgressStatus::Failed => json!({"status":"failed"}),
-        ProgressStatus::Completed => {
-            match runtime.recover(scope, session, id)?.and_then(|r| r.text) {
-                Some(text) => json!({"status":"completed","text":text}),
-                None => json!({"status":"missing"}),
-            }
-        }
-    })
+    let snapshot = runtime.view(scope, session)?;
+    Ok(display(snapshot.by_receipt(id)))
 }
 
 impl ConversationAction {
@@ -238,16 +210,18 @@ impl ConversationAction {
         {
             return Err(422);
         }
-        let Some(id) = runtime
+        if self == Self::View {
+            return Ok(display(
+                runtime
+                    .operation_view(scope, session, &key)
+                    .map_err(error)?
+                    .as_ref(),
+            ));
+        }
+        let id = runtime
             .opening_receipt_for(scope, session, &key)
             .map_err(error)?
-        else {
-            return if self == Self::View {
-                Ok(json!({"status":"missing"}))
-            } else {
-                Err(409)
-            };
-        };
+            .ok_or(409u16)?;
         if let Some(input) = correction {
             runtime
                 .steer(

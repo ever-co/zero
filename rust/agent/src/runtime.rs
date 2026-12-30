@@ -1,5 +1,7 @@
 mod steering;
+mod view;
 pub use steering::SteeringContext;
+pub use view::{ConversationPhase, ConversationView, DisplayPrompt, TurnView};
 
 use crate::files::Prepared;
 use crate::interaction::{Policy, now_ms};

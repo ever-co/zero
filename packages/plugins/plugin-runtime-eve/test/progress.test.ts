@@ -18,11 +18,13 @@ const delta = (partId: string, delta: string, kind?: string, owner: object = sco
 });
 
 function setup() {
+  let reads = 0;
   const lines: unknown[] = [line(admission("d"), admission("q"))];
   const connect = async (tenantId = "tenant") => {
     const client = await loadEveClient({
       baseUrl: "https://agent.example.org", tenantId,
       async fetch(input, init) {
+        reads++;
         const url = new URL(String(input));
         expect(url.pathname.endsWith("/s/stream")).toBe(true);
         expect(init?.method ?? "GET").toBe("GET");
@@ -38,7 +40,7 @@ function setup() {
     { type: "turn.started", data: { ...scope, cause: { deliveryId: "d" }, follows: null } },
     consume("d"), tool("one", false), tool("two", true),
   ), delta("p", "Read", "text"));
-  return { connect, lines, start };
+  return { connect, lines, start, reads: () => reads };
 }
 
 it("replaces a preview across connections and discards interrupted, foreign and private material", async () => {
@@ -92,4 +94,34 @@ it("suppresses shared-turn previews and refuses a superseded branch", async () =
   expect((await controls.inspect!()).turns).toEqual([]);
   expect((await controls.progress!("d"))?.status).toBe("missing");
   expect(await controls.recover!("d")).toBeUndefined();
+});
+
+it("inspects and projects a live delivery from one authorized service read", async () => {
+  const { connect, lines, start, reads } = setup();
+  start();
+  const controls = await connect();
+  lines.push(delta("private", "private", "text", { ...scope, taskId: "child" }));
+  // A finite snapshot can issue more than one GET to cover its tail.
+  const baseline = reads();
+  expect((await controls.inspect!()).observation).toBeUndefined();
+  const ordinary = reads() - baseline;
+  expect(ordinary).toBeGreaterThan(0);
+  const before = reads();
+  const first = await controls.inspect!(undefined, { observe: "d" });
+  expect(first.observation).toMatchObject({ receipt: "d", status: "running", preview: "Read", toolCalls: 1 });
+  expect(JSON.stringify(first)).not.toContain("private");
+  expect(reads() - before).toBe(ordinary);
+  lines.push(line(
+    { type: "content.completed", scope, data: { partId: "p", kind: "text", phase: "reply", value: "Done" } },
+    { type: "turn.settled", data: { ...scope, outcome: "completed", reply: ["p"] } },
+    { type: "delivery.settled", data: { ...scope, deliveryId: "d", outcome: "handled" } },
+  ));
+  const settled = reads();
+  await controls.inspect!();
+  const settledReads = reads() - settled;
+  const prior = reads();
+  const second = await controls.inspect!(undefined, { observe: "d" });
+  expect(second.observation).toEqual({ receipt: "d", status: "completed", text: "Done" });
+  expect(settledReads).toBeGreaterThan(0);
+  expect(reads() - prior).toBe(settledReads);
 });
