@@ -784,8 +784,8 @@ importers:
         specifier: ^26.6.12
         version: 26.6.12
       '@vercel/connect':
-        specifier: 3.0.9
-        version: 3.0.9(@chat-adapter/slack@4.49.0(@opentelemetry/api@1.10.0)(ai@7.1.23(zod@4.6.7))(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.973.3)(@opentelemetry/api@1.10.0)(@swc/core@1.16.30)(typescript@5.9.3)(ws@8.23.4))(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(ai@7.1.23(zod@4.6.7))(eve@1.32.0(ai@7.1.23(zod@4.6.7))(chat@4.49.0(@opentelemetry/api@1.10.0)(ai@7.1.23(zod@4.6.7))(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.973.3)(@opentelemetry/api@1.10.0)(@swc/core@1.16.30)(typescript@5.9.3)(ws@8.23.4))(zod@4.6.7))(just-bash@3.6.5)(react@19.3.1)(solid-js@2.0.6)(svelte@5.63.0)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(vue@3.5.48(typescript@5.9.3)))
+        specifier: 3.0.10
+        version: 3.0.10(@chat-adapter/slack@4.49.0(@opentelemetry/api@1.10.0)(ai@7.1.23(zod@4.6.7))(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.973.3)(@opentelemetry/api@1.10.0)(@swc/core@1.16.30)(typescript@5.9.3)(ws@8.23.4))(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(ai@7.1.23(zod@4.6.7))(eve@1.32.0(ai@7.1.23(zod@4.6.7))(chat@4.49.0(@opentelemetry/api@1.10.0)(ai@7.1.23(zod@4.6.7))(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.973.3)(@opentelemetry/api@1.10.0)(@swc/core@1.16.30)(typescript@5.9.3)(ws@8.23.4))(zod@4.6.7))(just-bash@3.6.5)(react@19.3.1)(solid-js@2.0.6)(svelte@5.63.0)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(vue@3.5.48(typescript@5.9.3)))
       typescript:
         specifier: ^5.9.3
         version: 5.9.3
@@ -1187,8 +1187,8 @@ importers:
         specifier: ^2.14.0
         version: 2.14.0(@parcel/watcher@2.6.0)(@vercel/blob@3.0.1)(@vercel/functions@3.13.0(@aws-sdk/credential-provider-web-identity@3.973.3)(ws@8.23.4))(acorn@8.19.2)(bare-buffer@3.7.4)(better-sqlite3@12.11.1)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(better-sqlite3@12.11.1)(sql.js@1.14.1))(ioredis@5.11.0)(rolldown@1.6.0)(srvx@1.0.11)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(webpack@5.114.4(esbuild@0.28.2))
       vercel-functions-sdk:
-        specifier: npm:@vercel/functions@4.0.9
-        version: '@vercel/functions@4.0.9(@aws-sdk/credential-provider-web-identity@3.973.3)(ws@8.23.4)'
+        specifier: npm:@vercel/functions@4.0.10
+        version: '@vercel/functions@4.0.10(@aws-sdk/credential-provider-web-identity@3.973.3)(ws@8.23.4)'
     devDependencies:
       '@types/node':
         specifier: ^26.6.12
@@ -7245,8 +7245,8 @@ packages:
   '@vercel/cli-config@0.6.4':
     resolution: {integrity: sha512-uzzTXQs08K3hrLRXQyk1d2D/5vc8+X4huEpi+p1q4kOka815Cruj2cuaQYeRqTOoxGSU6Vyzl7qTgEWq160g/Q==}
 
-  '@vercel/cli-config@0.6.5':
-    resolution: {integrity: sha512-GS0Mln18EqcFyjwAJwIG7CE82KdPciv14o8Pp0n0PABBJUEpOrYhA7epVo2i6nIYM5kTnNmxga6gVQgNiXrUGQ==}
+  '@vercel/cli-config@0.6.6':
+    resolution: {integrity: sha512-0EThHc5czDZUj0b4Bs4x3kKFjYwFVhn+F8Una27b34AZAkRnUiS46+d6/gfqjXQuUUoiLqXKitVEVtbHeNtubg==}
 
   '@vercel/cli-exec@1.1.0':
     resolution: {integrity: sha512-g7i9LUiBddzrXTi26DzMMbqcFGsKT++2f4ju+JjCVdpMFzVQz/K2eoossmvq0Ca7KryE4hpHcSAE2vY8fWct5Q==}
@@ -7260,8 +7260,8 @@ packages:
     resolution: {integrity: sha512-Fxduw9HQo3egHqXGwLKhHLFJDFpAyAqaCRVMo8X5iCqgeMvX6YUYVhXz9pelvGlnFi/izO0x8Bh8NyvBt3/qDw==}
     engines: {node: '>= 22'}
 
-  '@vercel/connect@3.0.9':
-    resolution: {integrity: sha512-zCNed+YOgJCAgZCwvq+58+yDMmvHTVsC7INHZN08xMnkqxQHZ8MD61w/tWUGXnNHCJz/0eG3/ekndJhtPaZKxg==}
+  '@vercel/connect@3.0.10':
+    resolution: {integrity: sha512-axzd9JKrKigVdYCz0ETKxcZ1c6FJbb2FxH8T9vdblRoaJwugQcN2niW1nyeq8n5K+RgElT78HUcRurmS8mFzfQ==}
     engines: {node: '>= 22'}
     peerDependencies:
       '@ai-sdk/mcp': ^1 || ^2
@@ -7322,8 +7322,8 @@ packages:
       ws:
         optional: true
 
-  '@vercel/functions@4.0.9':
-    resolution: {integrity: sha512-aZLsMzQkDYRDUT7Q0PEDWn0rU4V3mE4QjgwpsJjiqKHsv36KBl1IeUYzjFZ1N4XYS6lhVOTLnSFb92MgqDNeEg==}
+  '@vercel/functions@4.0.10':
+    resolution: {integrity: sha512-0KAVSXQTh1E0DtqMsiZg6Zq4q8GpRhtw/UJJvVbTIT2OuoFJ3tYWR0tKJh9EuZ4++uaJZOLHgr7o9iiGeJeznQ==}
     engines: {node: '>= 22'}
     peerDependencies:
       '@aws-sdk/credential-provider-web-identity': '*'
@@ -7362,6 +7362,10 @@ packages:
     resolution: {integrity: sha512-u7jSyOM33gBbBtkEqJ5zt3Nwgzb9g1tupcHiWCYO4D9UugJKS/H6y2xnZoeWJAS5kWMXy6cwOJlfi0bvTgwLtA==}
     engines: {node: '>= 20'}
 
+  '@vercel/oidc@6.0.10':
+    resolution: {integrity: sha512-WaxtP1mzQ02U7ltq3U/8HGZw7Aj4rfw/ecgLK5OD8oUv0qzqCYEs8aLWjSR75TO6vlFSQ92zGp4IB8KF3DsIBA==}
+    engines: {node: '>= 22'}
+
   '@vercel/oidc@6.0.3':
     resolution: {integrity: sha512-fZ1vuZwhE7QKQgMJyyS4gb/cE8nWrQx1GdANKe6IoflYa0LwzC6PvUW2F3tWQkWMgKoEQ31ouZP6ZugBhKVsaA==}
     engines: {node: '>= 22'}
@@ -7376,10 +7380,6 @@ packages:
 
   '@vercel/oidc@6.0.8':
     resolution: {integrity: sha512-bP/o0Uv2viZ8hy9sz+aRDszVC49Jr9Z1gGfpBuRLCJSmXVHuXa2GOE1R+zgHjw9NTEd0KwFm6GPK7KXEdWitCg==}
-    engines: {node: '>= 22'}
-
-  '@vercel/oidc@6.0.9':
-    resolution: {integrity: sha512-WbU6r7cwL5ZV75lRgZnUzNyF3tsFdBdWQ6+Hr/AMwEzElwEurwSJxEGPsxj4ANWsl+Qj8ag2f5Fhs65onN9NVw==}
     engines: {node: '>= 22'}
 
   '@vercel/otel@2.3.0':
@@ -19839,7 +19839,7 @@ snapshots:
       xdg-app-paths: 5.1.0
       zod: 4.6.7
 
-  '@vercel/cli-config@0.6.5':
+  '@vercel/cli-config@0.6.6':
     dependencies:
       xdg-app-paths: 5.1.0
       zod: 4.6.7
@@ -19856,9 +19856,9 @@ snapshots:
     dependencies:
       execa: 5.1.1
 
-  '@vercel/connect@3.0.9(@chat-adapter/slack@4.49.0(@opentelemetry/api@1.10.0)(ai@7.1.23(zod@4.6.7))(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.973.3)(@opentelemetry/api@1.10.0)(@swc/core@1.16.30)(typescript@5.9.3)(ws@8.23.4))(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(ai@7.1.23(zod@4.6.7))(eve@1.32.0(ai@7.1.23(zod@4.6.7))(chat@4.49.0(@opentelemetry/api@1.10.0)(ai@7.1.23(zod@4.6.7))(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.973.3)(@opentelemetry/api@1.10.0)(@swc/core@1.16.30)(typescript@5.9.3)(ws@8.23.4))(zod@4.6.7))(just-bash@3.6.5)(react@19.3.1)(solid-js@2.0.6)(svelte@5.63.0)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(vue@3.5.48(typescript@5.9.3)))':
+  '@vercel/connect@3.0.10(@chat-adapter/slack@4.49.0(@opentelemetry/api@1.10.0)(ai@7.1.23(zod@4.6.7))(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.973.3)(@opentelemetry/api@1.10.0)(@swc/core@1.16.30)(typescript@5.9.3)(ws@8.23.4))(zod@4.6.7))(@modelcontextprotocol/sdk@1.32.3(zod@4.6.7))(ai@7.1.23(zod@4.6.7))(eve@1.32.0(ai@7.1.23(zod@4.6.7))(chat@4.49.0(@opentelemetry/api@1.10.0)(ai@7.1.23(zod@4.6.7))(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.973.3)(@opentelemetry/api@1.10.0)(@swc/core@1.16.30)(typescript@5.9.3)(ws@8.23.4))(zod@4.6.7))(just-bash@3.6.5)(react@19.3.1)(solid-js@2.0.6)(svelte@5.63.0)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.16)(yaml@2.9.1))(vue@3.5.48(typescript@5.9.3)))':
     dependencies:
-      '@vercel/oidc': 6.0.9
+      '@vercel/oidc': 6.0.10
       '@vercel/oidc-verify': 1.0.2
     optionalDependencies:
       '@chat-adapter/slack': 4.49.0(@opentelemetry/api@1.10.0)(ai@7.1.23(zod@4.6.7))(workflow@5.13.2(@aws-sdk/credential-provider-web-identity@3.973.3)(@opentelemetry/api@1.10.0)(@swc/core@1.16.30)(typescript@5.9.3)(ws@8.23.4))(zod@4.6.7)
@@ -19900,9 +19900,9 @@ snapshots:
       '@aws-sdk/credential-provider-web-identity': 3.973.3
       ws: 8.23.4
 
-  '@vercel/functions@4.0.9(@aws-sdk/credential-provider-web-identity@3.973.3)(ws@8.23.4)':
+  '@vercel/functions@4.0.10(@aws-sdk/credential-provider-web-identity@3.973.3)(ws@8.23.4)':
     dependencies:
-      '@vercel/oidc': 6.0.9
+      '@vercel/oidc': 6.0.10
     optionalDependencies:
       '@aws-sdk/credential-provider-web-identity': 3.973.3
       ws: 8.23.4
@@ -19943,6 +19943,11 @@ snapshots:
       '@vercel/cli-config': 0.5.0
       '@vercel/cli-exec': 1.1.0
 
+  '@vercel/oidc@6.0.10':
+    dependencies:
+      '@vercel/cli-config': 0.6.6
+      '@vercel/cli-exec': 2.0.4
+
   '@vercel/oidc@6.0.3':
     dependencies:
       '@vercel/cli-config': 0.6.1
@@ -19961,11 +19966,6 @@ snapshots:
   '@vercel/oidc@6.0.8':
     dependencies:
       '@vercel/cli-config': 0.6.4
-      '@vercel/cli-exec': 2.0.4
-
-  '@vercel/oidc@6.0.9':
-    dependencies:
-      '@vercel/cli-config': 0.6.5
       '@vercel/cli-exec': 2.0.4
 
   '@vercel/otel@2.3.0(@opentelemetry/api-logs@0.223.3)(@opentelemetry/api@1.9.1)(@opentelemetry/instrumentation@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/resources@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-logs@0.223.3(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-metrics@2.12.2(@opentelemetry/api@1.9.1))(@opentelemetry/sdk-trace-base@2.12.2(@opentelemetry/api@1.9.1))':
