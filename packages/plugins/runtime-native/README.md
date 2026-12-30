@@ -106,8 +106,8 @@ plaintext, including messages. Set encryption, backups and retention at the host
   queued or executing calls per session, 8 KiB per message, 16 KiB per reply, 2,048
   requested output tokens, a 60-second turn deadline and 24 hours of session lifetime.
   The host must enforce admission and storage quotas. Native controls currently
-  support queued text. Interactive answers require the host policy below. Steering rejects explicitly.
-  Attachments, resumable in-flight inference and token metering require other adapters.
+  support queued text. Interactive answers require the host policy below. Enable [steering](../../../docs/specs/074-turn-steering/guide.md) separately for repeatable text generation.
+  File turns are ineligible for steering. Resumable in-flight inference and token metering require other adapters.
 
 ### Human input before inference
 

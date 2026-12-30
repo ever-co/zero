@@ -18,6 +18,8 @@ export interface StoredTurn extends NativeTurn {
   /** Replaceable display data, only on the active generation. */
   readonly progress?: { readonly preview?: string; readonly toolCalls: number };
   readonly keyHash?: string;
+  /** Present only on repeatable, private text turns. */
+  readonly steering?: import("./steering.js").SteeringRecord;
   readonly files?: readonly ConversationFileInfo[];
   readonly fileHash?: string;
   /** Present only while awaiting an interaction. Omitted from history. */

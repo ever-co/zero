@@ -14,6 +14,8 @@ A user can leave a page, send another instruction, stop work or decline a prompt
 
 Allow a host to expose steering only if it can apply the request in its authenticated caller context. Do not retain another caller's identity for a steering delivery. The optional Eve provider handles the running turn in its harness and can move a running call into background work. The timing matters. Before assistant text begins, the provider can interrupt generation and apply both deliveries to one turn. After text begins, the next boundary can fall after settlement. Use inspection to check the turn IDs and receipts. Its queue policy may still withdraw a pending approval from the same caller. For an explicit approval or denial use a structured answer. The host must not attach an unverified caller to a shared session.
 
+For a [repeatable text generator](../074-turn-steering/guide.md), native TypeScript and Rust can amend a named turn up to four times. Save each admission receipt. Cancel by the original turn ID. No provisional answer is published.
+
 ## Checks
 
 1. Stop reading an admitted turn and recover it from a new reader. Interrupt a running tool by the original turn ID. A late write must lose to cancellation.

@@ -22,7 +22,23 @@ impl SessionRecord {
 }
 
 #[derive(Clone, Serialize, Deserialize)]
+pub(crate) struct Draft {
+    pub policy: String,
+    pub opening_hash: [u8; 32],
+    pub edits: Vec<Edit>,
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+pub(crate) struct Edit {
+    pub receipt: String,
+    pub key: [u8; 32],
+    pub message_hash: [u8; 32],
+}
+
+#[derive(Clone, Serialize, Deserialize)]
 pub(crate) struct StoredTurn {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub steering: Option<Draft>,
     pub receipt: String,
     pub key: [u8; 32],
     pub message: String,

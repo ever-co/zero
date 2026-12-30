@@ -4,6 +4,7 @@
  */
 import { createHash, randomUUID } from "node:crypto";
 import { asData, recapPolicy, withHistory, type HistoryRecap } from "./history.js";
+import { amend, containsReceipt, findEdit, revisable, type NativeSteering } from "./steering.js";
 import { createCallbackGate } from "./maintenance.js";
 import { composeTurn, type NativeComposition } from "./composition.js";
 import { progressCursor, describeInteraction, conversationTextTypes, prepareConversationFiles, runtimeCapabilityProvided, unwrap } from "@ever-zero/core";
@@ -43,6 +44,8 @@ export interface NativeSessionOptions {
   readonly interactions?: NativeInteractionPolicy;
   /** Optional per-turn selection and discovery with mandatory live authorization. */
   readonly composition?: NativeComposition;
+  /** Explicit opt-in for repeatable, unstreamed text only. */
+  readonly steering?: NativeSteering;
   /** Use AgentProvider.stream and persist bounded display snapshots during generation. */
   readonly streamReplies?: boolean;
   /** Opt in to a local summary of older retained exchanges on model calls. */
@@ -51,6 +54,8 @@ export interface NativeSessionOptions {
 }
 
 export interface NativeConversation extends ConversationControls {
+  /** Amend an exact active turn. Each correction requires a distinct operation key. */
+  steer?(turnId: string, message: string, options: ConversationSendOptions & { idempotencyKey: string }): Promise<ConversationReply>;
   /** Cursor counts settled turns. Pending work remains observable for cancellation. */
   transcript(after?: number): {
     readonly cursor: number;
@@ -160,6 +165,10 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
   if (Object.values(limits).some(n => !Number.isSafeInteger(n) || n < 1 || n > 2_147_483_647)) {
     throw new Error("Session limits must be positive 32-bit integers");
   }
+  const steering = options.steering;
+  if (steering && (steering.repeatable !== true || typeof steering.authorize !== "function" ||
+      interactions || composition || streamReplies)) throw new Error("Steering requires repeatable text generation");
+  const policyId = steering && checked(steering.id, 256, "steering policy");
   const recap = recapPolicy(options.recap, limits.contextTurns);
   const ends = new WeakMap<Session, () => void>();
   const live = new Map<string, AbortController>();
@@ -206,6 +215,29 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
     }
     current();
 
+    const editor = steering && policyId ? {
+      current, reply: asReply, policy: policyId, timeoutMs: limits.timeoutMs, maxBytes: Math.min(limits.maxMessageBytes, 8192),
+      allowed(turn: StoredTurn) {
+        try {
+          return steering.authorize({ scope: { ...caller }, sessionId: id, turnId: turn.receipt, message: turn.message }) === true;
+        } catch { return false; }
+      },
+      replace(row: SessionRecord, turn: StoredTurn) {
+        return store.compareAndSet(owner, id, row.version, {
+          ...row, version: row.version + 1, turns: [...row.turns.slice(0, -1), turn],
+        });
+      },
+    } : undefined;
+
+    function steer(turnId: string | undefined, message: string, options: ConversationSendOptions) {
+      if (!editor) throw new Error("Steering is unsupported");
+      if (turnId !== undefined) checked(turnId, 512, "turn ID");
+      const keyHash = digest(checked(options.idempotencyKey ?? "", 256, "idempotency key"));
+      const messageHash = digest(checked(message, editor.maxBytes, "message"));
+      if (/^[\s\u0085]*$/u.test(message)) throw new Error("Invalid correction");
+      return gate.run(() => amend(editor, turnId, message, keyHash, messageHash, options));
+    }
+
     async function deliver(
       message: string, keyHash?: string, accepted?: ConversationSendOptions["onAccepted"],
       attachments?: readonly ConversationFile[],
@@ -215,16 +247,23 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
       const fileHash = attachments && digest(JSON.stringify(attachments.map(({ filename, mediaType, data }) =>
         [filename, mediaType, createHash("sha256").update(data).digest("hex")])));
       const inputFiles = attachments?.map(({ data }) => new TextDecoder("utf-8", { fatal: true }).decode(data));
+      if (keyHash && findEdit(row, keyHash)) throw new Error("Idempotency conflict");
       const prior = keyHash && row.turns.find(t => t.keyHash === keyHash);
       if (prior) {
-        if (prior.forgotten || prior.message !== message || prior.fileHash !== fileHash) throw new Error("Idempotency conflict");
+        const same = prior.steering ? prior.steering.openingHash === digest(message) : prior.message === message;
+        if (prior.forgotten || !same || prior.fileHash !== fileHash) throw new Error("Idempotency conflict");
         await accepted?.(prior.receipt);
         return asReply(prior);
       }
       if (unfinished(row.turns.at(-1))) throw new Error("Session has an unfinished turn");
       if (row.turns.length >= limits.maxTurns) throw new Error("Session turn limit reached");
       const receipt = randomUUID();
-      const running: StoredTurn = { receipt, keyHash, message, files, fileHash, status: "running" };
+      const running: StoredTurn = {
+        receipt, keyHash, message, files, fileHash, status: "running",
+        ...(editor && !attachments && Buffer.byteLength(message) <= editor.maxBytes && {
+          steering: { policy: editor.policy, openingHash: digest(message), edits: [] },
+        }),
+      };
       const pending = interactions && requestInput(interactions, context(running), row.expiresAt);
       if (pending) {
         const { request } = pending.interaction;
@@ -239,7 +278,7 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
       save(row, [...row.turns, running]);
       // Recording failures cannot undo admission. Keep the queue reserved until
       // both the observer and the turn have settled, even if the observer fails.
-      const work = generate(row, running, inputFiles);
+      const work = running.steering ? draft(receipt) : generate(row, running, inputFiles);
       if (!accepted) return work;
       const [reply, recorded] = await Promise.allSettled([
         work, Promise.resolve().then(() => accepted(receipt)),
@@ -247,6 +286,25 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
       if (recorded.status === "rejected") throw recorded.reason;
       if (reply.status === "rejected") throw reply.reason;
       return reply.value;
+    }
+
+    async function draft(receipt: string) {
+      const controller = new AbortController();
+      live.set(receipt, controller);
+      const deadline = AbortSignal.any([controller.signal, AbortSignal.timeout(limits.timeoutMs)]);
+      try {
+        return await revisable(editor!, receipt, deadline, async (row, message, signal) => {
+          const prompt = withHistory(
+            'Reply with a JSON plan {"type":"text","props":{"text":"your answer"}}.\nMessage: ' + asData(message),
+            row, limits.contextTurns, limits.maxHistoryBytes, recap,
+          );
+          signal.throwIfAborted();
+          const output = await observe(agent.generate(prompt, {
+            signal, maxTokens: limits.maxTokens, providerOptions: { outputSchema: schema },
+          }), signal);
+          return checked(replyText(unwrap(output).plan) ?? "", limits.maxReplyBytes, "reply");
+        });
+      } finally { live.delete(receipt); }
     }
 
     async function respond(answers: readonly InteractionAnswer[]): Promise<ConversationReply> {
@@ -395,6 +453,8 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
       // Keep idempotency tombstones and stable cursor positions, never the forgotten content.
       save(row, row.turns.map((t, i) => i >= row.turns.length - keep ? t : {
         receipt: t.receipt, status: t.status, keyHash: t.keyHash, message: "", forgotten: true,
+        ...(t.steering && { steering: { ...t.steering, openingHash: "",
+          edits: t.steering.edits.map(edit => ({ ...edit, messageHash: "" })) } }),
       }));
     }
 
@@ -403,6 +463,7 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
     ) {
       current();
       opts.signal?.throwIfAborted();
+      if (opts.policy === "steer" && !files) return steer(undefined, message, opts);
       if (opts.policy !== undefined && opts.policy !== "queue") throw new Error("Steering is unsupported");
       checked(message, limits.maxMessageBytes, "message");
       const attachments = files && prepareConversationFiles(files, conversationTextTypes, 65_536);
@@ -426,7 +487,7 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
 
     const conversation: NativeConversation = {
       behavior: Object.freeze({
-        queue: "local", steer: false, defaultPolicy: "queue", detach: true,
+        queue: "local", steer: !!editor, defaultPolicy: "queue", detach: true,
         interrupt: "turn", withdrawal: interactions ? "interaction" : false,
       } as const),
       ...(interactions && { withdraw: async (interactionId: string) => {
@@ -438,6 +499,8 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
         }
         replaceLast(row, cancelled(active));
       } }),
+      ...(editor && { steer: async (target: string, message: string, opts: ConversationSendOptions) =>
+        steer(checked(target, 512, "turn ID"), message, opts) }),
       send: (message, options) => enqueue(message, options),
       attachments: {
         mediaTypes: conversationTextTypes,
@@ -452,7 +515,7 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
         return {
           ended: false,
           turns: row.turns.filter(t => !t.forgotten).map(t => ({
-            turnId: t.receipt, receipts: [t.receipt], status: t.status,
+            turnId: t.receipt, receipts: [t.receipt, ...(t.steering?.edits.map(e => e.receipt) ?? [])], status: t.status,
             message: t.message, text: t.text, files: structuredClone(t.files ?? []),
             pending: t.pending ? [t.pending.interaction.id] : [],
             ...(t.pending && t.pending.policyId === interactions?.id ? { prompts: visiblePrompts(t.pending.interaction) } : {}),
@@ -465,14 +528,14 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
         const row = current();
         const cursor = progressCursor(digest(JSON.stringify([owner, id, receipt])), row.version, after);
         if (!cursor) return;
-        const turn = row.turns.find(t => t.receipt === receipt && !t.forgotten);
+        const turn = row.turns.find(t => containsReceipt(t, receipt) && !t.forgotten);
         const live = turn?.status === "running" ? turn.progress : undefined;
         return { cursor, status: turn?.status ?? "missing", preview: live?.preview, toolCalls: live?.toolCalls ?? 0 };
       },
       async recover(receipt, signal) {
         signal?.throwIfAborted();
-        const turn = current().turns.find(t => t.receipt === receipt);
-        return turn && !turn.forgotten && turn.status === "completed" ? asReply(turn) : undefined;
+        const turn = current().turns.find(t => containsReceipt(t, receipt));
+        return turn && !turn.forgotten && turn.status === "completed" ? { ...asReply(turn), receipt } : undefined;
       },
       transcript(after = 0) {
         const row = current();
@@ -536,7 +599,7 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
     ...base,
     capabilities: {
       ...base.capabilities,
-      sessions: runtimeCapabilityProvided({ durable: store.durable, policy: "queue", steering: false, interactions: !!interactions }),
+      sessions: runtimeCapabilityProvided({ durable: store.durable, policy: "queue", steering: !!steering, interactions: !!interactions }),
     },
     sessions: {
       async openSession(_handle, id: string = randomUUID()) { return gate.run(() => open(id, true)); },

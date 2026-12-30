@@ -146,6 +146,7 @@ Two swappable execution backends so a project/deployment can choose its compute.
 | [071-operational-telemetry](071-operational-telemetry/spec.md) | Operational telemetry | framework | [Acceptance tasks](071-operational-telemetry/tasks.md) | In progress |
 | [072-sandbox-sessions](072-sandbox-sessions/spec.md) | Persistent sandbox sessions | framework | [Acceptance tasks](072-sandbox-sessions/tasks.md) | In progress |
 | [073-session-records](073-session-records/spec.md) | Conditional session records | framework | [Acceptance tasks](073-session-records/tasks.md) | In progress |
+| [074-turn-steering](074-turn-steering/spec.md) | Correct a running private turn | framework | [Acceptance tasks](074-turn-steering/tasks.md) | In progress |
 
 ## Suggested build order
 

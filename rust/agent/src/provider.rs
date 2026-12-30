@@ -19,6 +19,21 @@ pub struct GenerationFailed;
 pub trait AgentProvider: Send + Sync {
     fn generate(&self, turn: Turn<'_>) -> Result<String, GenerationFailed>;
 
+    /// Called only when the host explicitly enables repeatable text generation.
+    /// Check superseded during expensive work to stop an obsolete attempt early.
+    /// The runtime independently fences the final result with the stored revision.
+    fn generate_revisable(
+        &self,
+        turn: Turn<'_>,
+        recap: Option<&str>,
+        superseded: &dyn Fn() -> bool,
+    ) -> Result<String, GenerationFailed> {
+        if superseded() {
+            return Err(GenerationFailed);
+        }
+        self.generate_with_recap(turn, recap, &mut |_| Ok(()))
+    }
+
     /// Hosts must explicitly opt in to file processing.
     fn accepts_files(&self) -> bool {
         false

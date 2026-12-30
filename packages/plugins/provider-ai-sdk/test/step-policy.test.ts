@@ -147,3 +147,48 @@ it("cancels a pending selection before the approved model can receive the prompt
   await expect(request).rejects.toThrow();
   expect(model.doGenerateCalls).toHaveLength(0);
 });
+
+it("stops a superseded generation through the installed SDK before releasing a revised answer", async () => {
+  let started!: () => void;
+  const entered = new Promise<void>(resolve => { started = resolve; });
+  let interrupted = false;
+  const prompts: string[] = [];
+  const model = new MockLanguageModelV4({
+    doGenerate: async ({ prompt, abortSignal }) => {
+      prompts.push(JSON.stringify(prompt));
+      if (prompts.length === 1) {
+        if (!abortSignal) throw new Error("Missing generation deadline");
+        started();
+        await new Promise<never>((_, reject) => {
+          abortSignal.addEventListener("abort", () => {
+            interrupted = true;
+            reject(abortSignal.reason);
+          }, { once: true });
+        });
+      }
+      return result({ type: "text", props: { text: "Revised selection." } });
+    },
+  });
+  const runtime = makeNativeRuntime(route({ default: model }), {
+    store: memorySessionStore(),
+    scope: () => ({ application: "desk", tenant: "north", principal: "reader" }),
+    steering: { id: "reader-v1", repeatable: true, authorize: () => true },
+    limits: { timeoutMs: 10000 },
+  });
+  const handle = { kind: "in-process" as const };
+  try {
+    const { conversation } = await runtime.sessions.openSession(handle);
+    const first = conversation.send("List the books.", { idempotencyKey: "opening" });
+    await Promise.race([entered, first.then(() => { throw new Error("Missing initial generation"); })]);
+    const edit = conversation.steer!(conversation.transcript().activeTurnId!, "Only fiction.", { idempotencyKey: "edit" });
+    const [opening, correction] = await Promise.all([first, edit]);
+    expect(interrupted).toBe(true);
+    expect(prompts).toHaveLength(2);
+    expect(prompts[0]).not.toContain("Only fiction.");
+    expect(prompts[1]).toContain("Only fiction.");
+    expect(opening.receipt).not.toBe(correction.receipt);
+    expect(opening.text).toBe("Revised selection.");
+    expect(correction.text).toBe(opening.text);
+    expect((await conversation.inspect!()).turns).toHaveLength(1);
+  } finally { await runtime.teardown(handle); }
+}, 15000);

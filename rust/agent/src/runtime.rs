@@ -1,3 +1,6 @@
+mod steering;
+pub use steering::SteeringContext;
+
 use crate::files::Prepared;
 use crate::interaction::{Policy, now_ms};
 use crate::store::{State, StoredTurn};
@@ -207,6 +210,7 @@ pub struct Runtime<P, S> {
     provider: P,
     store: S,
     policy: Option<Policy>,
+    steering: Option<steering::Policy>,
     lifetime_ms: Option<u64>,
     max_history_bytes: usize,
     recap: Option<crate::HistoryRecap>,
@@ -218,6 +222,7 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             provider,
             store,
             policy: None,
+            steering: None,
             lifetime_ms: None,
             max_history_bytes: i32::MAX as usize,
             recap: None,
@@ -264,6 +269,9 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
         checks: impl InteractionPolicy + 'static,
     ) -> Result<Self, Error> {
         checked(version, 256)?;
+        if self.steering.is_some() {
+            return Err(Error::Rejected);
+        }
         if ttl_ms == 0 || ttl_ms > i32::MAX as u64 {
             return Err(Error::Invalid);
         }
@@ -408,8 +416,11 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
         let address = scope.key(session)?;
         let mut row = self.current(&address)?;
         let key: [u8; 32] = Sha256::digest(key.as_bytes()).into();
+        if row.turns.iter().any(|t| t.edit(&key).is_some()) {
+            return Err(Error::Conflict);
+        }
         if let Some(prior) = row.turns.iter().find(|t| t.key == key) {
-            if prior.message != message
+            if !prior.matches_opening(message)
                 || prior.file_hash != file_hash
                 || matches!(prior.state, State::Forgotten)
             {
@@ -452,7 +463,14 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             pending.files = std::mem::take(&mut files);
             state = State::Waiting(pending);
         }
+        let draft = self
+            .steering
+            .as_ref()
+            .filter(|_| info.is_empty())
+            .map(|policy| policy.draft(message));
+        let revisable = draft.is_some();
         row.turns.push(StoredTurn {
+            steering: draft,
             key,
             receipt: receipt.clone(),
             message: message.to_owned(),
@@ -471,6 +489,9 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
                 Err(Error::Journal)
             };
         }
+        if revisable {
+            return self.generate_draft(scope, session, address, &receipt, recorded);
+        }
         self.generate(address, row, None, recorded, &files)
     }
 
@@ -487,9 +508,15 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
         let row = self.current(&scope.key(session)?)?;
         Ok(row
             .turns
-            .into_iter()
-            .find(|t| t.key == key && !matches!(t.state, State::Forgotten))
-            .map(|t| t.receipt))
+            .iter()
+            .filter(|t| !matches!(t.state, State::Forgotten))
+            .find_map(|t| {
+                if t.key == key {
+                    Some(t.receipt.clone())
+                } else {
+                    t.edit(&key).map(|e| e.receipt.clone())
+                }
+            }))
     }
 
     /// The caller can inspect a prompt only under the policy that issued it.
@@ -616,20 +643,7 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
         self.generate(address, row, next, true, &files)
     }
 
-    fn generate(
-        &self,
-        address: [u8; 32],
-        mut row: SessionRecord,
-        continuation: Option<Continuation>,
-        recorded: bool,
-        files: &[crate::Attachment],
-    ) -> Result<Reply, Error> {
-        let turn = row.active().ok_or(Error::Stale)?;
-        let receipt = turn.receipt.clone();
-        let message = turn.message.clone();
-        if self.current(&address)?.revision != row.revision {
-            return Err(Error::Concurrent);
-        }
+    fn history(&self, row: &SessionRecord) -> (Vec<TranscriptTurn>, Option<String>) {
         let window = if self.recap.is_some() {
             CONTEXT_TURNS + 32
         } else {
@@ -647,9 +661,6 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             .recap
             .as_ref()
             .and_then(|policy| policy.apply(&history, self.max_history_bytes));
-        if self.recap.is_some() && self.current(&address)?.revision != row.revision {
-            return Err(Error::Concurrent);
-        }
         let count = recap.as_ref().map_or(CONTEXT_TURNS, |(count, _)| *count);
         let mut bytes = 2;
         let keep = history
@@ -662,6 +673,27 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             .count();
         history.truncate(keep);
         history.reverse();
+        (history, recap.map(|(_, text)| text))
+    }
+
+    fn generate(
+        &self,
+        address: [u8; 32],
+        mut row: SessionRecord,
+        continuation: Option<Continuation>,
+        recorded: bool,
+        files: &[crate::Attachment],
+    ) -> Result<Reply, Error> {
+        let turn = row.active().ok_or(Error::Stale)?;
+        let receipt = turn.receipt.clone();
+        let message = turn.message.clone();
+        if self.current(&address)?.revision != row.revision {
+            return Err(Error::Concurrent);
+        }
+        let (history, recap) = self.history(&row);
+        if self.recap.is_some() && self.current(&address)?.revision != row.revision {
+            return Err(Error::Concurrent);
+        }
 
         // No database lock spans the call. A second worker sees the reservation.
         let mut writes = 0;
@@ -674,7 +706,7 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
                 receipt: &receipt,
                 history: &history,
             },
-            recap.as_ref().map(|(_, text)| text.as_str()),
+            recap.as_deref(),
             &mut |text| {
                 if lost.is_some() {
                     return Err(GenerationFailed);
@@ -756,7 +788,7 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
                 return Ok(None);
             }
         }
-        let turn = row.turns.iter().find(|t| t.receipt == receipt);
+        let turn = row.turns.iter().find(|t| t.matches_receipt(receipt));
         let (status, preview) = match turn.map(|t| &t.state) {
             Some(State::Waiting(_)) => (ProgressStatus::AwaitingInput, None),
             Some(State::Cancelled) => (ProgressStatus::Cancelled, None),
@@ -786,8 +818,12 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
         Ok(row
             .turns
             .iter()
-            .find(|turn| turn.receipt == receipt && matches!(turn.state, State::Completed(_)))
-            .and_then(StoredTurn::reply))
+            .find(|turn| turn.matches_receipt(receipt) && matches!(turn.state, State::Completed(_)))
+            .and_then(StoredTurn::reply)
+            .map(|mut reply| {
+                reply.receipt = receipt.to_owned();
+                reply
+            }))
     }
 
     pub fn clear(&self, scope: &Scope, session: &str) -> Result<(), Error> {
@@ -798,6 +834,12 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
         }
         for turn in &mut row.turns {
             turn.message = String::new();
+            if let Some(draft) = &mut turn.steering {
+                draft.opening_hash = [0; 32];
+                for edit in &mut draft.edits {
+                    edit.message_hash = [0; 32];
+                }
+            }
             turn.preview = None;
             turn.answer = None;
             turn.file_hash = None;

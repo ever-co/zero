@@ -32,7 +32,8 @@ pub use interaction::{
 pub use provider::{AgentProvider, ExtractiveAgent, GenerationFailed, Turn};
 pub use route::{RouteContext, RoutedAgent};
 pub use runtime::{
-    Error, Inspection, Progress, ProgressStatus, Reply, Runtime, Scope, Status, TranscriptTurn,
+    Error, Inspection, Progress, ProgressStatus, Reply, Runtime, Scope, Status, SteeringContext,
+    TranscriptTurn,
 };
 #[cfg(feature = "sqlite")]
 pub use sqlite::SqliteStore;

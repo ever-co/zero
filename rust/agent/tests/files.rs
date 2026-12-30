@@ -288,3 +288,37 @@ fn shared_channel_manifests_and_loading() {
     .unwrap();
     assert_eq!(result.status, Status::Completed);
 }
+
+#[test]
+fn steering_excludes_approvals_and_file_deliveries() {
+    let store = MemoryStore::default();
+    let new_host = || Runtime::new(Reader, store.clone());
+    let steer = || new_host().with_steering("v", |_| true).unwrap();
+    assert!(matches!(
+        steer().with_interactions("v", 60000, Review),
+        Err(Error::Rejected)
+    ));
+    let guarded = new_host().with_interactions("v", 60000, Review).unwrap();
+    assert!(matches!(
+        guarded.with_steering("v", |_| true),
+        Err(Error::Rejected)
+    ));
+    let host = steer();
+    let user = owner();
+    host.open(&user, "s").unwrap();
+    let file = FileInput {
+        filename: "note.md",
+        media_type: "text/markdown",
+        data: b"private evidence",
+    };
+    let reply = host
+        .send_files(&user, "s", "evidence", "read", &[file], |receipt| {
+            assert_eq!(
+                steer().steer(&user, "s", receipt, "change", "edit"),
+                Err(Error::Rejected)
+            );
+            true
+        })
+        .unwrap();
+    assert_eq!(reply.status, Status::Completed);
+}
