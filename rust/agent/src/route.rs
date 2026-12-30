@@ -80,6 +80,19 @@ where
         self.route(&turn)?.generate_with_recap(turn, recap, preview)
     }
 
+    fn generate_revisable(
+        &self,
+        turn: Turn<'_>,
+        recap: Option<&str>,
+        superseded: &dyn Fn() -> bool,
+    ) -> Result<String, GenerationFailed> {
+        if superseded() {
+            return Err(GenerationFailed);
+        }
+        self.route(&turn)?
+            .generate_revisable(turn, recap, superseded)
+    }
+
     fn enforces_token_limit(&self) -> bool {
         self.providers
             .values()

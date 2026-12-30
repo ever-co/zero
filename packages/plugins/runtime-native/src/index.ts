@@ -33,7 +33,7 @@ export {
 export type { NativeRuntimeContext } from "./native-runtime.js";
 export { createCallbackGate, type CallbackGate } from "./maintenance.js";
 export { memorySessionStore, sqliteSessionStore, type SqliteSessionStore } from "./session-store.js";
-export type { Exchange, HistoryRecap } from "./history.js";
+export type { Exchange, HistoryRecap, ContextInput } from "./history.js";
 export type { NativeSteering } from "./steering.js";
 export type { NativeSessionStore, NativeTurn, SessionRecord, StoredTurn } from "./session-store.js";
 export type {

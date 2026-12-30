@@ -37,7 +37,8 @@ import type { PolicyGateHook, StepDirective, SkillRef } from "./tokens.js";
 import { ALLOW_ALL_GATE } from "./tokens.js";
 import { modelRefToString } from "@ever-zero/core";
 import type { AgentConfig } from "./config.js";
-import { resolveGateway, withFailover, AgentError, type ResolvedGateway } from "./gateway.js";
+import type { ModelWindow } from "./model-window.js";
+import { guardModelWindow, resolveGateway, withFailover, AgentError, type ResolvedGateway } from "./gateway.js";
 import { type SecretHandle, resolveGatewayKey } from "./secrets.js";
 import { outputSpecFor, makeStructuredOutput, type StructuredOutput } from "./output.js";
 import { validateOrRepair } from "./validate.js";
@@ -73,6 +74,8 @@ import type { CallCostFields } from "./cost.js";
 export interface AgentDeps {
   /** Optional site-owned mapping of cache hints to provider-specific settings. */
   cacheOptions?: CacheOptions;
+  /** Measure the final request against every receiving model, including step overrides and repairs. */
+  modelWindow?: ModelWindow;
   /** The parsed `agent:` config (config.ts). */
   config: AgentConfig;
   /** By-name handle to the gateway credential (secrets.ts) — resolved lazily, granted at boot. */
@@ -169,7 +172,8 @@ export class AiSdkAgent implements AgentProvider {
     // custom-endpoint factory (e.g. OpenRouter / local Ollama / a direct vendor) so the SAME Agent
     // routes through its host without re-importing `ai` (additive; default behavior unchanged).
     const build = this.deps.gatewayFactory ?? resolveGateway;
-    return build(this.deps.config, this.#gatewayKey);
+    const gateway = build(this.deps.config, this.#gatewayKey);
+    return this.deps.modelWindow ? guardModelWindow(gateway, this.deps.modelWindow) : gateway;
   }
 
   #span(turn: AgentTurn): SpanSink {

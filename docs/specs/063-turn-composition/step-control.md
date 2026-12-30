@@ -52,6 +52,8 @@ let runtime = Runtime::new(router, store).with_history_bytes(16_384)?;
 
 The native Rust contract routes a generation. Providers with an internal multi-step tool loop must enforce their own step controls. A host can use the separate [task dispatcher](../060-agent-delegation/board.md) for private bounded work.
 
+For [per-model context limits](../075-model-context/guide.md), budget whole prior exchanges before generation. A separate SDK check measures the tool and output schemas on each selected model.
+
 ## Control what remains in view
 
 Use TypeScript `limits.maxHistoryBytes` or Rust `with_history_bytes` to limit the prior exchanges visible to the model. Start with the newest complete exchange. Stop when the next one would exceed the UTF-8 byte limit. Count the escaped JSON data array including separators. No partial exchange can appear. This limit excludes the current input and its attachments. It leaves the stored transcript and idempotency receipts intact. The [shared cases](https://github.com/ever-co/zero/blob/34295e1af1d268a2172073f7ebbb387138c92ec3/docs/specs/063-turn-composition/history-v1.json) cover Unicode, escaped punctuation and control characters.

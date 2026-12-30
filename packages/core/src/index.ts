@@ -45,6 +45,7 @@ export {
 
 // --- Agent seam --------------------------------------------------------------
 export type { AgentProvider, Prompt, StructuredPrompt, GenOpts, ModelStep, ModelStepPlan, PlanModelStep } from "./agent/agent-provider.js";
+export { bindTokenWindow, type TokenWindow } from "./agent/context-window.js";
 export type { ModelRef, StructuredModelRef } from "./agent/model-field.js";
 export {
   isStructuredModelRef,

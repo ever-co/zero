@@ -87,3 +87,5 @@ Use `sandboxes::manage` with your own `Driver` and `Journal`. The `sqlite` featu
 ## Conditional records
 
 Use `records::Records` with your own store or enable the SQLite feature for `records::SqliteRecords`. The [record guide](../../docs/specs/073-session-records/guide.md) shows how a Rust worker updates a record created by TypeScript. Each conditional write has its own outcome.
+
+Place `WindowedAgent` on each model route for [token-aware history selection](../../docs/specs/075-model-context/guide.md). Supply a local counter or enable the optional `tokenizer` feature to use `TextEncoding`. The provider enforces the reserved output ceiling.

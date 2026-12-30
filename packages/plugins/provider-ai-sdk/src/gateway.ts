@@ -16,7 +16,9 @@
  *     env, keeping the credential under the least-privilege grant (secrets.ts).
  */
 
-import { gateway as defaultGateway, createGateway } from "ai";
+import { gateway as defaultGateway, createGateway, wrapLanguageModel } from "ai";
+import { bindTokenWindow } from "@ever-zero/core";
+import { modelData, type ModelWindow } from "./model-window.js";
 import type { LanguageModel } from "ai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createAnthropic } from "@ai-sdk/anthropic";
@@ -28,6 +30,7 @@ import { modelChain, type AgentConfig } from "./config.js";
  * gives callers autocomplete + exhaustiveness without narrowing the existing `string` contract.
  */
 export type AgentErrorCode =
+  | "context-window"
   | "validation-exhausted"
   | "gateway-exhausted"
   | "tool-failed"
@@ -296,6 +299,7 @@ export async function withFailover<T>(
       const value = await attempt(gw.model(modelId), modelId, hop);
       return { value, modelId, hop };
     } catch (err) {
+      if (err instanceof AgentError && err.code === "context-window") throw err;
       lastError = err;
       // An abort is a cancel, not a provider failure: stop the chain immediately (don't fail over).
       if (isAbortError(err) || opts?.signal?.aborted) {
@@ -310,4 +314,43 @@ export async function withFailover<T>(
     true,
     { cause: lastError },
   );
+}
+
+/** Scope one refusal to this generation, including retries, fallback routes and repairs. */
+export function guardModelWindow(gateway: ResolvedGateway, resolve: ModelWindow): ResolvedGateway {
+  let refused = false;
+  function deny(): never {
+    refused = true;
+    throw new AgentError("context-window", "Model context unavailable");
+  }
+  return {
+    chain: gateway.chain,
+    model(id) {
+      if (refused) return deny();
+      const model = gateway.model(id);
+      // A global model name would be resolved outside the guarded provider.
+      if (typeof model === "string") return deny();
+      return wrapLanguageModel({
+        model,
+        middleware: {
+          specificationVersion: "v4",
+          async transformParams({ params }) {
+            if (refused) return deny();
+            params.abortSignal?.throwIfAborted();
+            let maximum: number;
+            try {
+              const profile = resolve(id);
+              if (!profile) return deny();
+              const meter = bindTokenWindow(profile);
+              if (!meter.fits(modelData(params))) return deny();
+              maximum = Math.min(params.maxOutputTokens ?? meter.outputTokens, meter.outputTokens);
+              if (!Number.isSafeInteger(maximum) || maximum < 1) return deny();
+            } catch { return deny(); }
+            params.abortSignal?.throwIfAborted();
+            return { ...params, maxOutputTokens: maximum };
+          },
+        },
+      });
+    },
+  };
 }

@@ -22,6 +22,12 @@ mod sqlite;
 mod store;
 pub mod tasks;
 pub mod telemetry;
+#[cfg(feature = "tokenizer")]
+mod tokenizer;
+#[cfg(feature = "tokenizer")]
+pub use tokenizer::TextEncoding;
+mod window;
+pub use window::{ContextInput, TokenWindow, WindowedAgent};
 pub mod workspace;
 
 pub use files::{Attachment, FileInfo, FileInput, validate_files};

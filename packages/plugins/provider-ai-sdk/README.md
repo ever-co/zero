@@ -233,3 +233,5 @@ NFR-013 are the offline provider).
 ## Pinned routes and step decisions
 
 `GenOpts.model` pins the base route for both generation and streaming. Without a pin, the host's default failover chain applies. `AiSdkAgent` supports the optional [model step policy](../../../docs/specs/063-turn-composition/step-control.md). A host can map a cache preference through `AgentDeps.cacheOptions`. Explicit step selection and the legacy `providerOptions.prepareStep` callback cannot be combined.
+
+Use `AgentDeps.modelWindow` to [check final model input](../../../docs/specs/075-model-context/guide.md) for each actual route. The host chooses the counter, capacity, reply cap and protocol overhead. A local refusal stops failover. Leave this option unset for existing provider behavior.

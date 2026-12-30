@@ -22,6 +22,7 @@ export { plugin, agentProvider, agentDepsFromContext, maybeOfflineDepsFromContex
 export type { AgentBootContext } from "./plugin.js";
 export { AiSdkAgent, defaultRepairPrompt } from "./agent.js";
 export type { AgentDeps } from "./agent.js";
+export type { ModelWindow } from "./model-window.js";
 
 // --- Creds-free OFFLINE provider (deterministic, schema-valid dev output) + the selector ---------
 // When NO gateway credential is present the kernel-bound Agent (MaybeOfflineAgent) delegates to the

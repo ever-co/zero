@@ -15,6 +15,11 @@
       "types": "./dist/index.d.ts",
       "default": "./src/index.ts"
     },
+    "./tokenizer": {
+      "types": "./dist/tokenizer.d.ts",
+      "import": "./dist/tokenizer.js",
+      "default": "./dist/tokenizer.js"
+    },
     "./records": {
       "types": "./dist/records.d.ts",
       "import": "./dist/records.js",
@@ -47,7 +52,14 @@
     "@ever-zero/core": "workspace:*",
     "@ever-zero/plugin": "workspace:*"
   },
+  "peerDependencies": {
+    "gpt-tokenizer": "^4.1.2"
+  },
+  "peerDependenciesMeta": {
+    "gpt-tokenizer": { "optional": true }
+  },
   "devDependencies": {
+    "gpt-tokenizer": "4.1.2",
     "@types/node": "^26.6.12",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
@@ -61,6 +73,11 @@
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js",
         "default": "./dist/index.js"
+      },
+      "./tokenizer": {
+        "types": "./dist/tokenizer.d.ts",
+        "import": "./dist/tokenizer.js",
+        "default": "./dist/tokenizer.js"
       },
       "./records": {
         "types": "./dist/records.d.ts",

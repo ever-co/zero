@@ -3,7 +3,8 @@ import { expect, it, vi } from "vitest";
 import { z } from "zod";
 import { MockLanguageModelV4, simulateReadableStream } from "ai/test";
 import { makeNativeRuntime, memorySessionStore } from "@ever-zero/runtime-native";
-import { AiSdkAgent } from "../src/agent.js";
+import { AiSdkAgent, type AgentDeps } from "../src/agent.js";
+import { modelData } from "../src/model-window.js";
 import { fakeConfig, fakeSecret, planSchema, validPlan } from "./fixtures.js";
 
 const usage = {
@@ -14,11 +15,12 @@ const stop = { unified: "stop" as const, raw: undefined };
 const result = (plan: unknown) => ({
   content: [{ type: "text" as const, text: JSON.stringify(plan) }], finishReason: stop, usage, warnings: [],
 });
-function route(byId: Record<string, MockLanguageModelV4>) {
+function route(byId: Record<string, MockLanguageModelV4>, modelWindow?: AgentDeps["modelWindow"], chain = ["default"]) {
   return new AiSdkAgent({
     config: fakeConfig(),
     secret: fakeSecret("AI_GATEWAY_API_KEY", "fixture"),
-    gatewayFactory: () => ({ chain: ["default"], model: id => {
+    ...(modelWindow && { modelWindow }),
+    gatewayFactory: () => ({ chain, model: id => {
       if (!byId[id]) throw new Error("Unconfigured model");
       return byId[id];
     } }),
@@ -66,7 +68,11 @@ it("routes each call, gates skill visibility and trims whole tool exchanges with
       finishReason: { unified: "tool-calls" as const, raw: undefined }, usage, warnings: [],
     };
   } });
-  const agent = route({ default: search, private: answer });
+  const measured: [string, string][] = [];
+  const agent = route({ default: search, private: answer }, id => ({
+    capacityTokens: 4096, outputTokens: id === "private" ? 80 : 200,
+    count(input) { measured.push([id, input]); return 131; },
+  }));
   const calls: number[] = [];
   const runtime = makeNativeRuntime(agent, {
     scope: () => ({ application: "desk", tenant: "north", principal: "guest" }),
@@ -110,6 +116,13 @@ it("routes each call, gates skill visibility and trims whole tool exchanges with
   expect(JSON.stringify(second!.prompt)).not.toContain("directions-instructions");
   expect(JSON.stringify(second!.prompt)).toContain("maps.distance");
   expect(answer.doGenerateCalls).toHaveLength(1);
+  expect(measured.map(([id]) => id)).toEqual(["default", "default", "private"]);
+  expect(measured[0]![1]).toContain("catalog_search");
+  expect(measured[0]![1]).toContain("responseFormat");
+  expect(measured[0]![1]).not.toContain("providerOptions");
+  expect(measured[2]![1]).toContain("maps.weather");
+  expect(measured[2]![1]).not.toContain("maps.distance");
+  expect(answer.doGenerateCalls[0]?.maxOutputTokens).toBe(80);
   const last = JSON.stringify(answer.doGenerateCalls[0]!.prompt);
   expect(last).toContain("Check the trail");
   expect(last).toContain("tool-1");
@@ -192,3 +205,95 @@ it("stops a superseded generation through the installed SDK before releasing a r
     expect((await conversation.inspect!()).turns).toHaveLength(1);
   } finally { await runtime.teardown(handle); }
 }, 15000);
+
+it("cannot use network failover to bypass a private input limit or a failed counter", async () => {
+  for (const reason of ["oversize", "unbound", "failed"]) {
+    const model = new MockLanguageModelV4({ doGenerate: async () => result(validPlan) });
+    const fallback = new MockLanguageModelV4({ doGenerate: async () => result(validPlan) });
+    const agent = route({ default: model, fallback }, id => id === "default" && reason === "unbound" ? undefined : {
+      capacityTokens: 20, outputTokens: 5, overheadTokens: 3,
+      count() {
+        if (id === "fallback") return 1;
+        if (reason === "failed") throw new Error("private diagnostic");
+        return 13;
+      },
+    }, ["default", "fallback"]);
+    await expect(agent.generate("question", { providerOptions: { outputSchema: planSchema } }))
+      .rejects.toMatchObject({ code: "context-window", message: "Model context unavailable" });
+    expect(model.doGenerateCalls).toHaveLength(0);
+    expect(fallback.doGenerateCalls).toHaveLength(0);
+  }
+});
+
+it("applies the selected model's budget to streams, keeps a smaller explicit cap and counts repairs", async () => {
+  const calls: string[] = [];
+  const model = new MockLanguageModelV4({
+    doGenerate: async () => result(validPlan),
+    doStream: async () => ({
+      stream: simulateReadableStream({ chunks: [
+        { type: "text-start" as const, id: "p" },
+        { type: "text-delta" as const, id: "p", delta: JSON.stringify(validPlan) },
+        { type: "text-end" as const, id: "p" },
+        { type: "finish" as const, finishReason: stop, usage },
+      ] }),
+    }),
+  });
+  const agent = route({ default: model }, () => ({
+    capacityTokens: 50, outputTokens: 12, overheadTokens: 3,
+    count(input) { calls.push(input); return 35; },
+  }));
+  const events = [];
+  for await (const event of agent.stream("stream", { providerOptions: { outputSchema: planSchema } })) {
+    events.push(event.kind);
+  }
+  expect(events.at(-1)).toBe("final");
+  expect(model.doStreamCalls[0]?.maxOutputTokens).toBe(12);
+  let validations = 0;
+  // Simulate a host policy rejecting the first SDK-validated object at its own boundary.
+  const schema = z.object({ type: z.literal("page"), title: z.string() }).superRefine((_, ctx) => {
+    if (++validations === 2) ctx.addIssue({ code: "custom", message: "try again" });
+  });
+  await agent.generate("repair", { providerOptions: { outputSchema: schema }, maxTokens: 9 });
+  expect(model.doGenerateCalls.map(c => c.maxOutputTokens)).toEqual([9, 9]);
+  expect(calls).toHaveLength(3);
+  expect(calls[2]).toContain("validation-issues");
+});
+
+it("ignores transport metadata without discounting same-named tool arguments", () => {
+  const message = {
+    role: "assistant", providerOptions: { cache: "envelope" },
+    content: [{ type: "tool-call", providerMetadata: "envelope", input: { providerOptions: "argument" } }],
+  };
+  const framed = modelData({ prompt: [message] });
+  expect(framed).toContain("argument");
+  expect(framed).not.toContain("envelope");
+});
+
+it("counts a native prompt and the final provider payload with an installed tokenizer", async () => {
+  const { loadTextCounter } = await import("@ever-zero/runtime-native/tokenizer");
+  const count = await loadTextCounter("o200k_base");
+  const model = new MockLanguageModelV4({ doGenerate: async () => result({ type: "text", props: { text: "ok" } }) });
+  const receiving: string[] = [];
+  const agent = route({ default: model }, () => ({
+    capacityTokens: 1024, outputTokens: 80, overheadTokens: 32,
+    count(input) { receiving.push(input); return count(input); },
+  }));
+  const measured: string[] = [];
+  const runtime = makeNativeRuntime(agent, {
+    store: memorySessionStore(), scope: () => ({ application: "desk", tenant: "north", principal: "reader-id" }),
+    contextWindow: {
+      capacityTokens: 160, outputTokens: 60, overheadTokens: 10,
+      count(input) { measured.push(input.prompt); return count(input.prompt); },
+    },
+  });
+  const { conversation } = await runtime.sessions.openSession({ kind: "in-process" });
+  expect((await conversation.send("你好，世界！")).text).toBe("ok");
+  expect((await conversation.send("two ".repeat(50))).text).toBe("ok");
+  expect(measured.some(p => p.includes("conversation-data"))).toBe(true);
+  expect(receiving).toHaveLength(2);
+  expect(receiving[0]).toContain("你好，世界！");
+  expect(receiving[1]).not.toContain("你好，世界！");
+  expect(receiving[1]).not.toContain("reader-id");
+  expect(model.doGenerateCalls.map(c => c.maxOutputTokens)).toEqual([60, 60]);
+  expect(conversation.transcript().turns).toHaveLength(2);
+}, 30000);

@@ -325,3 +325,5 @@ Enable [optional history summaries](../../../docs/specs/063-turn-composition/rec
 ## Conditional records
 
 The optional `@ever-zero/runtime-native/records` entry exposes `sqliteRecords` and the replaceable `SessionRecords` interface. Use a dedicated namespace for each application and tenant. The [storage guide](../../../docs/specs/073-session-records/guide.md) covers conditional batches and native Rust interoperability.
+
+Set `contextWindow` to [fit complete exchanges to a model](../../../docs/specs/075-model-context/guide.md). Install `gpt-tokenizer` only for `@ever-zero/runtime-native/tokenizer`. Supply a different local counter for other vocabularies. Configure the receiving provider separately for its final tools, schemas and output limit.
