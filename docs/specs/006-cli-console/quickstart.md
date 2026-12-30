@@ -80,6 +80,15 @@ page with slug "saturday" to see navigation. The Markdown link opens the saved s
 Use `/preview` to render the full project through the configured provider on
 the same port. The offline echo provider does not choose tools on its own.
 
+The sample below uses two approved pages. A test provider requested the
+writes. The browser captured the same files through the offline renderer
+and through the automatic preview.
+
+| Page | Offline render | Automatic preview |
+| --- | --- | --- |
+| Home at desktop width | [Plain HTML](images/plain-home.png) | [Garden walks](images/preview-home.png) |
+| Detail at phone width | [Plain HTML](images/plain-walk.png) | [Saturday walk](images/preview-walk.png) |
+
 ## 3. Inspect the footer (FR-013, scenario 4, Appendix H)
 
 Expected footer fields: `model` (the routed provider + fallback, e.g. `anthropic>openai`),
