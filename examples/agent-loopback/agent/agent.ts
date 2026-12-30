@@ -97,7 +97,9 @@ const model = new MockLanguageModelV4({
         ] }),
       };
     }
-    const reply = lookup && JSON.stringify(result ?? "").includes("East room · shelf 19") ? "Shelf 19."
+    const reply = transcript.includes("recall-format")
+      ? (transcript.includes("magnified print") ? "Large print." : "No preference.")
+      : lookup && JSON.stringify(result ?? "").includes("East room · shelf 19") ? "Shelf 19."
       : question.includes("steer-library") ? "Revised request."
       : choose && JSON.stringify(result ?? "").includes("Central") ? "Central selected."
       : question.includes("reading room") ? "The reading room opens at nine."

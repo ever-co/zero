@@ -42,6 +42,11 @@
       "types": "./dist/embedded.d.ts",
       "import": "./dist/embedded.js",
       "default": "./dist/embedded.js"
+    },
+    "./memory": {
+      "types": "./dist/memory.d.ts",
+      "import": "./dist/memory.js",
+      "default": "./dist/memory.js"
     }
   },
   "files": [
@@ -82,13 +87,17 @@
   },
   "peerDependencies": {
     "eve": "^1.30.0",
-    "@ever-zero/sandbox-hosted": "workspace:*"
+    "@ever-zero/sandbox-hosted": "workspace:*",
+    "@ever-zero/plugin-recall": "workspace:*"
   },
   "peerDependenciesMeta": {
     "eve": {
       "optional": true
     },
     "@ever-zero/sandbox-hosted": {
+      "optional": true
+    },
+    "@ever-zero/plugin-recall": {
       "optional": true
     }
   },
@@ -99,7 +108,8 @@
     "typescript": "^5.9.3",
     "vitest": "^5.1.2",
     "@ever-zero/sandbox-hosted": "workspace:*",
-    "@ever-zero/runtime-native": "workspace:*"
+    "@ever-zero/runtime-native": "workspace:*",
+    "@ever-zero/plugin-recall": "workspace:*"
   },
   "publishConfig": {
     "access": "restricted",
@@ -140,6 +150,11 @@
         "types": "./dist/embedded.d.ts",
         "import": "./dist/embedded.js",
         "default": "./dist/embedded.js"
+      },
+      "./memory": {
+        "types": "./dist/memory.d.ts",
+        "import": "./dist/memory.js",
+        "default": "./dist/memory.js"
       }
     }
   }

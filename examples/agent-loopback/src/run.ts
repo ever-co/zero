@@ -116,6 +116,15 @@ async function verifyDelegation(actor: "reader" | "guest") {
   } finally { await runtime.sessions.closeSession(session); }
 }
 
+async function verifyMemory(actor: "reader" | "guest") {
+  const session = await runtime.sessions.openSession(handle);
+  try {
+    assert(session.conversation);
+    const reply = await session.conversation.send("recall-format", { idempotencyKey: "reading-preference" });
+    assert.equal(reply.text, actor === "reader" ? "Large print." : "No preference.");
+  } finally { await runtime.sessions.closeSession(session); }
+}
+
 async function verifyWorkspace() {
   const session = await runtime.sessions.openSession(handle);
   try {
@@ -285,6 +294,10 @@ try {
   await reader.run("reader", verifyProgress);
   await reader.run("reader", verifyQuestion);
   await reader.run("reader", verifyReader);
+  for (const actor of ["reader", "guest"] as const) {
+    await reader.run(actor, () => verifyMemory(actor));
+  }
+  console.log("Verified private recall for a reader and an empty index for a guest.");
   await reader.run("reader", verifyWorkspace);
   await reader.run("reader", verifyTransfer);
   await reader.run("reader", () => browserScenario(runtime.sessions, handle));

@@ -8,6 +8,8 @@
 > `docs/specs/016-policy-gate/` §58 gate and the `docs/specs/026-client-execution-tier/` placement axis).
 > License: Apache-2.0. Private/`restricted` publish.
 
+Use `isConversationFilename` to preflight names in a trusted document manifest. `prepareConversationFiles` validates names again alongside the [attachment content](../../docs/specs/066-conversation-channels/documents.md).
+
 This package is **interface-only by mandate** (FR-016): it imports **no** model SDK, agent
 framework, retrieval engine, decode engine, or sandbox runtime — only adapters *outside* the core
 may. Its single runtime dependency is `@standard-schema/spec` (itself type-only; the core even

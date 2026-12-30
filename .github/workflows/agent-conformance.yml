@@ -33,6 +33,8 @@ on:
       - "packages/plugins/provider-ai-sdk/**"
       - "packages/core/src/agent/**"
       - "docs/specs/063-turn-composition/**"
+      - "docs/specs/064-scoped-recall/**"
+      - "packages/plugins/recall/**"
       - "packages/plugins/agent-delegation/**"
       - "packages/plugins/release-controls/**"
       - "packages/plugins/telemetry/**"
@@ -86,6 +88,8 @@ on:
       - "packages/plugins/provider-ai-sdk/**"
       - "packages/core/src/agent/**"
       - "docs/specs/063-turn-composition/**"
+      - "docs/specs/064-scoped-recall/**"
+      - "packages/plugins/recall/**"
       - "packages/plugins/agent-delegation/**"
       - "packages/plugins/release-controls/**"
       - "packages/plugins/telemetry/**"
@@ -146,7 +150,7 @@ jobs:
           cache: pnpm
       - name: Check both TypeScript session stores
         run: |
-          pnpm --filter '@ever-zero-example/agent-loopback...' --filter '@ever-zero-example/portable-app...' --filter '@ever-zero/plugin-conversation-channel...' --filter '@ever-zero/plugin-api-accounts...' --filter '@ever-zero/plugin-agent-delegation...' --filter '@ever-zero/plugin-agent-workspace...' --filter '@ever-zero/plugin-sandbox-e2b...' --filter '@ever-zero/plugin-sandbox-daytona...' --filter '@ever-zero/deploy-node...' --filter '@ever-zero/deploy-vercel...' --filter '@ever-zero/deploy-cloudflare...' --filter '@ever-zero/provider-ai-sdk...' --filter ever-zero-monorepo install --frozen-lockfile
+          pnpm --filter '@ever-zero-example/agent-loopback...' --filter '@ever-zero-example/portable-app...' --filter '@ever-zero/plugin-conversation-channel...' --filter '@ever-zero/plugin-api-accounts...' --filter '@ever-zero/plugin-agent-delegation...' --filter '@ever-zero/plugin-recall...' --filter '@ever-zero/plugin-agent-workspace...' --filter '@ever-zero/plugin-sandbox-e2b...' --filter '@ever-zero/plugin-sandbox-daytona...' --filter '@ever-zero/deploy-node...' --filter '@ever-zero/deploy-vercel...' --filter '@ever-zero/deploy-cloudflare...' --filter '@ever-zero/provider-ai-sdk...' --filter ever-zero-monorepo install --frozen-lockfile
           pnpm --filter '@ever-zero/plugin-sandbox-e2b...' --filter '@ever-zero/plugin-sandbox-daytona...' build
           pnpm --filter '@ever-zero-example/agent-loopback^...' build
           pnpm --filter @ever-zero/runtime-native build
@@ -157,7 +161,7 @@ jobs:
           pnpm --filter @ever-zero/sandbox-hosted test
           pnpm --filter @ever-zero/plugin-sandbox-e2b exec vitest run test/provider.test.ts test/sessions.test.ts
           pnpm --filter @ever-zero/plugin-sandbox-daytona exec vitest run test/provider.test.ts
-          pnpm --filter @ever-zero/plugin-runtime-eve exec vitest run test/sandbox.test.ts test/sessions.test.ts test/embedded.test.ts test/evals.test.ts test/slack.test.ts
+          pnpm --filter @ever-zero/plugin-runtime-eve exec vitest run test/sandbox.test.ts test/sessions.test.ts test/embedded.test.ts test/memory.test.ts test/evals.test.ts test/slack.test.ts
           pnpm --filter @ever-zero-example/agent-loopback typecheck
           pnpm --filter '@ever-zero-example/portable-app^...' build
           pnpm --filter @ever-zero/runtime exec vitest run test/evaluations.test.ts test/action-form.test.ts test/uploads.test.ts
@@ -181,6 +185,9 @@ jobs:
           pnpm --filter @ever-zero/plugin-release-controls test
           pnpm --filter @ever-zero/plugin-telemetry typecheck
           pnpm --filter @ever-zero/plugin-telemetry test
+          pnpm --filter @ever-zero/plugin-recall build
+          pnpm --filter @ever-zero/plugin-recall typecheck
+          pnpm --filter @ever-zero/plugin-recall test
           pnpm --filter @ever-zero/plugin-agent-workspace build
           pnpm --filter @ever-zero/plugin-agent-workspace typecheck
           pnpm --filter @ever-zero/plugin-agent-workspace test

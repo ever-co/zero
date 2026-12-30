@@ -67,3 +67,7 @@ For a persistent host with its own driver and journal, use `sessionEnvironment` 
 ## Embedded applications
 
 Use `@ever-zero/plugin-runtime-eve/embedded` with Eve 1.32 or later for an explicit storage binding, optional local browser memory or IndexedDB and a dynamically authorized subset of reviewed tools. See the [embedded application guide](../../../docs/specs/073-session-records/guide.md) for the trust boundaries of the experimental provider entry.
+
+## Private memory
+
+For an optional Eve [memory slot](https://eve.dev/docs/memory), install `@ever-zero/plugin-recall` in the same service. Import `scopedMemory` from `@ever-zero/plugin-runtime-eve/memory`. Each turn uses a current authenticated scope and a host-projected query. [Service bindings](../../../docs/specs/064-scoped-recall/providers.md#bind-a-service-slot) cover the read policy and optional completion and pre-compaction capture. No history is saved automatically by this adapter.

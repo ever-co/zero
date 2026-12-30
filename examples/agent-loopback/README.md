@@ -43,3 +43,5 @@ The [delegation check](../../docs/specs/060-agent-delegation/routing.md) uses a 
 The specialist [release setting](src/release.ts) uses an in-memory OpenFeature domain. A reader in the enabled cohort sees the offer. A reader in the second cohort and a guest in the enabled cohort do not. The authorization check runs before the preference. Keep targeted responses private.
 
 A local [measurement writer](../../packages/plugins/telemetry/README.md) records service lifecycle, native text and service attachment operations. Only the operation, outcome and latency bucket are retained. The example checks the records without starting any remote analytics client.
+
+The [books memory slot](agent/memory/books.ts) selects a synthetic local index for a specific question. The offline model sees a private reading preference for one reader. A guest asks the same question and receives no preference. The slot has no write callbacks or external search credentials.

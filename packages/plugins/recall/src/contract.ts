@@ -25,7 +25,13 @@ export type RemoteSource = {
     name: "SUPERMEMORY_API_KEY" | "MEM0_API_KEY", signal: AbortSignal,
   ) => string | undefined | Promise<string | undefined>;
 };
-export type RecallSource = RemoteSource | { readonly kind: "lexical"; readonly notes: readonly ScopedNote[] };
+export interface HindsightSource {
+  readonly kind: "hindsight";
+  readonly secret: (
+    name: "HINDSIGHT_API_KEY", signal: AbortSignal,
+  ) => string | undefined | Promise<string | undefined>;
+}
+export type RecallSource = RemoteSource | HindsightSource | { readonly kind: "lexical"; readonly notes: readonly ScopedNote[] };
 export type Provider = RecallSource["kind"];
 
 export interface RecallOptions {

@@ -2,14 +2,14 @@
 import type { ToolDef } from "@ever-zero/core";
 import {
   recallNamespace, RecallError, requestOf, type Evidence, type Recall, type RecallOptions,
-  type RecallRequest, type RemoteSource,
+  type RecallRequest, type RemoteSource, type HindsightSource,
 } from "./contract.js";
 import { lexicalIndex } from "./lexical.js";
 import { remoteSearch } from "./remote.js";
 
 export { recallNamespace, RecallError } from "./contract.js";
 export type {
-  Evidence, Provider, Recall, RecallOptions, RecallRequest, RecallScope, RecallSource, RemoteSource, ScopedNote,
+  Evidence, HindsightSource, Provider, Recall, RecallOptions, RecallRequest, RecallScope, RecallSource, RemoteSource, ScopedNote,
 } from "./contract.js";
 
 /** A single deadline includes host callbacks and interrupts even a stalled transport. */
@@ -54,8 +54,11 @@ export function createRecall(options: RecallOptions): Recall {
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 30_000 ||
       typeof allow !== "function" || !source) throw new RecallError("configuration");
   const kind = source.kind;
-  let remote: RemoteSource | undefined;
-  if (kind !== "lexical") {
+  let remote: RemoteSource | HindsightSource | undefined;
+  if (kind === "hindsight") {
+    if (typeof source.secret !== "function") throw new RecallError("configuration");
+    remote = Object.freeze({ kind, secret: source.secret });
+  } else if (kind !== "lexical") {
     if ((kind !== "mem0" && kind !== "supermemory") || typeof source.secret !== "function") {
       throw new RecallError("configuration");
     }

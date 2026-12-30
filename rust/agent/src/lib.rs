@@ -9,6 +9,8 @@ pub mod evaluations;
 mod files;
 mod interaction;
 mod provider;
+#[cfg(feature = "recall")]
+pub mod recall;
 mod recap;
 pub mod records;
 pub use recap::{Exchange, HistoryRecap};

@@ -411,6 +411,9 @@ importers:
       '@ever-zero/plugin-conversation-client':
         specifier: workspace:*
         version: link:../../packages/plugins/conversation-client
+      '@ever-zero/plugin-recall':
+        specifier: workspace:*
+        version: link:../../packages/plugins/recall
       '@ever-zero/plugin-release-controls':
         specifier: workspace:*
         version: link:../../packages/plugins/release-controls
@@ -1633,6 +1636,9 @@ importers:
         specifier: workspace:*
         version: link:../../runtime
     devDependencies:
+      '@ever-zero/plugin-recall':
+        specifier: workspace:*
+        version: link:../recall
       '@ever-zero/runtime-native':
         specifier: workspace:*
         version: link:../runtime-native

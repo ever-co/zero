@@ -14,3 +14,5 @@ A host can attach private read-only retrieval to one authenticated agent turn. C
 ## Host contract
 
 Use the recall package guide in `packages/plugins/recall/README.md` to prepare the external index and bind a tool. The indexer and its write grants are separate host responsibilities. Keep read-only retrieval separate from the path-based memory store, the authored facts repo and the scheduler. Applications must evaluate evidence through normal policy checks before acting on it.
+
+[Scoped search providers](./providers.md) define bank-based retrieval, a Rust host transport, shared verification, turn hooks and offline ranking (FR-007–011).

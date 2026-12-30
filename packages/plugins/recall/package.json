@@ -49,11 +49,13 @@
     "needs": {
       "network": [
         "api.supermemory.ai",
-        "api.mem0.ai"
+        "api.mem0.ai",
+        "api.hindsight.ai"
       ],
       "secrets": [
         "SUPERMEMORY_API_KEY",
-        "MEM0_API_KEY"
+        "MEM0_API_KEY",
+        "HINDSIGHT_API_KEY"
       ],
       "filesystem": []
     },
@@ -71,6 +73,13 @@
         "group": "memory",
         "required": false,
         "help": "Only for the Mem0 search provider."
+      },
+      {
+        "name": "HINDSIGHT_API_KEY",
+        "label": "Hindsight recall",
+        "group": "memory",
+        "required": false,
+        "help": "Only for an explicitly prepared Hindsight bank."
       }
     ]
   }

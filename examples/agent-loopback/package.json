@@ -24,7 +24,8 @@
     "just-bash": "3.6.5",
     "zod": "4.6.7",
     "@ever-zero/plugin-release-controls": "workspace:*",
-    "@ever-zero/plugin-telemetry": "workspace:*"
+    "@ever-zero/plugin-telemetry": "workspace:*",
+    "@ever-zero/plugin-recall": "workspace:*"
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "1.32.3",
