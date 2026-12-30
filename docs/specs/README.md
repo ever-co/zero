@@ -143,6 +143,7 @@ Two swappable execution backends so a project/deployment can choose its compute.
 | [068-agent-protocols](068-agent-protocols/spec.md) | Agent and editor protocols | framework | [Acceptance tasks](068-agent-protocols/tasks.md) | In progress |
 | [069-agent-workspace](069-agent-workspace/guide.md) | Private text workspaces | framework | [Service binding](069-agent-workspace/service.md) | In progress |
 | [070-release-controls](070-release-controls/spec.md) | Server configuration and feature flags | framework | [Acceptance tasks](070-release-controls/tasks.md) | In progress |
+| [071-operational-telemetry](071-operational-telemetry/spec.md) | Operational telemetry | framework | [Acceptance tasks](071-operational-telemetry/tasks.md) | In progress |
 
 ## Suggested build order
 

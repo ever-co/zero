@@ -1,0 +1,94 @@
+{
+  "name": "@ever-zero/plugin-telemetry",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/telemetry"
+  },
+  "version": "0.1.0",
+  "description": "Bounded operational events and optional server analytics and tracing adapters (071).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./analytics": {
+      "types": "./dist/analytics.d.ts",
+      "import": "./dist/analytics.js",
+      "default": "./dist/analytics.js"
+    },
+    "./otel": {
+      "types": "./dist/otel.d.ts",
+      "import": "./dist/otel.js",
+      "default": "./dist/otel.js"
+    },
+    "./vercel-otel": {
+      "types": "./dist/vercel-otel.d.ts",
+      "import": "./dist/vercel-otel.js",
+      "default": "./dist/vercel-otel.js"
+    },
+    "./posthog": {
+      "types": "./dist/posthog.d.ts",
+      "import": "./dist/posthog.js",
+      "default": "./dist/posthog.js"
+    }
+  },
+  "engines": {
+    "node": ">=26.15.1"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "@opentelemetry/api": "1.9.1",
+    "@opentelemetry/api-logs": "0.223.3",
+    "@opentelemetry/sdk-logs": "0.223.3",
+    "@opentelemetry/resources": "2.12.2",
+    "@opentelemetry/sdk-metrics": "2.12.2",
+    "@opentelemetry/instrumentation": "0.223.3",
+    "@opentelemetry/sdk-trace-base": "2.12.2",
+    "@ever-zero/runtime": "workspace:*",
+    "@vercel/analytics": "2.0.1",
+    "@vercel/otel": "2.3.0",
+    "posthog-node": "6.14.1"
+  },
+  "publishConfig": {
+    "access": "restricted"
+  },
+  "peerDependencies": {
+    "@vercel/analytics": "^2.0.1",
+    "@vercel/otel": "^2.3.0",
+    "@opentelemetry/api": "^1.9.1",
+    "posthog-node": "^6.14.1"
+  },
+  "peerDependenciesMeta": {
+    "@vercel/analytics": {
+      "optional": true
+    },
+    "@vercel/otel": {
+      "optional": true
+    },
+    "@opentelemetry/api": {
+      "optional": true
+    },
+    "posthog-node": {
+      "optional": true
+    }
+  }
+}

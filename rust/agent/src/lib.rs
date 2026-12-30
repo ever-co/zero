@@ -16,6 +16,7 @@ mod runtime;
 mod sqlite;
 mod store;
 pub mod tasks;
+pub mod telemetry;
 pub mod workspace;
 
 pub use files::{Attachment, FileInfo, FileInput, validate_files};

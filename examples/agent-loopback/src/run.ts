@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { createHmac, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { unwrap, type RuntimeCtx } from "@ever-zero/core";
-import { createEveRuntime } from "@ever-zero/plugin-runtime-eve";
-import { createMemoryActionLedger, transferConversation, type TransferHost } from "@ever-zero/runtime";
+import { createTelemetry, type Observation } from "@ever-zero/plugin-telemetry";
+import { createEveRuntime, EVE_SPAN_NAMES } from "@ever-zero/plugin-runtime-eve";
+import { createMemoryActionLedger, traceConversation, transferConversation, type TransferHost } from "@ever-zero/runtime";
 import { makeNativeRuntime, memorySessionStore } from "@ever-zero/runtime-native";
 import { localAnswers, principal, reader } from "./library.js";
 import { verifyProtocols } from "./protocols.js";
@@ -19,8 +20,18 @@ assert.deepEqual(await Promise.all([
 await nativeScenario();
 console.log("Passed 17 reading desk requests with native sessions.");
 
+const observations: Observation[] = [];
+const meter = createTelemetry({ write: event => { observations.push(event); } });
+const phases = new Map<string,string>([
+  [EVE_SPAN_NAMES.boot,"runtime.boot"], [EVE_SPAN_NAMES.request,"runtime.request"],
+  [EVE_SPAN_NAMES.teardown,"runtime.teardown"],
+]);
 const token = randomUUID();
 const ctx: RuntimeCtx = {
+  trace: { emit(name) {
+    const operation = phases.get(name);
+    if (operation) meter.emit(operation);
+  } },
   options: {
     mode: "subprocess",
     codegen: { outDir: fileURLToPath(new URL("../", import.meta.url)) },
@@ -45,7 +56,7 @@ async function verifyTransfer() {
   try {
     await native.attach(local);
     const origin = await native.sessions.openSession(local);
-    const reply = await origin.conversation.send("Private reader note about the garden");
+    const reply = await traceConversation(origin.conversation, meter).send("Private reader note about the garden");
     const request = {
       application: "guide", tenant: "local", principal: principal(), idempotencyKey: randomUUID(),
       source: origin.id, destination: randomUUID(), mode: "new" as const, receipt: reply.receipt,
@@ -120,9 +131,10 @@ async function verifyReader() {
   const session = await runtime.sessions.openSession(handle);
   assert(session.conversation);
   const receipts: string[] = [];
-  assert(session.conversation.attachments);
+  const measured = traceConversation(session.conversation, meter);
+  assert(measured.attachments);
   const bytes = new TextEncoder().encode("Approved local attachment");
-  const reply = await session.conversation.attachments.send("Check", [
+  const reply = await measured.attachments.send("Check", [
     { filename: "note.txt", mediaType: "text/plain", data: bytes },
   ], {
     idempotencyKey: "once", onAccepted(id) { receipts.push(id); },
@@ -281,3 +293,9 @@ try {
 } finally {
   await runtime.teardown(handle);
 }
+
+assert.deepEqual(await meter.flush(), { pending: 0, dropped: 0, failed: 0 });
+for (const name of ["runtime.boot", "runtime.request", "runtime.teardown", "conversation.send", "conversation.sendFiles"])
+  assert(observations.some(event => event.operation === name), "Missing operation " + name);
+assert(observations.every(event => Object.keys(event).sort().join() === "latency,operation,outcome"));
+console.log("Recorded only named lifecycle and conversation measurements.");

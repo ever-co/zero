@@ -1,0 +1,152 @@
+[
+  {
+    "operation": "stage.ingress",
+    "outcome": "ok",
+    "ms": 0,
+    "latency": "under_100ms"
+  },
+  {
+    "operation": "stage.resolve",
+    "outcome": "completed",
+    "ms": 99,
+    "latency": "under_100ms"
+  },
+  {
+    "operation": "stage.ground",
+    "outcome": "cancelled",
+    "ms": 100,
+    "latency": "100ms_to_1s"
+  },
+  {
+    "operation": "stage.generate",
+    "outcome": "failed",
+    "ms": 999,
+    "latency": "100ms_to_1s"
+  },
+  {
+    "operation": "stage.validate",
+    "outcome": "awaiting-input",
+    "ms": 1000,
+    "latency": "1s_to_10s"
+  },
+  {
+    "operation": "stage.project",
+    "outcome": "unknown",
+    "ms": 9999,
+    "latency": "1s_to_10s"
+  },
+  {
+    "operation": "stage.persist",
+    "outcome": "missing",
+    "ms": 10000,
+    "latency": "at_least_10s"
+  },
+  {
+    "operation": "stage.cache",
+    "outcome": "error",
+    "ms": 0,
+    "latency": "under_100ms"
+  },
+  {
+    "operation": "cache.lookup",
+    "outcome": "ok",
+    "ms": 99,
+    "latency": "under_100ms"
+  },
+  {
+    "operation": "cache.write",
+    "outcome": "completed",
+    "ms": 100,
+    "latency": "100ms_to_1s"
+  },
+  {
+    "operation": "runtime.active",
+    "outcome": "cancelled",
+    "ms": 999,
+    "latency": "100ms_to_1s"
+  },
+  {
+    "operation": "runtime.boot",
+    "outcome": "failed",
+    "ms": 1000,
+    "latency": "1s_to_10s"
+  },
+  {
+    "operation": "runtime.request",
+    "outcome": "awaiting-input",
+    "ms": 9999,
+    "latency": "1s_to_10s"
+  },
+  {
+    "operation": "runtime.teardown",
+    "outcome": "unknown",
+    "ms": 10000,
+    "latency": "at_least_10s"
+  },
+  {
+    "operation": "conversation.send",
+    "outcome": "missing",
+    "ms": 0,
+    "latency": "under_100ms"
+  },
+  {
+    "operation": "conversation.sendFiles",
+    "outcome": "error",
+    "ms": 99,
+    "latency": "under_100ms"
+  },
+  {
+    "operation": "conversation.respond",
+    "outcome": "ok",
+    "ms": 100,
+    "latency": "100ms_to_1s"
+  },
+  {
+    "operation": "conversation.withdraw",
+    "outcome": "completed",
+    "ms": 999,
+    "latency": "100ms_to_1s"
+  },
+  {
+    "operation": "conversation.cancel",
+    "outcome": "cancelled",
+    "ms": 1000,
+    "latency": "1s_to_10s"
+  },
+  {
+    "operation": "conversation.inspect",
+    "outcome": "failed",
+    "ms": 9999,
+    "latency": "1s_to_10s"
+  },
+  {
+    "operation": "conversation.progress",
+    "outcome": "awaiting-input",
+    "ms": 10000,
+    "latency": "at_least_10s"
+  },
+  {
+    "operation": "conversation.recover",
+    "outcome": "unknown",
+    "ms": 0,
+    "latency": "under_100ms"
+  },
+  {
+    "operation": "conversation.clear",
+    "outcome": "missing",
+    "ms": 99,
+    "latency": "under_100ms"
+  },
+  {
+    "operation": "conversation.compact",
+    "outcome": "error",
+    "ms": 100,
+    "latency": "100ms_to_1s"
+  },
+  {
+    "operation": "conversation.prewarm",
+    "outcome": "ok",
+    "ms": 999,
+    "latency": "100ms_to_1s"
+  }
+]
