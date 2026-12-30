@@ -17,7 +17,8 @@
  *   - the non-interactive programmatic `submit` path is preserved (tests/embedders).
  */
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { AllowRuleStore } from "../../src/console/allow-rule-store.js";
 import { launchConsole, type ConsoleHandle } from "../../src/console/launch.js";
 import { makeFakeAgent } from "../fakes.js";
 import { makeFakeStdin, makeFakeStdout, flush, type FakeStdin, type FakeStdout } from "./ink-tty.js";
@@ -144,6 +145,58 @@ describe("interactive console — keystrokes route to submit (real Ink mount, cr
     const agentLine = transcript.find((l) => l.role === "agent");
     expect(agentLine?.content).toBe("hello");
     expect(agentLine?.content).not.toContain("step");
+  });
+
+  it("keeps raw mode until exit and ignores typeahead during an in-flight reply", async () => {
+    let release!: () => void;
+    const replying = new Promise<void>((done) => {
+      release = done;
+    });
+    const agent = makeFakeAgent("reply");
+    const { handle, stdin } = mount({
+      agent: {
+        ...agent,
+        async *stream(...args: Parameters<typeof agent.stream>) {
+          await replying;
+          yield* agent.stream(...args);
+        },
+      },
+    });
+    await flush();
+    const raw = vi.spyOn(stdin, "setRawMode");
+    const turn = handle.submitLine("first");
+    await flush();
+    stdin.write("ignored");
+    await flush();
+    release();
+    await turn;
+    await flush();
+    await typeLine(stdin, "next");
+    await waitForTranscript(handle, (lines) => lines.some((l) => l.content === "next"));
+    expect(handle.transcript().filter((l) => l.role === "user").map((l) => l.content)).toEqual(["first", "next"]);
+    expect(raw).not.toHaveBeenCalled();
+    const exit = handle.waitUntilExit();
+    await typeLine(stdin, "/quit");
+    await exit;
+    expect(raw.mock.calls).toEqual([[false]]);
+  });
+
+  it("keeps an unknown slash local and accepts the next line normally", async () => {
+    const agent = makeFakeAgent("ok");
+    const { handle, stdin } = mount({ agent });
+    await flush();
+    await typeLine(stdin, "/whyy example argument");
+    await waitForTranscript(handle, (t) => t.some((l) => l.content.includes("/whyy")));
+    expect(handle.transcript().at(-1)).toMatchObject({
+      role: "system",
+      content: expect.stringMatching(/unknown command \/whyy.*\/help/),
+    });
+    expect(handle.transcript().some((l) => l.content.includes("example argument"))).toBe(false);
+    expect(agent.streamCalls).toHaveLength(0);
+    expect(agent.generateCalls).toHaveLength(0);
+    await typeLine(stdin, "continue");
+    await waitForTranscript(handle, (t) => t.some((l) => l.role === "agent"));
+    expect(agent.streamCalls).toHaveLength(1);
   });
 
   it("Backspace edits the controlled buffer so a corrected line routes correctly", async () => {
@@ -273,7 +326,7 @@ describe("interactive console — slash line routing through the registry", () =
 
 describe("interactive console — prompt-mode confirm (approve/deny resolves a gated write, FR-008)", () => {
   it("`y` keystroke approves: resolveConfirm path grants a standing allow-rule on the host", async () => {
-    const { handle, stdin } = mount();
+    const { handle, stdin, stdout } = mount();
     await flush();
     expect(handle.tools.getAllowRules()).toHaveLength(0);
 
@@ -286,6 +339,8 @@ describe("interactive console — prompt-mode confirm (approve/deny resolves a g
     await flush(2);
     expect(handle.pendingConfirm()).not.toBeNull();
 
+    await waitForText(stdout, "y also allows future writes in this session");
+    expect(allText(stdout)).toContain("y also allows future writes in this session");
     // Press `y` — the real <Confirm/> useInput reads it and resolves the promise.
     stdin.write("y");
     await waitFor(() => handle.pendingConfirm() === null);
@@ -299,8 +354,9 @@ describe("interactive console — prompt-mode confirm (approve/deny resolves a g
   });
 
   it("`n` keystroke denies: no allow-rule is granted and the promise resolves false", async () => {
-    const { handle, stdin } = mount();
+    const { handle, stdin, stdout } = mount({ allowRuleStore: new AllowRuleStore("/repo") });
     await flush();
+    const raw = vi.spyOn(stdin, "setRawMode");
 
     const decision = handle.requestConfirm("content/about.md (content)", {
       repoRoot: "/repo",
@@ -308,11 +364,16 @@ describe("interactive console — prompt-mode confirm (approve/deny resolves a g
       grantedAt: new Date().toISOString(),
     });
     await flush(2);
+    await waitForText(stdout, "y also allows future writes in this repo across sessions");
+    expect(allText(stdout)).toContain("y also allows future writes in this repo across sessions");
+    expect(allText(stdout)).toContain("Matching pattern: content/about.md");
     stdin.write("n");
     await waitFor(() => handle.pendingConfirm() === null);
 
     await expect(decision).resolves.toBe(false);
     expect(handle.tools.getAllowRules()).toHaveLength(0);
+    await flush();
+    expect(raw).not.toHaveBeenCalled();
     expect(handle.pendingConfirm()).toBeNull();
   });
 

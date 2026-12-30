@@ -181,7 +181,7 @@ export interface ConsoleHandle {
   submit(input: UserInput, opts?: SubmitOptions): Promise<TurnResult>;
   /**
    * Route a RAW typed line (what a keystroke buffer produces) through the registry: a `/name args`
-   * line parses to a slash `UserInput`, anything else is a free-text prompt. This is exactly what the
+   * line runs the command or displays guidance. Other lines are free-text prompts. This is what the
    * Ink input line calls on Enter; exposed so a test can assert a typed line routes to `submit`.
    */
   submitLine(line: string, opts?: SubmitOptions): Promise<TurnResult>;
@@ -464,17 +464,12 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
 
   const instance: Instance = render(React.createElement(ConsoleRoot), opts.render);
 
-  /** Convert a typed line into the structured `UserInput` the turn loop runs (slash vs free text). */
-  function parseLine(line: string): UserInput {
-    const trimmed = line.trim();
-    if (trimmed.startsWith("/")) {
-      const parsed = slash.parse(trimmed);
-      if (parsed.ok) return { kind: "slash", name: parsed.name, args: parsed.args };
-      // A malformed slash line is surfaced as a prompt carrying the registry's guidance — it never
-      // silently vanishes (slash-command.ts: reject with guidance, never fall through silently).
-      return { kind: "prompt", text: trimmed };
-    }
-    return { kind: "prompt", text: trimmed };
+  /** Show a command error locally, without echoing arguments or starting an agent turn. */
+  function slashGuidance(reason: string): TurnResult {
+    const at = new Date().toISOString();
+    const entries: TranscriptEntry[] = [{ turnId: `slash-${Date.now()}`, role: "system", content: reason, at }];
+    pushEntries([{ role: "system", content: reason }]);
+    return { text: reason, entries, finalReached: false };
   }
 
   /** Append a turn's transcript entries into the live render-state container (re-renders). */
@@ -554,14 +549,22 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
    * teach/direct/operate) or the live read seam (for inspect) through {@link slashDispatch}; either way
    * `submit` returns a `TurnResult` and appends the outcome to the transcript so the surface re-renders.
    */
-  async function submit(input: UserInput, submitOpts: SubmitOptions = {}): Promise<TurnResult> {
+  async function submit(input: UserInput | string, submitOpts: SubmitOptions = {}): Promise<TurnResult> {
     if (opts.agent === null && submitOpts.throwWhenNoAgent === true) {
       // Opt-in historical behavior: a caller that prefers a hard error over a degraded turn.
       throw new Error(NO_AGENT_NOTICE);
     }
-    // A slash that resolves to a registered command runs THROUGH its `run` handler (real dispatch).
-    if (input.kind === "slash" && slash.has(input.name)) {
-      return dispatchSlash(input, submitOpts);
+    if (typeof input === "string") {
+      const line = input.trim();
+      if (line.startsWith("/")) return dispatchSlash(line);
+      return runAgentTurn({ kind: "prompt", text: line }, submitOpts);
+    }
+    if (input.kind === "slash") {
+      // A structured name must not be reinterpreted as a different command plus arguments.
+      if (/\s/.test(input.name)) {
+        return slashGuidance("invalid command name — run /help to list commands");
+      }
+      return dispatchSlash(`/${input.name}${input.args ? ` ${input.args}` : ""}`);
     }
     return runAgentTurn(input, submitOpts);
   }
@@ -573,8 +576,7 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
    * {@link InspectionResult} we render as a user+system pair in the transcript (read-only). The
    * returned `TurnResult` mirrors the public shape so the keystroke loop and a test see the same.
    */
-  async function dispatchSlash(input: UserInput & { kind: "slash" }, submitOpts: SubmitOptions): Promise<TurnResult> {
-    const line = `/${input.name}${input.args ? ` ${input.args}` : ""}`;
+  async function dispatchSlash(line: string): Promise<TurnResult> {
     // An OPERATE SEAM (`/preview`·`/deploy`·`/rewind`, CR-1/CR-2/CR-3) can throw a real operational
     // error (an unknown checkpoint, a no-target deploy, a no-agent preview). Surface it HONESTLY as a
     // user+system transcript pair rather than rejecting the whole submit — the console keeps running
@@ -592,13 +594,7 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
       pushEntries(entries.map((e) => ({ role: e.role, content: e.content })));
       return { text: message, entries, finalReached: false };
     }
-    if (!run.ok) {
-      // Shouldn't happen (we checked has()), but surface the guidance honestly rather than crash.
-      const at = new Date().toISOString();
-      const entries: TranscriptEntry[] = [{ turnId: `slash-${Date.now()}`, role: "system", content: run.reason, at }];
-      pushEntries(entries.map((e) => ({ role: e.role, content: e.content })));
-      return { text: run.reason, entries, finalReached: false };
-    }
+    if (!run.ok) return slashGuidance(run.reason);
     if ("status" in run.result) {
       const turn = run.result as Turn;
       // OPERATE SEAM (CR-1/CR-2/CR-3): a `/preview`·`/deploy`·`/rewind` Turn carries a structural
@@ -637,7 +633,6 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
     }
     // An InspectionResult (read-only): echo the user slash + render the inspection as a system line.
     const inspection = run.result as InspectionResult;
-    void submitOpts; // inspect reads ignore turn budget; kept for signature parity.
     const turnId = `slash-${Date.now()}`;
     const at = new Date().toISOString();
     const entries: TranscriptEntry[] = [
@@ -649,7 +644,7 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
   }
 
   async function submitLine(line: string, submitOpts: SubmitOptions = {}): Promise<TurnResult> {
-    return submit(parseLine(line), submitOpts);
+    return submit(line, submitOpts);
   }
 
   /**
@@ -910,6 +905,7 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
     return new Promise<boolean>((resolve) => {
       const pending: PendingConfirm = {
         description,
+        approvalHint: `y also allows future writes ${allowRuleStore ? "in this repo across sessions" : "in this session"}\nMatching pattern: ${grant.pattern}`,
         onDecide: (approved: boolean) => {
           setPending(null);
           setInputActive(true);
