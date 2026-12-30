@@ -13,6 +13,7 @@
 
 import { describe, expect, it } from "vitest";
 import { makeOutput, partial, final, type StandardSchema } from "@ever-zero/core";
+import { makeOfflineAgent } from "../../src/offline-agent.js";
 import {
   collectPlanText,
   projectOutputText,
@@ -67,6 +68,22 @@ describe("projectOutputText — a final Output's readable copy", () => {
 });
 
 describe("projectPartialText — vendor-free partial patches", () => {
+  it("reads the same plan text from the offline provider's wrapped partial and final", async () => {
+    const text: string[] = [];
+    for await (const event of makeOfflineAgent().stream("Nearby Trails")) text.push(deltaToText(event));
+    expect(text).toEqual(["Nearby Trails", "Nearby Trails"]);
+  });
+
+  it("reads only display leaves inside the wrapper, preserving direct plan nodes", () => {
+    const plan = { type: "Text", props: { text: "Visible" } };
+    const meta = { props: { text: "internal" } };
+    expect(projectPartialText({ partialPlan: { plan, meta, schema: meta } })).toBe("Visible");
+    expect(projectPartialText({ partialPlan: { plan: null, meta } })).toBe("");
+    expect(projectPartialText({ partialPlan: { plan: "opaque", meta } })).toBe("");
+    expect(projectPartialText({ partialPlan: { plan: ["opaque"], meta } })).toBe("");
+    expect(projectPartialText({ partialPlan: { ...plan, plan: meta } })).toBe("Visible");
+  });
+
   it("projects a half-arrived partialPlan into its readable leaves", () => {
     expect(projectPartialText({ partialPlan: { type: "Text", props: { text: "streaming…" } } })).toBe("streaming…");
   });
