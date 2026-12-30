@@ -17,6 +17,14 @@ The prompts are implemented with [`@clack/prompts`](https://www.npmjs.com/packag
 exits `130`; any other failure exits non-zero with a one-line message (fail-fast on duplicate config
 names, etc.). On success the binary makes exactly **one reviewable commit** and exits `0`.
 
+Both the scaffolder and `0 init` check all planned paths before initializing Git or writing
+project files. If a file such as `about/index.md` already occupies a planned destination,
+the command reports that path and leaves the project unchanged. Pick another directory
+or a different seed and try again. Files created during setup are never overwritten.
+
+On Windows the CLI also recognizes a package manager's directory link when the path
+to the executable uses a shortened Windows folder name.
+
 ### CLI flags
 
 The argument parser is intentionally dependency-free (no oclif/yargs) for a fast cold start and a
