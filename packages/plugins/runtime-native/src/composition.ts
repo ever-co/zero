@@ -209,6 +209,14 @@ export async function composeTurn(
           emit(kind, "started");
           const input = jsonCopy(args, 8192);
           if (!asRecord(input) || inputSchema["~standard"].validate(input).issues) throw new Error("Bad input");
+          // 063 FR-011. An operator name alone cannot reveal anything about a private catalog.
+          if (kind === "search" && /^catalog_(?:search|call)(?:\s|$)/i.test(String(input.query).trimStart())) {
+            emit(kind, "unavailable");
+            return {
+              ok: false, code: "catalog_command",
+              error: "Call catalog_search or catalog_call directly. Search with plain keywords or a qualified tool name.",
+            };
+          }
           const value = await action(input, check);
           check();
           const data = jsonCopy(value, 16_384);

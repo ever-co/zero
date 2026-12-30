@@ -282,3 +282,28 @@ describe("private model step selection", () => {
     expect(prompts).toHaveLength(6);
   });
 });
+
+it("corrects a catalog command without discovering any entries or refunding the operation", async () => {
+  const authorize = vi.fn(() => true);
+  const lookup = vi.fn();
+  const { sessions } = launch({
+    select: () => ({ catalog: [entry("catalog_call", lookup)] }),
+    authorize, maxOperations: 5,
+  }, async tools => {
+    const search = (query: string) => tools.catalog_search!.execute!({ query });
+    for (const query of ["catalog_search", "  CATALOG_CALL private-query", "catalog_search lookup"]) {
+      const result = await search(query);
+      expect(result).toMatchObject({ ok:false, code:"catalog_command" });
+      expect(JSON.stringify(result)).not.toContain("private-query");
+    }
+    expect(authorize).not.toHaveBeenCalled();
+    const name = "catalog_call.lookup";
+    expect(await tools.catalog_call!.execute!({name,input:{code:11}})).toMatchObject({ok:false});
+    expect(await search(name)).toMatchObject({ok:true,data:[{name}]});
+    expect(await search("lookup")).toEqual({ok:false,error:"Tool unavailable"});
+    expect(authorize).toHaveBeenCalledTimes(1);
+    expect(lookup).not.toHaveBeenCalled();
+  });
+  const session = await sessions.openSession(handle);
+  expect((await session.conversation.send("catalog")).status).toBe("completed");
+});

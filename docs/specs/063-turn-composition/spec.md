@@ -22,3 +22,7 @@ The TypeScript native session adapter passes standard generation options to a se
 Use this composition mechanism for reviewed, read-only tools or tools that enforce idempotency and authorization at the external effect. Cancelling an observation does not reverse work already accepted by another system. Keep private catalogs, grants and responses out of public caches.
 
 [Agent operations](../059-agent-operations/spec.md) · [Acceptance tasks](./tasks.md)
+
+## Catalog commands
+
+**FR-011.** If the first word of a native catalog query names either of the two discovery or execution commands, return a fixed correction before inspecting entries or checking discovery grants. Count the attempt against the operation limit. Do not echo the query or suggest a hidden entry. Qualified tools whose namespace resembles a command remain searchable. Other providers own the names and admission rules of their own built-ins.

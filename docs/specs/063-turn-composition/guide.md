@@ -57,3 +57,5 @@ For a decision before each model call, see [step controls and context limits](./
 Observers receive no prompt, input, result or caller identity. Use the provider's separate trace settings to control its own telemetry. The tool allowance does not cover directly selected skill or memory operations. Those use the provider's own policy gate and must have their own grants.
 
 [Requirements](./spec.md) · [Acceptance tasks](./tasks.md)
+
+Call `catalog_search` with a keyword like `lookup` or the qualified name of a reviewed tool. If the query starts with the separate word `catalog_search` or `catalog_call`, the tool returns `catalog_command`. The command does not search for you again or reveal any tool. Resubmit only the relevant keywords within the remaining operation budget.

@@ -12,3 +12,5 @@
 - [x] T010 Select a reviewed Rust provider before generation. Require a conservative capability intersection. Verify the same whole-exchange byte limits in Rust and TypeScript against the [shared cases](./history-v1.json).
 
 - [x] T011 Enable an optional [retained-history summary](./recap.md) on both hosts. Recompute after retention changes without inventing turns or calling another service.
+
+- [x] T012 Check command misuse, leading whitespace, case, search grants, qualified names and operation limits.
