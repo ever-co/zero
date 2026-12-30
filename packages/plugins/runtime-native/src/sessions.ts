@@ -258,7 +258,7 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
       const receipt = randomUUID();
       const running: StoredTurn = {
         receipt, keyHash, message, files, fileHash, status: "running",
-        ...(editor && !attachments && Buffer.byteLength(message) <= editor.maxBytes && {
+        ...(editor && !attachments && {
           steering: { policy: editor.policy, openingHash: digest(message), edits: [] },
         }),
       };
@@ -463,7 +463,7 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
       opts.signal?.throwIfAborted();
       if (opts.policy === "steer" && !files) return steer(undefined, message, opts);
       if (opts.policy !== undefined && opts.policy !== "queue") throw new Error("Steering is unsupported");
-      checked(message, limits.maxMessageBytes, "message");
+      checked(message, editor && !files ? editor.maxBytes : limits.maxMessageBytes, "message");
       const attachments = files && prepareConversationFiles(files, conversationTextTypes, 65_536);
       const keyHash = opts.idempotencyKey === undefined ? undefined
         : digest(checked(opts.idempotencyKey, 256, "idempotency key"));

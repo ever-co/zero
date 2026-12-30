@@ -113,6 +113,18 @@ it.each(["memory", "sqlite"])("rejects stale drafts across workers and restarts 
   store.close();
 });
 
+it("cannot bypass a steering policy by raising the general message limit", async () => {
+  const { agent, options } = setup(memorySessionStore());
+  const runtime = makeNativeRuntime(agent, { ...options, limits: { maxMessageBytes: 16_384 } });
+  const session = (await runtime.sessions.openSession(handle)).conversation;
+  const oversized = () => session.send("é".repeat(4097), { idempotencyKey: "opening" });
+  await expect(async () => oversized()).rejects.toThrow("oversized");
+  expect(session.transcript()).toMatchObject({ turns: [], cursor: 0 });
+  const refused = await session.send("denied", { idempotencyKey: "opening" });
+  expect(refused.status).toBe("failed");
+  expect(options.steering.authorize).toHaveBeenCalledOnce();
+});
+
 it("bounds combined UTF-8 input before applying a correction", async () => {
   for (const [initial, term, count, accepted] of cases.limits) {
     const host = setup(memorySessionStore());
