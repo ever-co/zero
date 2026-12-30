@@ -20,6 +20,7 @@ import { gateway as defaultGateway, createGateway, wrapLanguageModel } from "ai"
 import { bindTokenWindow } from "@ever-zero/core";
 import { modelData, type ModelWindow } from "./model-window.js";
 import type { LanguageModel } from "ai";
+import { strictChatFetch } from "./chat-stream.js";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { modelChain, type AgentConfig } from "./config.js";
@@ -127,6 +128,8 @@ export interface CustomGatewayOptions {
    * `json_schema` support can pass `false` to opt back into `json_object`.
    */
   supportsStructuredOutputs?: boolean;
+  /** Require a bounded, single-choice event stream and complete tool decisions at EOF. */
+  strictChatStream?: boolean;
   /**
    * Extra top-level fields merged into EVERY chat request body (streamed or not) the OpenAI-compatible
    * client sends. Used ONLY when `protocol` is `"openai-compatible"`; absent ⇒ the body is unchanged.
@@ -157,6 +160,9 @@ export function resolveCustomGateway(config: AgentConfig, options: CustomGateway
   // This is the branch OpenRouter / Ollama / vLLM / Groq etc. take — they serve `/chat/completions`,
   // NOT the AI-Gateway protocol, so `createGateway({ baseURL })` would POST the wrong shape and the
   // call would fail with `gateway-exhausted` (the BUG 1 root cause). Default stays AI-Gateway.
+  if (options.strictChatStream && options.protocol !== "openai-compatible") {
+    throw new Error("Strict chat streaming requires the compatible chat protocol");
+  }
   if (options.protocol === "openai-compatible") {
     return resolveOpenAICompatibleGateway(config, options);
   }
@@ -205,6 +211,14 @@ export function resolveOpenAICompatibleGateway(
   options: CustomGatewayOptions,
 ): ResolvedGateway {
   const { apiKey, baseURL, name, supportsStructuredOutputs, extraBody } = options;
+  if (options.strictChatStream) {
+    if (!baseURL?.trim() || (options.protocol && options.protocol !== "openai-compatible")) {
+      throw new Error("Strict chat streaming requires a compatible chat endpoint");
+    }
+    if (extraBody && ["stream", "stream_options", "n"].some(key => Object.hasOwn(extraBody, key))) {
+      throw new Error("Strict chat streaming owns stream options and choice count");
+    }
+  }
   // No base URL → nothing OpenAI-compatible to point at; degrade to the AI-Gateway path (keeps the
   // ambient-default / OIDC behavior intact rather than constructing a host-less client that 404s).
   if (baseURL === undefined) {
@@ -213,6 +227,7 @@ export function resolveOpenAICompatibleGateway(
   const provider = createOpenAICompatible({
     baseURL,
     name: name ?? "openai-compatible",
+    ...(options.strictChatStream ? { includeUsage: true, fetch: strictChatFetch } : {}),
     // Default ON: use strict `json_schema` structured outputs so the framework's `Output.object` path
     // returns a schema-valid object directly. Without it the SDK uses `json_object`, which OpenAI/Azure
     // reject unless "json" is in the messages (HTTP 400). Hosts without `json_schema` can opt out.

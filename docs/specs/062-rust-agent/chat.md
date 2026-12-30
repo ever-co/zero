@@ -1,6 +1,6 @@
 # Chat completions
 
-Run text generation through a host-selected model. The same application can use the [AI Gateway provider](https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions/chat-completions), a [compatible local server](https://docs.ollama.com/api/openai-compatibility) or another implementation of [chat completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/). The adapter handles one non-streamed response per model step. Interactive approval and receipt recovery remain in the native hosts.
+Run text generation through a host-selected model. The same application can use the [AI Gateway provider](https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions/chat-completions), a [compatible local server](https://docs.ollama.com/api/openai-compatibility) or another implementation of [chat completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/). Choose a complete reply or opt into [live chat completions](./chat-stream.md). Interactive approval and receipt recovery remain in the native hosts.
 
 ## Requirements
 
@@ -39,7 +39,7 @@ let host = Runtime::new(model, store).with_catalog(binding)?;
 
 Here `desk-small` is a fixture ID. Replace it with the approved model. Supply the [catalog binding](../063-turn-composition/catalog.md) for tool use or omit `with_catalog` for direct text answers. Supply a trusted local `count_request` function that measures a serialized body for this deployment. The final window guard sees the schemas and tool responses on every step. An outer `WindowedAgent` can first reduce retained history. A failed measurement or oversized final input stops the turn. No implicit route change occurs.
 
-Bind `send` to a trusted client that performs an authenticated POST to the selected chat completions endpoint. Reject redirects, non-200 responses and unexpected media types. Enforce `deadline` during connection and reads, stop at `max_response_bytes` after decompression, and disable caching and automatic retries. Keep headers, diagnostics and the body private. A timeout does not establish that the provider cancelled work. This synchronous adapter receives a complete reply. Use a separate streaming provider for live previews.
+Bind `send` to a trusted client that performs an authenticated POST to the selected chat completions endpoint. Reject redirects, non-200 responses and unexpected media types. Enforce `deadline` during connection and reads, stop at `max_response_bytes` after decompression, and disable caching and automatic retries. Keep headers, diagnostics and the body private. A timeout does not establish that the provider cancelled work. The default constructor receives a complete reply. Select the [streaming binding](./chat-stream.md) for live previews.
 
 ## Output and tool limits
 

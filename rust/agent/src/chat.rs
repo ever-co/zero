@@ -6,12 +6,14 @@ use crate::{
 use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
+mod stream;
+
 type ResultOf<T> = Result<T, GenerationFailed>;
 type Counter = dyn Fn(&str) -> ResultOf<u32> + Send + Sync;
 
 /// POST the JSON body only to the selected endpoint. Enforce the absolute
 /// deadline and decoded byte limit while reading. Refuse redirects, caching,
-/// non-200 responses and non-JSON bodies. Never log the prompt or raw response.
+/// non-200 responses and unexpected media types. Keep all raw data private.
 pub struct Request<'a> {
     pub body: &'a [u8],
     pub deadline: Instant,
@@ -24,7 +26,15 @@ pub enum OutputField {
     MaxTokens,
 }
 
+type Feed<'a> = dyn FnMut(&[u8]) -> ResultOf<()> + 'a;
+
+enum Transport<F> {
+    Complete(fn(&F, Request<'_>) -> ResultOf<Vec<u8>>),
+    Stream(fn(&F, Request<'_>, &mut Feed<'_>) -> ResultOf<()>),
+}
+
 pub struct ChatCompletions<F> {
+    transport: Transport<F>,
     model: String,
     instructions: Option<String>,
     allowance: u32,
@@ -42,11 +52,40 @@ struct Run {
     budgeted: bool,
 }
 
-impl<F> ChatCompletions<F>
-where
-    F: Fn(Request<'_>) -> ResultOf<Vec<u8>> + Send + Sync,
-{
-    pub fn new(model: &str, allowance: u32, send: F) -> Result<Self, Error> {
+impl<F: Send + Sync> ChatCompletions<F> {
+    /// Bind an authenticated application/json transport.
+    pub fn new(model: &str, allowance: u32, send: F) -> Result<Self, Error>
+    where
+        F: Fn(Request<'_>) -> ResultOf<Vec<u8>>,
+    {
+        Self::configured(
+            model,
+            allowance,
+            send,
+            Transport::Complete(|send, req| send(req)),
+        )
+    }
+
+    /// Bind a text/event-stream transport. Feed each decoded chunk, stop on
+    /// callback failure and report success only after a clean transport EOF.
+    pub fn streaming(model: &str, allowance: u32, send: F) -> Result<Self, Error>
+    where
+        F: Fn(Request<'_>, &mut Feed<'_>) -> ResultOf<()>,
+    {
+        Self::configured(
+            model,
+            allowance,
+            send,
+            Transport::Stream(|send, req, feed| send(req, feed)),
+        )
+    }
+
+    fn configured(
+        model: &str,
+        allowance: u32,
+        send: F,
+        transport: Transport<F>,
+    ) -> Result<Self, Error> {
         if model.is_empty()
             || model.len() > 512
             || model.chars().any(|c| c.is_control() || c.is_whitespace())
@@ -56,6 +95,7 @@ where
             return Err(Error::Invalid);
         }
         Ok(Self {
+            transport,
             model: model.to_owned(),
             instructions: None,
             allowance,
@@ -123,6 +163,7 @@ where
         input: ContextInput<'_>,
         previous: &[Observation],
         tools: bool,
+        preview: &mut dyn FnMut(&str) -> ResultOf<()>,
     ) -> ResultOf<Decision> {
         if run.remaining == 0 || Instant::now() >= run.deadline {
             return Err(GenerationFailed);
@@ -169,6 +210,10 @@ where
             );
         }
         let mut body = json!({"model":self.model,"messages":messages,"stream":false});
+        if matches!(self.transport, Transport::Stream(_)) {
+            body["stream"] = json!(true);
+            body["stream_options"] = json!({"include_usage":true});
+        }
         let key = match self.field {
             OutputField::MaxCompletionTokens => "max_completion_tokens",
             OutputField::MaxTokens => "max_tokens",
@@ -190,15 +235,26 @@ where
             return Err(GenerationFailed);
         }
         let max_response_bytes = 262_144;
-        let bytes = (self.send)(Request {
+        let request = Request {
             body: body.as_bytes(),
             deadline: run.deadline,
             max_response_bytes,
-        })?;
-        if bytes.len() > max_response_bytes || Instant::now() >= run.deadline {
+        };
+        let response = match self.transport {
+            Transport::Complete(send) => {
+                let bytes = send(&self.send, request)?;
+                if bytes.len() > max_response_bytes {
+                    return Err(GenerationFailed);
+                }
+                serde_json::from_slice(&bytes).map_err(|_| GenerationFailed)?
+            }
+            Transport::Stream(send) => stream::read(request, tools, preview, |req, feed| {
+                send(&self.send, req, feed)
+            })?,
+        };
+        if Instant::now() >= run.deadline {
             return Err(GenerationFailed);
         }
-        let response = serde_json::from_slice(&bytes).map_err(|_| GenerationFailed)?;
         run.read(response, tools)
     }
 }
@@ -291,10 +347,7 @@ impl Run {
     }
 }
 
-impl<F> AgentProvider for ChatCompletions<F>
-where
-    F: Fn(Request<'_>) -> ResultOf<Vec<u8>> + Send + Sync,
-{
+impl<F: Send + Sync> AgentProvider for ChatCompletions<F> {
     fn accepts_files(&self) -> bool {
         true
     }
@@ -312,11 +365,37 @@ where
         self.generate_with_recap(turn, None, &mut |_| Ok(()))
     }
 
+    fn generate_revisable(
+        &self,
+        turn: Turn<'_>,
+        recap: Option<&str>,
+        superseded: &dyn Fn() -> bool,
+    ) -> ResultOf<String> {
+        if superseded() {
+            return Err(GenerationFailed);
+        }
+        self.generate_with_recap(turn, recap, &mut |_| {
+            if superseded() {
+                Err(GenerationFailed)
+            } else {
+                Ok(())
+            }
+        })
+    }
+
+    fn generate_with_progress(
+        &self,
+        turn: Turn<'_>,
+        preview: &mut dyn FnMut(&str) -> ResultOf<()>,
+    ) -> ResultOf<String> {
+        self.generate_with_recap(turn, None, preview)
+    }
+
     fn generate_with_recap(
         &self,
         turn: Turn<'_>,
         recap: Option<&str>,
-        _preview: &mut dyn FnMut(&str) -> ResultOf<()>,
+        preview: &mut dyn FnMut(&str) -> ResultOf<()>,
     ) -> ResultOf<String> {
         let mut run = self.start(&turn)?;
         let history: Vec<_> = turn
@@ -334,7 +413,7 @@ where
             history: &history,
             recap,
         };
-        match self.step(&mut run, input, &[], false)? {
+        match self.step(&mut run, input, &[], false, preview)? {
             Decision::Answer(text) => Ok(text),
             _ => Err(GenerationFailed),
         }
@@ -345,11 +424,17 @@ where
         turn: Turn<'_>,
         recap: Option<&str>,
         driver: Driver<'_>,
-        _preview: &mut dyn FnMut(&str) -> ResultOf<()>,
+        preview: &mut dyn FnMut(&str) -> ResultOf<()>,
     ) -> ResultOf<String> {
         let mut run = self.start(&turn)?;
         driver.run(turn, recap, |step| {
-            self.step(&mut run, step.input, step.observations, step.tools_enabled)
+            self.step(
+                &mut run,
+                step.input,
+                step.observations,
+                step.tools_enabled,
+                preview,
+            )
         })
     }
 }

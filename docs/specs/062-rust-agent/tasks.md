@@ -21,3 +21,6 @@ See the [contract](./spec.md) and [host usage](./usage.md).
 - [x] T010 Encode chat completions in Rust and exercise the same [provider exchange](./chat.md) through the installed TypeScript adapter. Cover history, attachments, summaries and replay.
 - [x] T011 Validate a full search and call loop with a running output budget and a per-request input check. Refuse ambiguous calls, truncation, duplicate IDs and invalid usage.
 - [ ] T012 Verify transport identity, model token accounting, cancellation and retention for each live compatible endpoint selected by an operator.
+
+- [x] T013 Decode bounded [live chat completions](./chat-stream.md) and test stored progress, cancellation, terminal validation and recovery with both language bindings.
+- [x] T014 Exercise split tool calls through the catalog and prove that premature termination or a late transport failure prevents invocation.

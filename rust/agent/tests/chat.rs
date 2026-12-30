@@ -341,3 +341,280 @@ fn ordinary_history_is_chronological_without_transport_identifiers() {
         );
     }
 }
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Live {
+    prefix: String,
+    suffix: String,
+    answer: String,
+    preamble: String,
+    end: String,
+    invalid_finish: Vec<String>,
+    tool_split: usize,
+}
+
+fn live() -> Live {
+    serde_json::from_str(include_str!(
+        "../../../docs/specs/062-rust-agent/chat-stream-v1.json"
+    ))
+    .unwrap()
+}
+
+fn event(delta: Value, finish: Option<&str>) -> String {
+    let choice = json!({"index":0,"delta":delta,"finish_reason":finish});
+    format!("data: {{\"id\":\"step\",\r\ndata: \"choices\":[{choice}]}}\r\n\r\n")
+}
+
+fn usage(n: u32) -> String {
+    format!(
+        "data: {}\n\n",
+        json!({"choices":[],"usage":{"completion_tokens":n}})
+    )
+}
+
+fn feed_split(
+    input: &str,
+    feed: &mut dyn FnMut(&[u8]) -> Result<(), GenerationFailed>,
+) -> Result<(), GenerationFailed> {
+    for chunk in input.as_bytes().chunks(1) {
+        feed(chunk)?;
+    }
+    Ok(())
+}
+
+fn stream_progress<S: ever_zero_agent::SessionStore>(open: impl Fn() -> S + Send + Sync) {
+    use ever_zero_agent::ProgressStatus;
+    let f = live();
+    let reader = || Runtime::new(|_: Turn<'_>| panic!("read started generation"), open());
+    let requests = AtomicUsize::new(0);
+    let agent = ChatCompletions::streaming(&case().model, 64, |req, feed| {
+        let request: Value = serde_json::from_slice(req.body).unwrap();
+        assert_eq!(request["stream"], true);
+        assert_eq!(request["stream_options"]["include_usage"], true);
+        let i = requests.fetch_add(1, Ordering::SeqCst);
+        feed_split(&f.preamble, feed)?;
+        feed_split(
+            &event(
+                json!({"role":"assistant","reasoning_content":"private","content":f.prefix}),
+                None,
+            ),
+            feed,
+        )?;
+        let receipt = reader()
+            .inspect(&owner(), "s")
+            .unwrap()
+            .active_receipt
+            .unwrap();
+        let state = reader()
+            .progress(&owner(), "s", &receipt, None)
+            .unwrap()
+            .unwrap();
+        assert_eq!(state.status, ProgressStatus::Running);
+        assert_eq!(state.preview.as_ref(), Some(&f.prefix));
+        assert_eq!(reader().recover(&owner(), "s", &receipt).unwrap(), None);
+        feed_split(&event(json!({"content":f.suffix}), None), feed)?;
+        feed_split(&event(json!({}), Some("stop")), feed)?;
+        feed_split(&usage(7), feed)?;
+        if i != 1 {
+            feed_split(&f.end, feed)?;
+        }
+        assert_eq!(reader().recover(&owner(), "s", &receipt).unwrap(), None);
+        if i == 2 {
+            return Err(GenerationFailed);
+        }
+        Ok(())
+    })
+    .unwrap();
+    let runtime = Runtime::new(agent, open());
+    runtime.open(&owner(), "s").unwrap();
+    for (key, status) in [
+        ("ok", Status::Completed),
+        ("lost", Status::Failed),
+        ("late", Status::Failed),
+    ] {
+        let send = || runtime.send(&owner(), "s", &case().question, key).unwrap();
+        let reply = send();
+        assert_eq!(reply.status, status);
+        assert_eq!(reply.text, (key == "ok").then(|| f.answer.clone()));
+        assert_eq!(
+            reader()
+                .progress(&owner(), "s", &reply.receipt, None)
+                .unwrap()
+                .unwrap()
+                .preview,
+            None
+        );
+        assert_eq!(send(), reply);
+        assert_eq!(
+            reader().recover(&owner(), "s", &reply.receipt).unwrap(),
+            (key == "ok").then_some(reply)
+        );
+    }
+    assert_eq!(requests.load(Ordering::SeqCst), 3);
+}
+
+#[test]
+fn streamed_progress_and_recovery() {
+    let store = MemoryStore::default();
+    stream_progress(|| store.clone());
+}
+
+#[cfg(feature = "sqlite")]
+#[test]
+fn streamed_progress_across_connections() {
+    let temp = tempfile::tempdir().unwrap();
+    stream_progress(|| ever_zero_agent::SqliteStore::open(temp.path().join("live.db")).unwrap());
+}
+
+#[test]
+fn reject_invalid_streams_even_if_transport_swallows_errors() {
+    let f = live();
+    let text = event(json!({"content":"answer"}), None);
+    let stop = event(json!({}), Some("stop"));
+    let ok = format!("{text}{stop}{}", f.end);
+    let mut invalid = vec![
+        format!("{ok}{}", f.end),
+        format!("{ok}data: "),
+        format!("{ok}{text}"),
+        format!("{text}{}", f.end),
+        format!("{text}{stop}{text}{}", f.end),
+        format!("{text}{stop}{}{}{}", usage(1), usage(1), f.end),
+        format!("{text}{stop}{}{}", usage(65), f.end),
+        format!("{text}{stop}{}{}", usage(0), f.end),
+        format!("{text}{}{}", stop.replace("step", "other"), f.end),
+        format!("data: {{\"error\":\"private\"}}\r\r{ok}"),
+        format!("event: error\n{ok}"),
+        format!("data: {{}}\n\n{ok}"),
+        format!("{}{}", event(json!({"role":"user"}), None), ok),
+        format!("{}{}", event(json!({"refusal":"no"}), None), ok),
+        format!(
+            "{}{}",
+            event(json!({"content":"x".repeat(16385)}), None),
+            ok
+        ),
+        format!(":{}\n{ok}", "x".repeat(262144)),
+        ok.trim_end().into(),
+        ok.replace("\"index\":0", "\"index\":1"),
+    ];
+    for reason in f.invalid_finish {
+        invalid.push(ok.replace("\"stop\"", &format!("\"{reason}\"")));
+    }
+    for (i, input) in invalid.iter().enumerate() {
+        let agent = ChatCompletions::streaming("desk", 64, |_, feed| {
+            let _ = feed(input.as_bytes());
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(
+            agent.generate(turn(None, &[])),
+            Err(GenerationFailed),
+            "case {i}"
+        );
+    }
+    let agent = ChatCompletions::streaming("desk", 64, |_, feed| {
+        assert!(feed(b":\xff\n").is_err());
+        assert!(feed(ok.as_bytes()).is_err());
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(agent.generate(turn(None, &[])), Err(GenerationFailed));
+    let refused = ChatCompletions::streaming("desk", 64, |_, feed| {
+        assert!(feed(ok.as_bytes()).is_err());
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(
+        refused.generate_with_progress(turn(None, &[]), &mut |_| Err(GenerationFailed)),
+        Err(GenerationFailed)
+    );
+    let count = AtomicUsize::new(0);
+    assert_eq!(
+        refused.generate_revisable(turn(None, &[]), None, &|| count
+            .fetch_add(1, Ordering::SeqCst)
+            > 0),
+        Err(GenerationFailed)
+    );
+}
+
+#[test]
+fn streamed_catalog_requires_complete_authorized_steps() {
+    let f = live();
+    let example = case();
+    for mode in [
+        "ok",
+        "late",
+        "missing",
+        "usage",
+        "mixed",
+        "index",
+        "name",
+        "id",
+        "arguments",
+        "multi",
+    ] {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let sends = AtomicUsize::new(0);
+        let agent = ChatCompletions::streaming(&example.model,example.allowance,|req,feed| {
+            let i = sends.fetch_add(1,Ordering::SeqCst);
+            let request: Value = serde_json::from_slice(req.body).unwrap();
+            assert_eq!(request["max_completion_tokens"],[64,58,50][i]);
+            if let Some((id,name,input)) = example.calls.get(i) {
+                let raw = input.to_string();
+                let (head, tail) = raw.split_at(f.tool_split);
+                let first = json!({"index":0,"id":id,"type":"function","function":{"name":name,"arguments":head}});
+                let mut next = json!({"index":0,"function":{"arguments":tail}});
+                let mut delta = json!({"tool_calls":[first]});
+                if i == 1 {
+                    match mode {
+                        "mixed" => delta["content"] = json!("draft"),
+                        "index" => next["index"] = json!(1),
+                        "id" => next["id"] = json!("other"),
+                        "name" => next["function"]["name"] = json!("catalog_search"),
+                        "arguments" => next["function"]["arguments"] = json!("}"),
+                        "multi" => delta["tool_calls"] = json!([first,first]),
+                        _ => {}
+                    }
+                }
+                feed_split(&event(delta,None),feed)?;
+                feed_split(&event(json!({"tool_calls":[next]}),Some("tool_calls")),feed)?;
+            } else {
+                assert!(request["tools"].is_null());
+                feed_split(&event(json!({"content":f.answer}),Some("stop")),feed)?;
+            }
+            if mode != "usage" || i != 1 { feed_split(&usage(example.debits[i]),feed)?; }
+            if mode != "missing" || i != 1 { feed_split(&f.end,feed)?; }
+            assert_eq!(calls.load(Ordering::SeqCst),usize::from(i==2));
+            if mode=="late" && i==1 { return Err(GenerationFailed); }
+            Ok(())
+        }).unwrap().with_window(TokenWindow::new(4096,64,100).unwrap(),|body| {
+            assert!(body.contains("include_usage"));
+            Ok(body.len() as u32)
+        });
+        let runtime = Runtime::new(agent, MemoryStore::default())
+            .with_catalog(Binding::new(Library(calls.clone())).limits(3, 2).unwrap())
+            .unwrap();
+        runtime.open(&owner(), "s").unwrap();
+        let ask = || {
+            runtime
+                .send(&owner(), "s", &example.question, "key")
+                .unwrap()
+        };
+        let reply = ask();
+        assert_eq!(
+            reply.status,
+            if mode == "ok" {
+                Status::Completed
+            } else {
+                Status::Failed
+            },
+            "{mode}"
+        );
+        assert_eq!(ask(), reply);
+        assert_eq!(calls.load(Ordering::SeqCst), usize::from(mode == "ok"));
+        assert_eq!(
+            sends.load(Ordering::SeqCst),
+            if mode == "ok" { 3 } else { 2 }
+        );
+    }
+}

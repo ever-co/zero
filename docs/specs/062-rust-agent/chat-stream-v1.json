@@ -1,0 +1,14 @@
+{
+  "prefix": "The east room ",
+  "suffix": "opens at nine. 🕘",
+  "answer": "The east room opens at nine. 🕘",
+  "preamble": "\ufeff: ready\r\n\r\n",
+  "end": "data: [DONE]\r\n\r\n",
+  "invalidFinish": [
+    "length",
+    "content_filter",
+    "function_call",
+    "error"
+  ],
+  "toolSplit": 7
+}
