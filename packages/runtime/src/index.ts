@@ -27,6 +27,8 @@ export { createRuntime } from "./runtime.js";
 export { createMemoryPageStore, openPublicPage, pageTag } from "./web/page.js";
 export type { PageAddress, PageContent, PageEdge, PageRecord, PageStore, PublicPageSource } from "./web/page.js";
 export { createSqlitePageStore } from "./web/sqlite-page.js";
+export { compileAssets, imageProvider } from "./web/assets.js";
+export type { AssetAddress, AssetCatalog, PublicAsset, PublicMediaType, ImageProvider, ImageSettings } from "./web/assets.js";
 export { decideWebRequest } from "./web/policy.js";
 export { createDocumentApplication, planStaticDocuments } from "./web/application.js";
 export type { DocumentApplicationOptions, DocumentArtifact } from "./web/application.js";

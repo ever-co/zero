@@ -119,6 +119,19 @@ impl<S: DocumentSource> DocumentApplication<S> {
         self.routes.resolve(path)
     }
 
+    /// Route reviewed media before document resolution, with one binary HTTP response type.
+    #[cfg(feature = "page")]
+    pub fn handle_with_assets<B>(
+        &self,
+        request: &Request<B>,
+        actor: Option<&S::Principal>,
+        assets: &crate::assets::AssetCatalog,
+    ) -> Response<Vec<u8>> {
+        assets
+            .serve(request, actor.is_some())
+            .unwrap_or_else(|| self.handle(request, actor).map(String::into_bytes))
+    }
+
     /// Pass only a host-verified principal. No request headers are forwarded to the source.
     pub fn handle<B>(
         &self,

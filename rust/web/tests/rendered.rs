@@ -112,6 +112,27 @@ fn rendered_v1() {
             shared: &shared,
         },
     );
+    #[cfg(feature = "page")]
+    {
+        let media = ever_zero_web::assets::AssetCatalog::compile(vec![
+            ever_zero_web::assets::PublicAsset {
+                id: "body".into(),
+                media_type: "font/woff2".into(),
+                bytes: b"wOF2".to_vec(),
+                width: None,
+                height: None,
+            },
+        ])
+        .unwrap();
+        let request = Request::builder()
+            .uri(&media.address("body").unwrap().url)
+            .body(())
+            .unwrap();
+        let res = app.handle_with_assets(&request, None, &media);
+        assert_eq!(res.body(), b"wOF2");
+        assert_eq!(res.headers()["content-type"], "font/woff2");
+        assert_eq!(calls.get(), 0);
+    }
     for row in fixture.cases {
         let name = &row.name;
         let mut req = Request::builder()

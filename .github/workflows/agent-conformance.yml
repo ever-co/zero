@@ -15,6 +15,13 @@ on:
       - "examples/agent-loopback/**"
       - "examples/portable-app/**"
       - "docs/specs/058-portable-web/forms*"
+      - "docs/specs/058-portable-web/assets.md"
+      - "packages/plugins/deploy-node/src/*stag*"
+      - "packages/plugins/deploy-node/src/static-documents*"
+      - "packages/plugins/deploy-vercel/src/*stag*"
+      - "packages/plugins/deploy-vercel/src/static-documents*"
+      - "packages/plugins/deploy-vercel/src/build-output.ts"
+      - "packages/plugins/deploy-cloudflare/src/images*"
       - "docs/specs/058-portable-web/uploads*"
       - "packages/plugins/plugin-runtime-eve/**"
       - "packages/plugins/sandbox-hosted/**"
@@ -60,6 +67,13 @@ on:
       - "examples/agent-loopback/**"
       - "examples/portable-app/**"
       - "docs/specs/058-portable-web/forms*"
+      - "docs/specs/058-portable-web/assets.md"
+      - "packages/plugins/deploy-node/src/*stag*"
+      - "packages/plugins/deploy-node/src/static-documents*"
+      - "packages/plugins/deploy-vercel/src/*stag*"
+      - "packages/plugins/deploy-vercel/src/static-documents*"
+      - "packages/plugins/deploy-vercel/src/build-output.ts"
+      - "packages/plugins/deploy-cloudflare/src/images*"
       - "docs/specs/058-portable-web/uploads*"
       - "packages/plugins/plugin-runtime-eve/**"
       - "packages/plugins/sandbox-hosted/**"
@@ -130,7 +144,7 @@ jobs:
           cache: pnpm
       - name: Check both TypeScript session stores
         run: |
-          pnpm --filter '@ever-zero-example/agent-loopback...' --filter '@ever-zero-example/portable-app...' --filter '@ever-zero/plugin-conversation-channel...' --filter '@ever-zero/plugin-api-accounts...' --filter '@ever-zero/plugin-agent-delegation...' --filter '@ever-zero/plugin-agent-workspace...' --filter '@ever-zero/plugin-sandbox-e2b...' --filter '@ever-zero/plugin-sandbox-daytona...' --filter '@ever-zero/provider-ai-sdk...' --filter ever-zero-monorepo install --frozen-lockfile
+          pnpm --filter '@ever-zero-example/agent-loopback...' --filter '@ever-zero-example/portable-app...' --filter '@ever-zero/plugin-conversation-channel...' --filter '@ever-zero/plugin-api-accounts...' --filter '@ever-zero/plugin-agent-delegation...' --filter '@ever-zero/plugin-agent-workspace...' --filter '@ever-zero/plugin-sandbox-e2b...' --filter '@ever-zero/plugin-sandbox-daytona...' --filter '@ever-zero/deploy-node...' --filter '@ever-zero/deploy-vercel...' --filter '@ever-zero/deploy-cloudflare...' --filter '@ever-zero/provider-ai-sdk...' --filter ever-zero-monorepo install --frozen-lockfile
           pnpm --filter '@ever-zero/plugin-sandbox-e2b...' --filter '@ever-zero/plugin-sandbox-daytona...' build
           pnpm --filter '@ever-zero-example/agent-loopback^...' build
           pnpm --filter @ever-zero/runtime-native build
@@ -185,7 +199,12 @@ jobs:
           pnpm --filter @ever-zero/plugin-conversation-client run test:browser
           pnpm --filter @ever-zero/plugin-conversation-client exec tsx test/browser/sections.mjs
           pnpm --filter @ever-zero/plugin-conversation-client exec node test/browser/embedded.mjs
-          pnpm --filter @ever-zero/runtime exec vitest run test/web/rendered.test.ts
+          pnpm --filter @ever-zero/plugin-conversation-client exec node test/browser/assets.mjs
+          pnpm --filter @ever-zero/runtime exec vitest run test/web/rendered.test.ts test/web/assets.test.ts
+          cargo +stable test --locked --manifest-path rust/web/Cargo.toml --features page --test assets
+          pnpm --filter '@ever-zero/deploy-node...' --filter '@ever-zero/deploy-vercel...' --filter '@ever-zero/deploy-cloudflare...' build
+          pnpm --filter @ever-zero/deploy-vercel --filter @ever-zero/deploy-node exec vitest run src/asset-staging.test.ts src/static-documents.test.ts
+          pnpm --filter @ever-zero/deploy-cloudflare exec vitest run src/images.test.ts
           cargo +stable test --locked --manifest-path rust/web/Cargo.toml --test rendered
           cargo +stable test --locked --manifest-path rust/examples/site-agent/Cargo.toml chromium_private_forms -- --ignored
       - name: Check the same application on native and service sessions

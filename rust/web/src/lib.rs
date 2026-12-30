@@ -4,6 +4,8 @@
 
 pub mod actions;
 pub mod application;
+#[cfg(feature = "page")]
+pub mod assets;
 #[cfg(feature = "sqlite")]
 pub mod changes;
 #[cfg(feature = "conversation")]

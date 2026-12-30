@@ -35,3 +35,5 @@ const root = await stageStaticDocuments(files, paths, "./site-preview");
 ```
 
 To target Build Output v3, import the same function from `@ever-zero/deploy-vercel`. The provider places the public documents under `static`, sets media types and maps HTML routes explicitly. No catch-all renderer, revalidation service or private function is included. To publish from Rust, parse the file table emitted by the Rust process and pass the resulting object as `files`. Keep the path list in trusted build configuration. The publisher checks names, completeness and text encoding. The application is still responsible for the safety of the content.
+
+Include reviewed [public images and fonts](./assets.md) using the optional fourth argument. Both publishers stage the same content-addressed paths alongside the ordinary public documents.

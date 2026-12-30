@@ -98,3 +98,7 @@ The [page cache contract](./page-cache.md) covers admission (FR-013), conditiona
 ## Optional navigation and incremental HTML
 
 The [progressive page contract](./progressive.md) covers a site-owned menu (FR-017) and private, demand-driven additions to a grounded document (FR-018).
+
+## Optional public media
+
+The [public media contract](./assets.md) covers a reviewed asset list (FR-019), conditional delivery (FR-020), responsive images and font preloads (FR-021), and staging on selected targets (FR-022).

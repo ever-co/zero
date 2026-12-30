@@ -214,6 +214,6 @@ export default definePlugin({
   },
 });
 
-export { stageStaticDocuments } from "./static-documents.js";
+export { stageStaticDocuments, vercelImages } from "./static-documents.js";
 
 export { createVercelPageEdge } from "./page-edge.js";

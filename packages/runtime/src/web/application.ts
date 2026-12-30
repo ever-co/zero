@@ -2,6 +2,7 @@
  * Document application boot and static artifact export (§7, §11, 058 FR-005).
  * Produces the same tier0Routes/surfaces/routeAudiences fields the deployment seam consumes.
  */
+import type { AssetCatalog } from "./assets.js";
 import { siteHandler, type DocumentSite, type SectionReader } from "./site.js";
 import type { ResolvedProviders } from "../providers.js";
 import { createRuntime, type Runtime, type RuntimeConfig } from "../runtime.js";
@@ -10,6 +11,7 @@ import { compileDocumentRoutes, type DocumentMatch, type DocumentRoute } from ".
 export interface DocumentApplicationOptions<Path extends string> {
   readonly routes: readonly DocumentRoute<Path>[];
   readonly version?: string;
+  readonly assets?: AssetCatalog;
   readonly site?: DocumentSite<NoInfer<Path>>;
   readonly authorize?: (request: Request, match: DocumentMatch<Path>) => boolean | Promise<boolean>;
   readonly runtime?: Omit<RuntimeConfig, "manifest" | "webRoutes" | "documents" | "shadow">;
@@ -35,10 +37,17 @@ export function createDocumentApplication<const Path extends string>(
     },
   });
   const site = options.site && siteHandler(options.site, table, options.routes, runtime.handle);
-  const application = site ? { ...runtime, handle: (request: Request) => site(request) } : runtime;
+  const assets = options.assets;
+  const application = site || assets ? {
+    ...runtime,
+    async handle(request: Request) {
+      return assets?.serve(request) ?? (site ? site(request) : runtime.handle(request));
+    },
+  } : runtime;
   function handleProgressive(request: Request, next: SectionReader) {
     if (!site || typeof next !== "function") throw new TypeError("A site and section reader are required");
-    return site(request, next);
+    const file = assets?.serve(request);
+    return file ? Promise.resolve(file) : site(request, next);
   }
   async function exportStatic(paths: readonly string[]): Promise<DocumentArtifact> {
     const targets = [...new Set(paths)].sort();

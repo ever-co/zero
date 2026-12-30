@@ -71,6 +71,13 @@ export interface VercelOutputConfig {
   readonly version: 3;
   /** Route table: prebaked Tier-0 served as static; everything else hits the render function. */
   readonly routes: ReadonlyArray<VercelRoute>;
+  readonly images?: {
+    readonly sizes: readonly number[];
+    readonly qualities: readonly number[];
+    readonly domains: readonly string[];
+    readonly remotePatterns: readonly never[];
+    readonly localPatterns: readonly { readonly pathname: string; readonly search: string }[];
+  };
   /** Tier-1 ISR / data-cache rules keyed by source path (revalidate, never re-infer per hit). */
   readonly overrides?: Record<string, { readonly path?: string; readonly contentType?: string }>;
 }

@@ -73,3 +73,5 @@ The optional `conversation` feature supports [private multipart submissions](../
 Enable `page` for [conditional public page publication](../../docs/specs/058-portable-web/page-cache.md) with `page::PublicPage`. Enable `sqlite` for the interoperable local store. An optional `PageEdge` controls deployment headers and tag purges.
 
 Use `DocumentApplication::with_navigation` after installing the site to validate public links for dynamic and static HTML. Use `handle_progressive` to send delayed sections after the main article. The [delivery contract](../../docs/specs/058-portable-web/progressive.md) defines the limits, cache policy and cancellation model.
+
+Use `assets::AssetCatalog` with the `page` feature to build immutable public image and font addresses. Call `DocumentApplication::handle_with_assets` to route binary responses before document loading. See [public media](../../docs/specs/058-portable-web/assets.md) for conditional delivery, static export and responsive image markup.

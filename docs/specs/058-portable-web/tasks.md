@@ -31,3 +31,7 @@
 
 - [x] T013 Verify [navigation and progressive delivery](./progressive.md) on both hosts.
 - [ ] T014 Verify a script-free browser and an isolated streaming deployment.
+
+- [x] T015 Check immutable asset URLs, validators, methods, byte limits, image markup and font preloads with shared TypeScript and Rust fixtures.
+- [x] T016 Stage the same image and font bytes with both static publishers. Check local image policy and two replaceable transformation providers without a remote account.
+- [ ] T017 Verify deployed caching, browser font use, responsive image selection and remote optimization on isolated targets.

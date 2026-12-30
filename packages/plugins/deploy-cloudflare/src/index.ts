@@ -196,4 +196,5 @@ const plugin = definePlugin({
 
 export default plugin;
 
+export { cloudflareImages } from "./images.js";
 export { createCloudflarePageEdge, type CloudflarePageEdgeOptions } from "./page-edge.js";
