@@ -526,7 +526,7 @@ const INSTANT_HOME_KIT_VERSION = "ever-dev";
  * scrub-safe label the offline floor grounds on); the index route is marked `nav` so a nav-less repo
  * still has a home. Empty input yields a single synthesized `/` route so the turn always has a home.
  */
-export function declaredSiteMapFromRoutes(planned: readonly PlannedRoute[]): DeclaredSiteMap {
+export function declaredSiteMapFromRoutes(planned: readonly (PlannedRoute | RenderedRoute)[]): DeclaredSiteMap {
   const declared: DeclaredRoute[] =
     planned.length > 0
       ? planned.map((r) => ({ path: r.route, intent: r.source || r.route, nav: r.route === "/" }))
@@ -728,7 +728,14 @@ export async function startDevServer(opts: DevServerOptions): Promise<DevServer>
   let routes: RenderedRoute[];
   let epoch = 0;
 
-  const byRoute = (): Map<string, RenderedRoute> => new Map(routes.map((r) => [r.route, r]));
+  // The listening URL points at /. Keep a lookup alias to the chosen home when there is
+  // no index. The route list, render traces and background work keep their original paths.
+  const byRoute = (homePath = declaredSiteMapFromRoutes(routes).home.path): Map<string, RenderedRoute> => {
+    const map = new Map(routes.map((r) => [r.route, r]));
+    const home = map.get(homePath);
+    if (home && !map.has("/")) map.set("/", home);
+    return map;
+  };
   let routeMap = new Map<string, RenderedRoute>();
 
   // The 030 instant-home tail (enqueued after HOME resolved) — populated only on the opt-in `instantHome`
@@ -753,7 +760,7 @@ export async function startDevServer(opts: DevServerOptions): Promise<DevServer>
       if (r.path === siteMap.home.path) continue;
       routes.push(skeletonRoute(r.path, { liveReload }));
     }
-    routeMap = byRoute();
+    routeMap = byRoute(siteMap.home.path);
 
     // Render ONE planned route (by path) and splice it into the live route map, bumping the reload epoch
     // so an open skeleton page refreshes into the live route. The declared-but-unscanned home falls back
@@ -770,7 +777,8 @@ export async function startDevServer(opts: DevServerOptions): Promise<DevServer>
             markdown: "",
           };
       routes = [...routes.filter((r) => r.route !== path), rendered];
-      routeMap = byRoute();
+      // The order of completed tail renders must not change the preview home.
+      routeMap = byRoute(siteMap.home.path);
       epoch += 1;
       void intent;
       return rendered;
@@ -871,7 +879,7 @@ export async function startDevServer(opts: DevServerOptions): Promise<DevServer>
     const mdBaseRoute = hasMdSuffix ? normalized.slice(0, -3) || "/" : normalized;
     const acceptsMarkdown = wantsMarkdown(headerValue(req, "accept"));
     if (hasMdSuffix || acceptsMarkdown) {
-      const mdRoute = routeMap.get(mdBaseRoute) ?? routeMap.get(mdBaseRoute === "/" ? "/" : mdBaseRoute);
+      const mdRoute = routeMap.get(mdBaseRoute);
       if (mdRoute && mdRoute.markdown.length > 0) {
         res.writeHead(200, { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-store" });
         res.end(mdRoute.markdown);
@@ -898,7 +906,7 @@ export async function startDevServer(opts: DevServerOptions): Promise<DevServer>
       }
     }
 
-    const match = routeMap.get(normalized) ?? routeMap.get(url) ?? (normalized === "/" ? undefined : undefined);
+    const match = routeMap.get(normalized) ?? routeMap.get(url);
     if (match) {
       // (b) An existing HTML route — but if the Accept header prefers an agent audience, serve the
       //     SAME grounded fact through the matching agent surface (content negotiation, P7). The

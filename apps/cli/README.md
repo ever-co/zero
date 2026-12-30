@@ -121,6 +121,13 @@ Every CI ops verb is **deterministic**: exit code, machine-readable output (one 
 `DeployTargetOps` **interface** only — the resolved provider holds the host-specific
 re-point/stream/domain calls (Principle 8).
 
+### Opening the preview
+
+Open the `previewUrl` from `0 dev` in your browser. If your first page is
+`content/hours.md`, the preview serves it at both `/` and `/hours`. An explicit
+`content/index.md` takes precedence at `/`. The preview uses the same home
+selection with `--no-instant-home`. Other unknown paths still return 404.
+
 ### Bi-modal by default — "one source, every audience" (P7)
 
 `0 dev` and `0 build` bundle the **first-party OSS agent surfaces** (`@ever-zero/proto-rest`,
