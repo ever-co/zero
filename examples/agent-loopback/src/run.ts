@@ -11,6 +11,11 @@ import { verifyProtocols } from "./protocols.js";
 import { browserScenario } from "./browser.js";
 import { nativeScenario, scenario } from "./scenario.js";
 
+import { offerSpecialist } from "./release.js";
+
+assert.deepEqual(await Promise.all([
+  offerSpecialist(true, "cohort_a"), offerSpecialist(true, "cohort_b"), offerSpecialist(false, "cohort_a"),
+]), [true, false, false]);
 await nativeScenario();
 console.log("Passed 17 reading desk requests with native sessions.");
 

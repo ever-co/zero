@@ -1,0 +1,155 @@
+{
+  "scope": {
+    "application": "desk",
+    "tenant": "local",
+    "environment": "test",
+    "targetingKey": "segment_01"
+  },
+  "table": [
+    {
+      "key": "delegate",
+      "source": "flags",
+      "kind": "boolean",
+      "fallback": false
+    },
+    {
+      "key": "layout",
+      "source": "config",
+      "kind": "variant",
+      "fallback": "classic",
+      "variants": [
+        "classic",
+        "compact"
+      ]
+    },
+    {
+      "key": "rounds",
+      "source": "config",
+      "kind": "integer",
+      "fallback": 2,
+      "min": 1,
+      "max": 4
+    }
+  ],
+  "cases": [
+    {
+      "name": "available",
+      "values": {
+        "delegate": true,
+        "layout": "compact",
+        "rounds": 4
+      },
+      "expected": {
+        "delegate": {
+          "value": true,
+          "reason": "resolved"
+        },
+        "layout": {
+          "value": "compact",
+          "reason": "resolved"
+        },
+        "rounds": {
+          "value": 4,
+          "reason": "resolved"
+        }
+      }
+    },
+    {
+      "name": "wrong types or unknown choices",
+      "values": {
+        "delegate": "yes",
+        "layout": "unreviewed",
+        "rounds": 5
+      },
+      "expected": {
+        "delegate": {
+          "value": false,
+          "reason": "invalid"
+        },
+        "layout": {
+          "value": "classic",
+          "reason": "invalid"
+        },
+        "rounds": {
+          "value": 2,
+          "reason": "invalid"
+        }
+      }
+    },
+    {
+      "name": "absent keys",
+      "values": {},
+      "expected": {
+        "delegate": {
+          "value": false,
+          "reason": "missing"
+        },
+        "layout": {
+          "value": "classic",
+          "reason": "missing"
+        },
+        "rounds": {
+          "value": 2,
+          "reason": "missing"
+        }
+      }
+    },
+    {
+      "name": "unavailable",
+      "values": {},
+      "expected": {
+        "delegate": {
+          "value": false,
+          "reason": "unavailable"
+        },
+        "layout": {
+          "value": "classic",
+          "reason": "unavailable"
+        },
+        "rounds": {
+          "value": 2,
+          "reason": "unavailable"
+        }
+      }
+    },
+    {
+      "name": "cancelled",
+      "values": {},
+      "expected": {
+        "delegate": {
+          "value": false,
+          "reason": "cancelled"
+        },
+        "layout": {
+          "value": "classic",
+          "reason": "cancelled"
+        },
+        "rounds": {
+          "value": 2,
+          "reason": "cancelled"
+        }
+      }
+    },
+    {
+      "name": "mixed results",
+      "values": {
+        "delegate": false,
+        "rounds": 0
+      },
+      "expected": {
+        "delegate": {
+          "value": false,
+          "reason": "resolved"
+        },
+        "layout": {
+          "value": "classic",
+          "reason": "missing"
+        },
+        "rounds": {
+          "value": 2,
+          "reason": "invalid"
+        }
+      }
+    }
+  ]
+}

@@ -22,12 +22,15 @@
     "ai": "7.1.23",
     "eve": "1.31.0",
     "just-bash": "3.6.5",
-    "zod": "4.6.7"
+    "zod": "4.6.7",
+    "@ever-zero/plugin-release-controls": "workspace:*"
   },
   "devDependencies": {
     "@modelcontextprotocol/sdk": "1.32.3",
     "@types/node": "^26.6.12",
     "tsx": "^4.23.16",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "@openfeature/server-sdk": "1.23.0",
+    "@openfeature/core": "1.12.0"
   }
 }

@@ -63,3 +63,7 @@ Use [HistoryRecap](../../docs/specs/063-turn-composition/recap.md) on an opted-i
 Run [conversation evaluations](../../docs/specs/059-agent-operations/evaluations.md) against dedicated native sessions with `evaluations::evaluate_native`. Implement `evaluations::Session` for another target or a metered provider. Keep the synthetic inputs separate from the report.
 
 Use [tasks::route_assignment](../../docs/specs/060-agent-delegation/routing.md) for a host-selected roster and an existing task journal. A resumed assignment returns authorized metadata. The original task stays charged even if its execution failed.
+
+## Server preferences
+
+Use `controls::evaluate_release` with a per-request `ReleaseScope`, validated settings and a map of borrowed `ReleaseSource` implementations. A `BTreeMap<String, Value>` works offline. Sources handle their own I/O deadlines. The host checks cancellation around each read. A failed read yields a declared fallback with a fixed reason. The [shared cases](tests/controls.rs) work without the SQLite feature. See the [provider contract](../../docs/specs/070-release-controls/spec.md) for privacy and cache rules.

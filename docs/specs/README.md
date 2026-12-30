@@ -141,6 +141,8 @@ Two swappable execution backends so a project/deployment can choose its compute.
 | [066-conversation-channels](066-conversation-channels/spec.md) | Scoped channel delivery | framework | [Acceptance tasks](066-conversation-channels/tasks.md) | In progress |
 | [067-conversation-clients](067-conversation-clients/spec.md) | Browser conversation clients | framework | [Acceptance tasks](067-conversation-clients/tasks.md) | In progress |
 | [068-agent-protocols](068-agent-protocols/spec.md) | Agent and editor protocols | framework | [Acceptance tasks](068-agent-protocols/tasks.md) | In progress |
+| [069-agent-workspace](069-agent-workspace/guide.md) | Private text workspaces | framework | [Service binding](069-agent-workspace/service.md) | In progress |
+| [070-release-controls](070-release-controls/spec.md) | Server configuration and feature flags | framework | [Acceptance tasks](070-release-controls/tasks.md) | In progress |
 
 ## Suggested build order
 

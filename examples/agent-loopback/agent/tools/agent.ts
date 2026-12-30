@@ -1,5 +1,6 @@
 /** 060 FR-013. The reader can delegate to one local specialist. */
 import { defineServiceDelegation } from "@ever-zero/plugin-runtime-eve/delegation";
+import { offerSpecialist } from "../../src/release.js";
 import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 
@@ -18,8 +19,8 @@ const specialist = new MockLanguageModelV4({
   }),
 });
 
-export default defineServiceDelegation(({ session }) =>
-  session.auth.current?.principalId === "reader" ? {
+export default defineServiceDelegation(async ({ session }) =>
+  await offerSpecialist(session.auth.current?.principalId === "reader", "cohort_a") ? {
     mode: "models", choices: { reference: { model: specialist, modelContextWindowTokens: 32_768, description: "Look up a reference shelf." } },
   } : null,
 );
