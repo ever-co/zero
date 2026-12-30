@@ -149,8 +149,24 @@ function gateEditFor(tool: ConsoleTool, input: unknown, ctx: ToolContext): RepoE
  */
 export function gatedToolSet(host: ToolHost, ctx: ToolContext, confirmGate?: ConfirmGate): ToolSet {
   const set: Record<string, ToolDef> = {};
+  // Providers can schedule sibling calls concurrently. Writes share one confirmation
+  // line and must finish in order, even after a rejected call (FR-007).
+  let writes = Promise.resolve();
   for (const tool of host.toolset()) {
-    set[tool.name] = consoleToolToGatedToolDef(tool, host, ctx, confirmGate);
+    const def = consoleToolToGatedToolDef(tool, host, ctx, confirmGate);
+    const execute = def.execute;
+    if (tool.kind === "read" || !execute) {
+      set[tool.name] = def;
+      continue;
+    }
+    set[tool.name] = {
+      ...def,
+      execute(input: unknown) {
+        const next = writes.then(() => execute(input));
+        writes = next.then(() => {}, () => {});
+        return next;
+      },
+    };
   }
   return set;
 }

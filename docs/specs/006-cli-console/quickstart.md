@@ -64,6 +64,22 @@ EXECUTES each guarded tool's `invoke` only AFTER the gate + `PreToolUse` hook pa
 re-asserts the produced edit not-code (FR-002/-016/-036). Programmatically this is the
 `launchConsole(...).submit(input, opts?)` driver the keyboard loop wraps — `launch.ts`.)*
 
+### Try the page tool
+
+With a provider that supports tools, enter this in an initialized project with no home page.
+
+> Create a home page using create-page with slug "index", title "Garden walks" and body "Meet at the lake."
+
+In prompt mode, check the proposed diff and press `y` to allow the write or `n` to decline.
+The title and optional one-line body must be plain text from this prompt.
+The tool creates `content/index.md` and refuses to replace an existing page.
+The automatic loopback preview shows the pages created in this session. It reads
+their Markdown directly without asking the model to render them. Try a second
+page with slug "saturday" to see navigation. The Markdown link opens the saved source.
+
+Use `/preview` to render the full project through the configured provider on
+the same port. The offline echo provider does not choose tools on its own.
+
 ## 3. Inspect the footer (FR-013, scenario 4, Appendix H)
 
 Expected footer fields: `model` (the routed provider + fallback, e.g. `anthropic>openai`),

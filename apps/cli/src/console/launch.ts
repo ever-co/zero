@@ -22,6 +22,7 @@ import * as nodeFs from "node:fs";
 import * as path from "node:path";
 import type { AgentProvider } from "@ever-zero/core";
 import { App, type PendingConfirm } from "./app.js";
+import { pageDiff } from "./create-page.js";
 import { newSession, SessionStore } from "./session.js";
 import { AllowRuleStore } from "./allow-rule-store.js";
 import { createSlashRegistry, runSlash, type SlashRegistry } from "./slash-registry.js";
@@ -243,7 +244,7 @@ export interface ConsoleHandle {
 export function launchConsole(opts: LaunchOptions): ConsoleHandle {
   const session = newSession(opts.repoRoot, opts.branch ?? "main");
   const slash = createSlashRegistry();
-  const tools = new ToolHost();
+  const tools = new ToolHost({ prepareEdit });
   const store = new SessionStore(opts.repoRoot);
   // FR-008: SEED the gate + the session with the PER-REPO allow-rules the operator standing-approved in
   // a PRIOR session (loaded by the caller from `.ever/allow-rules.json` via {@link AllowRuleStore}). A
@@ -342,12 +343,7 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
   let footerSnapshot: FooterState = initialFooterState;
   let pendingSnapshot: PendingConfirm | null = null;
 
-  // The reviewable DATA edits this session has produced — what a parsed `/diff`·`/undo`·`/review`
-  // slash reads (read-only). An approved prompt-mode write records the edit it granted here, so the
-  // inspect slashes report REAL session edits, not a placeholder (the "review the page, not the patch"
-  // surface, §70.2). Newest last. Each entry also carries the PRE-IMAGE bytes captured at approval time
-  // (the file's content before the write) so a real `/undo` can restore them — `null` when the edit
-  // CREATED the file (undo then deletes it). CR-7.
+  // Only edits that the tool successfully applied belong in /diff, /review and /undo.
   interface AppliedEdit {
     readonly edit: RepoEdit;
     /** Absolute path of the touched data file (resolved from `edit.path` under the repo root). */
@@ -364,6 +360,10 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
   // The lazily-started local dev server backing `/preview` (CR-1/CR-2). Kept on a closure var so a
   // second `/preview` reuses the running instance (double-start guard) and `unmount` can close it.
   let devServer: DevServer | null = null;
+  const createdPages = new Set<string>();
+  let newPagesOnly = false;
+  let closed = false;
+  let activeTurns = 0;
 
   // The real rewind planes + checkpoint store (CR-3). The DEFAULT data plane snapshots the working tree
   // SYNCHRONOUSLY at turn start (via `WorkingTreeSnapshotStore`) so it captures the exact pre-turn bytes
@@ -386,7 +386,8 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
   let lastCheckpointId: string | null = null;
   let captureSeq = 0;
 
-  const toolCtxFor = (): ToolContext => ({
+  const toolCtxFor = (input: UserInput): ToolContext => ({
+    ...(input.kind === "prompt" ? { isPromptExcerpt: (copy: string) => input.text.includes(copy) } : {}),
     sessionId: session.id,
     mode: session.mode,
     repoRoot: session.repo.root,
@@ -499,6 +500,7 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
     // (so it adds no timing change to the keystroke-driven render path) and serialized so overlapping
     // turns never interleave their commits. A later `/rewind` awaits the in-flight capture first.
     beginCheckpoint();
+    activeTurns++;
     setLiveStep("thinking…");
     setInputActive(false);
     try {
@@ -512,17 +514,12 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
       // so the turn loop re-runs the cleared call and the tool actually runs (no programmatic-only UX).
       const result = await runTurn(opts.agent, session.id, input, {
         host: tools,
-        toolCtx: toolCtxFor(),
+        toolCtx: toolCtxFor(input),
         confirmGate: async ({ tool, edit }) => {
-          // Capture the file's PRE-IMAGE bytes BEFORE the approved write re-runs (CR-7), so a later
-          // `/undo` can restore exactly what was there (or delete a file this write creates). Read it
-          // now — the turn loop re-runs the gated tool (the actual write) only AFTER this resolves true.
-          const preImage = readPreImageSync(edit.path);
-          const approved = await requestConfirm(`${edit.path} (${edit.target})`, grantFor(tool, edit));
-          // An APPROVED write is a real session edit — record it (with its pre-image) so
-          // `/diff`·`/undo`·`/review` read it and `/undo` can really revert it (CR-7).
-          if (approved) editsLog.push({ edit, absPath: path.join(session.repo.root, edit.path), preImage });
-          return approved;
+          const description = tool === "create-page"
+            ? `${edit.path} (content, start local preview)\n${edit.diff.trimEnd()}`
+            : `${edit.path} (${edit.target})`;
+          return requestConfirm(description, grantFor(tool, edit));
         },
         ...(submitOpts.stopWhen !== undefined ? { stopWhen: submitOpts.stopWhen } : {}),
       });
@@ -543,7 +540,8 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
       return result;
     } finally {
       setLiveStep(null);
-      setInputActive(true);
+      activeTurns--;
+      setInputActive(activeTurns === 0);
     }
   }
 
@@ -757,6 +755,12 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
     undo: async (): Promise<UndoResult> => {
       const last = editsLog[editsLog.length - 1];
       if (last === undefined) return { status: "nothing" };
+      if (createdPages.has(last.edit.path)) {
+        const current = readPreImageSync(last.edit.path);
+        if (!current?.endsWith("\n") || pageDiff(last.edit.path, current) !== last.edit.diff) {
+          return { status: "refused", reason: "The page changed after creation." };
+        }
+      }
       // The INVERSE edit the gate evaluates: restoring `last.edit.path` to its pre-image is a write to
       // the SAME data target — so the active mode + allow-rules decide whether it may land, exactly as
       // for a forward write. A code-shaped path could never have been logged (the host rejects it), but
@@ -770,9 +774,7 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
       try {
         gate.assertNotCode(inverse);
         // The inverse targets `last.edit.path`, and a code-shaped edit can NEVER have been logged: the
-        // forward write went through `ToolHost.guard`, whose `assertNotCode` THROWS on a code path before
-        // the confirm gate (the only place `editsLog.push` runs) is ever reached. So this re-assertion is
-        // pure defense-in-depth (Principle 1) — no real input can make `assertNotCode(inverse)` throw here.
+        // host validates the actual edit before recording it.
         /* v8 ignore next 3 — defensive: a code-shaped edit can never reach editsLog (host.guard rejects it first). */
       } catch (err) {
         return { status: "refused", reason: (err as Error).message };
@@ -793,6 +795,10 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
         await nodeFs.promises.writeFile(last.absPath, last.preImage, "utf8");
       }
       editsLog.pop();
+      if (createdPages.delete(last.edit.path) && newPagesOnly && devServer) {
+        await devServer.rerender();
+        setFooterState({ ...footerSnapshot, previewUrl: null });
+      }
       return { status: "reverted", edit: last.edit };
     },
   };
@@ -844,17 +850,32 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
     }
   }
 
-  /**
-   * Read the current bytes of a data file (resolved under the repo root) BEFORE an approved write
-   * re-runs (CR-7), so a later `/undo` can restore them. Returns `null` when the file does not exist
-   * yet (the write CREATES it — undo then deletes it). Best-effort + synchronous so it adds no async
-   * hop to the confirm path; an unreadable file is treated as absent (undo deletes).
-   */
+  // Snapshot before the write, but only record an edit the host reports as applied.
+  function prepareEdit(tool: ConsoleTool, proposed: RepoEdit) {
+    const newPage = tool.source === "builtin" && tool.name === "create-page";
+    const preImage = newPage ? null : readPreImageSync(proposed.path);
+    return async (edit: RepoEdit): Promise<void> => {
+      editsLog.push({ edit, absPath: path.join(session.repo.root, edit.path), preImage });
+      if (!newPage || closed) return;
+      createdPages.add(edit.path);
+      try {
+        const url = await startPreview(true);
+        const slug = edit.path.slice("content/".length, -".md".length);
+        const target = devServer && slug !== "index" ? url + "/" + slug : url;
+        if (!closed) setFooterState(withPreviewUrl(footerSnapshot, target));
+      } catch {
+        // The write succeeded. Retrying it would now conflict with the created page.
+        if (!closed) pushEntries([{ role: "system", content: "Page saved. Run /preview to retry the preview." }]);
+      }
+    };
+  }
+
   function readPreImageSync(relPath: string): string | null {
     try {
       return nodeFs.readFileSync(path.join(session.repo.root, relPath), "utf8");
-    } catch {
-      return null;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw error;
     }
   }
 
@@ -864,13 +885,35 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
    * the data repo + the resolved agent — the SAME seam `0 dev` drives. A second call returns the
    * already-running URL (double-start guard).
    */
-  async function startPreview(): Promise<string> {
+  async function startPreview(automatic = false): Promise<string> {
     if (opts.preview !== undefined) return (await opts.preview()).url;
-    if (devServer !== null) return devServer.url;
+    if (devServer !== null) {
+      // Reuse the port. An explicit /preview promotes the local pages to the regular site render.
+      if (newPagesOnly || automatic) {
+        const previous = newPagesOnly;
+        if (!automatic) newPagesOnly = false;
+        try {
+          await devServer.rerender();
+        } catch (error) {
+          newPagesOnly = previous;
+          throw error;
+        }
+      }
+      return devServer.url;
+    }
     if (opts.agent === null) {
       throw new Error(NO_AGENT_NOTICE);
     }
-    devServer = await startDevServer({ cwd: session.repo.root, agent: opts.agent, port: 0 });
+    newPagesOnly = automatic;
+    const server = await startDevServer({
+      cwd: session.repo.root, agent: opts.agent, port: 0,
+      consolePages: () => newPagesOnly ? createdPages : undefined,
+    });
+    if (closed) {
+      await server.close();
+      throw new Error("Console closed");
+    }
+    devServer = server;
     return devServer.url;
   }
 
@@ -881,6 +924,8 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
   // terminal is handed back. Idempotent + never throws. This is the ONLY exit path now that Ink's own
   // Ctrl-C handler is disabled (exitOnCtrlC:false).
   function exitConsole(): void {
+    closed = true;
+    resolveConfirm(false);
     if (devServer !== null) void devServer.close().catch(() => {});
     instance.unmount();
   }
@@ -923,12 +968,13 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
    * {@link ConsoleHandle.resolveConfirm}; the Ink `<Confirm/>` line reads y/n to drive it.
    */
   function requestConfirm(description: string, grant: AllowRule): Promise<boolean> {
+    if (closed) return Promise.resolve(false);
     return new Promise<boolean>((resolve) => {
       const pending: PendingConfirm = {
         description,
         onDecide: (approved: boolean) => {
           setPending(null);
-          setInputActive(true);
+          setInputActive(activeTurns === 0);
           if (approved) {
             const rules = [...tools.getAllowRules(), grant];
             tools.setAllowRules(rules);
@@ -973,12 +1019,7 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
     pendingConfirm: () => pendingSnapshot,
     resolveConfirm,
     requestConfirm,
-    unmount: () => {
-      // Close the lazily-started `/preview` dev server (CR-1) so a launch never leaks a bound port on
-      // teardown; best-effort (idempotent close, never throws on an already-closed server).
-      if (devServer !== null) void devServer.close().catch(() => {});
-      instance.unmount();
-    },
+    unmount: exitConsole,
   };
 }
 

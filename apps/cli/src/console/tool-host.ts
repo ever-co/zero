@@ -51,6 +51,8 @@ function extractEdit(result: unknown): RepoEdit | undefined {
 
 /** Options for constructing a {@link ToolHost} (all default to the current behavior). */
 export interface ToolHostOptions {
+  /** Capture pre-write state after approval. Commit it only if the matching edit succeeds. */
+  readonly prepareEdit?: (tool: ConsoleTool, edit: RepoEdit) => (applied: RepoEdit) => void | Promise<void>;
   /**
    * Configuration forwarded to the underlying five-mode gate (e.g. a broader code-extension set).
    * Defaults to the historical gate behavior.
@@ -73,8 +75,10 @@ export class ToolHost {
   /** Standing allow-rules the user granted for this repo (FR-008). */
   private allowRules: ReadonlyArray<AllowRule> = [];
   private readonly enforceCapabilities: boolean;
+  private readonly prepareEdit: ToolHostOptions["prepareEdit"];
 
   constructor(options: ToolHostOptions = {}) {
+    this.prepareEdit = options.prepareEdit;
     this.gate = new FiveModeGate(options.gate ?? {});
     this.enforceCapabilities = options.enforceCapabilities ?? false;
   }
@@ -124,6 +128,7 @@ export class ToolHost {
       // The (possibly hook-modified) input the tool ultimately executes with. A PreToolUse hook may
       // rewrite it BEFORE execution (FR-020); read tools pass it through unchanged.
       let effectiveInput: unknown = args;
+      let prepared: RepoEdit | undefined;
 
       // Read tools always run (subject to capability checks); write/build/deploy clear the gate +
       // the PreToolUse hooks BEFORE any execution.
@@ -159,10 +164,20 @@ export class ToolHost {
         }
         // The gate cleared: a PreToolUse hook may have rewritten the input; execute with THAT.
         effectiveInput = outcome.input;
+        if (previewed && tool.kind === "edit") {
+          // A hook may change the content but cannot transfer approval to a different file.
+          const effective = this.hooks.length ? tool.previewEdit?.(effectiveInput, ctx) : previewed;
+          if (effective?.path !== previewed.path || effective.target !== previewed.target ||
+              (tool.name === "create-page" && effective.diff !== previewed.diff)) {
+            return { ok: false, reason: "denied" };
+          }
+          prepared = effective;
+        }
       }
 
       // Gate + hooks cleared (or read tool) → EXECUTE the tool's `invoke` with the effective input.
       // This is the ONLY place a contributed tool runs; it can never reach here on a deny/ask/defer.
+      const applied = prepared && this.prepareEdit?.(tool, prepared);
       const result = await tool.invoke(effectiveInput, ctx);
 
       // For a write/build/deploy tool, the produced RepoEdit (if any) must be asserted not-code
@@ -183,6 +198,7 @@ export class ToolHost {
         });
         if (postDecision === "deny") return { ok: false, reason: "denied" };
         if (postDecision === "confirm") return { ok: false, reason: "ask" };
+        if (prepared?.path === edit.path && prepared.target === edit.target) await applied?.(edit);
         return { ok: true, edit, result };
       }
       return { ok: true, result };

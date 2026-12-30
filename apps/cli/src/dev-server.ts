@@ -64,6 +64,7 @@ import { buildDefaultSurfaces, type DefaultSurfaces, type SurfaceFetchHandler as
 import { DiskTraceSink } from "./provenance.js";
 import type { ChannelsRuntime } from "./channels-runtime.js";
 import type { OutputModeRenderHook } from "./render-targets.js";
+import { PAGE_STYLE, pageLayout } from "./console/page-layout.js";
 
 /** The conventional content roots an Ever Zero repo renders routes from (mirrors ops/plan CONTENT_DIRS). */
 const CONTENT_DIRS = ["content", "pages", "data"] as const;
@@ -124,6 +125,8 @@ export interface DevServer {
 
 /** Options for {@link startDevServer}. */
 export interface DevServerOptions {
+  /** Automatic console preview. An explicit /preview returns undefined and renders the whole site. */
+  readonly consolePages?: () => ReadonlySet<string> | undefined;
   /** The data repo root to render from. */
   readonly cwd: string;
   /** The resolved AgentProvider (offline provider when creds-free). REQUIRED — render needs a model seam. */
@@ -340,13 +343,15 @@ export function planNodeToHtml(node: PlanNodeLike): string {
 }
 
 /** Wrap a lowered body fragment in a minimal HTML document, injecting the live-reload client. */
-export function htmlDocument(route: string, bodyFragment: string, opts?: { liveReload?: boolean }): string {
+export function htmlDocument(route: string, bodyFragment: string, opts?: { liveReload?: boolean; pageTitle?: string }): string {
   const reloadScript = opts?.liveReload === false ? "" : LIVE_RELOAD_CLIENT;
   return (
     `<!doctype html>\n<html lang="en">\n<head>\n` +
     `<meta charset="utf-8">\n` +
     `<meta name="generator" content="ever-dev">\n` +
-    `<title>${escapeHtml(route)} — ever dev</title>\n` +
+    (opts?.pageTitle !== undefined
+      ? `<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${escapeHtml(opts.pageTitle)}</title>\n<style>${PAGE_STYLE}</style>\n`
+      : `<title>${escapeHtml(route)} — ever dev</title>\n`) +
     `</head>\n<body data-route="${escapeHtml(route)}">\n` +
     `<main id="ever-root">${bodyFragment}</main>\n` +
     reloadScript +
@@ -723,6 +728,36 @@ export async function startDevServer(opts: DevServerOptions): Promise<DevServer>
   // The opt-in output-mode render hook (004/018); null ⇒ the built-in inert lowering (byte-identical).
   const outputMode = opts.outputMode ?? null;
   const renderOpts = { liveReload, traceSink, instructionPreamble, outputMode } as const;
+  // A teaching turn already paid for planning. Render only the pages that actually
+  // landed, without another model call or exposing unrelated data from the project.
+  const renderSite = async (): Promise<RenderedRoute[]> => {
+    const files = opts.consolePages?.();
+    if (!files) return renderAllRoutes(opts.cwd, opts.agent, renderOpts);
+    const pages = [];
+    for (const file of files) {
+      const match = /^content\/([a-z0-9-]+)\.md$/.exec(file);
+      if (!match) continue;
+      const source = file.slice("content/".length);
+      const route = match[1] === "index" ? "/" : "/" + match[1];
+      const dir = "content";
+      const folder = path.join(opts.cwd, dir);
+      try {
+        if (!(await fs.lstat(folder)).isDirectory() || !(await fs.lstat(path.join(folder, source))).isFile()) continue;
+        const markdown = await fs.readFile(path.join(folder, source), "utf8");
+        const title = /^# (.+)/.exec(markdown)?.[1]?.trim() || source;
+        pages.push({ route, source, dir, markdown, title });
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      }
+    }
+    const links = pages.map(({ route, title }) => ({ route, title: escapeHtml(title) }));
+    return Promise.all(pages.map(async (page) => {
+      const { route, source, markdown, title } = page;
+      await traceSink.write({ route, trace: traceForRoute(page, markdown) });
+      const content = pageLayout(links, route, markdownToInertHtml(markdown));
+      return { route, source, markdown, html: htmlDocument(route, content, { liveReload, pageTitle: title }) };
+    }));
+  };
   let routes: RenderedRoute[];
   let epoch = 0;
 
@@ -834,7 +869,7 @@ export async function startDevServer(opts: DevServerOptions): Promise<DevServer>
       });
   } else {
     // DEFAULT (byte-identical to before): render EVERY route up-front (the whole-site render).
-    routes = await renderAllRoutes(opts.cwd, opts.agent, renderOpts);
+    routes = await renderSite();
     routeMap = byRoute();
   }
 
@@ -842,9 +877,8 @@ export async function startDevServer(opts: DevServerOptions): Promise<DevServer>
   // the caller injected its own or passed `null` to keep the historical HTML-only behavior. An empty
   // repo yields an empty surface map, so the default `Accept: text/html` path stays byte-unchanged.
   const autoSurfaces = opts.surfaces === undefined;
-  let surfaces: DefaultSurfaces | null = autoSurfaces
-    ? await buildDefaultSurfaces(opts.cwd)
-    : (opts.surfaces ?? null);
+  const defaultSurfaces = async () => opts.consolePages?.() ? null : buildDefaultSurfaces(opts.cwd);
+  let surfaces: DefaultSurfaces | null = autoSurfaces ? await defaultSurfaces() : (opts.surfaces ?? null);
 
   const server = http.createServer((req, res) => {
     const rawUrl = req.url ?? "/";
@@ -957,11 +991,11 @@ export async function startDevServer(opts: DevServerOptions): Promise<DevServer>
   const url = `http://${host === "0.0.0.0" ? "localhost" : host}:${port}`;
 
   const rerender = async (): Promise<number> => {
-    routes = await renderAllRoutes(opts.cwd, opts.agent, { liveReload, traceSink, instructionPreamble, outputMode });
+    routes = await renderSite();
     routeMap = byRoute();
     // Rebuild the auto-derived bi-modal surfaces too, so a newly added collection/page is reflected on
     // the agent surfaces after a live-reload (an injected or disabled `surfaces` is left untouched).
-    if (autoSurfaces) surfaces = await buildDefaultSurfaces(opts.cwd);
+    if (autoSurfaces) surfaces = await defaultSurfaces();
     epoch += 1;
     return epoch;
   };
@@ -977,7 +1011,8 @@ export async function startDevServer(opts: DevServerOptions): Promise<DevServer>
         const w = nodeFs.watch(abs, { recursive: true }, () => {
           if (debounce) clearTimeout(debounce);
           debounce = setTimeout(() => {
-            void rerender();
+            // A transient read or renderer failure must not terminate the live console.
+            void rerender().catch(() => {});
           }, 50);
         });
         watchers.push(w);

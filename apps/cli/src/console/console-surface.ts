@@ -6,9 +6,8 @@
  * the agent always received `tools: {}`. This module assembles the real console surface from the
  * resolved `CommandContext`:
  *
- *   - the BUILT-IN console tools every Ever Zero repo gets — a read tool over the data repo's content and
- *     an edit tool that writes durable guidance to `.ever/instructions.md` (a non-code FACT path,
- *     Principle 1). Both are genuinely invocable and BOTH route through the one permission gate;
+ *   - the BUILT-IN tools read content, create grounded Markdown pages or append durable
+ *     guidance to `.ever/instructions.md`. Both writes use the same permission gate.
  *   - any PLUGIN/MCP console tools a host contributes (passed through verbatim);
  *   - the console HOOKS (PreToolUse gate path) + the discovered MCP PROMPTS, passed straight to
  *     `launchConsole`.
@@ -21,6 +20,7 @@
 
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
+import { createPageTool } from "./create-page.js";
 import type { ConsoleTool, ToolContext, RepoEdit } from "./contracts.js";
 import type { ConsoleHook, McpPromptCommand } from "./contracts-v2.js";
 
@@ -163,7 +163,7 @@ export function editGuidanceTool(repoRoot: string): ConsoleTool<EditGuidanceArgs
 
 /** The built-in console tools every Ever Zero repo's console mounts (a real read + a real guidance edit). */
 export function builtinConsoleTools(repoRoot: string): ConsoleTool[] {
-  return [readContentTool(repoRoot), editGuidanceTool(repoRoot)];
+  return [readContentTool(repoRoot), editGuidanceTool(repoRoot), createPageTool(repoRoot)];
 }
 
 /**
