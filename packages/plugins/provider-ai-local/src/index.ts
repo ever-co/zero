@@ -143,7 +143,7 @@ export const agentProvider: ProviderRegistration = {
 
 /**
  * The plugin value the kernel discovers + loads. `provides` the AgentProvider token; the manifest
- * `needs` (loopback network host only, NO secrets) is declared in package.json `ever`.
+ * `needs` (loopback hosts and one optional named credential) is declared in package.json `ever`.
  */
 export const plugin = definePlugin({
   name: PLUGIN_NAME,
