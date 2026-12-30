@@ -11,12 +11,15 @@
  *   - acceptance scenarios #4 (node standalone), #6 (committed-prebake portability),
  *     and #9 (secrets-by-name) from docs/specs/010-deploy-targets/spec.md.
  *
- * Every external/IO dependency is faked in-test: no network, no real fs writes, no live DB.
+ * Packaging writes real files under a temporary directory. No network or live DB is needed.
  */
 
-import { describe, expect, it, vi } from "vitest";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
-import plugin, { runDeploy, VERSION } from "./index.js";
+import { afterAll, describe, expect, it, vi } from "vitest";
+
 import { CommandPoint, DeployTargetRef } from "@ever-zero/plugin";
 import type { ExtensionPoint, Registrar } from "@ever-zero/plugin";
 import { DeployGuardError } from "./guard.js";
@@ -27,6 +30,22 @@ import type {
   DeployResult,
   TrafficSummary,
 } from "./deploy-target.js";
+
+const cwd = await mkdtemp(join(tmpdir(), "ever-deploy-entry-"));
+afterAll(() => rm(cwd, { recursive: true, force: true }));
+
+// The plugin captures its shared target's working directory when the module loads.
+// Give it a separate path so a direct runDeploy call cannot satisfy the plugin checks.
+const pluginDir = join(cwd, "plugin");
+async function loadPlugin() {
+  const workingDir = vi.spyOn(process, "cwd").mockReturnValue(pluginDir);
+  try {
+    return await import("./index.js");
+  } finally {
+    workingDir.mockRestore();
+  }
+}
+const { default: plugin, runDeploy, VERSION } = await loadPlugin();
 
 // --- in-test fakes (no IO) ----------------------------------------------------
 
@@ -95,8 +114,11 @@ function fakeRegistrar(): {
 
 describe("runDeploy (shared CLI + console entrypoint, FR-012)", () => {
   it("packages a node deploy and returns a stable, crawlable URL (acceptance #4, NFR-006)", async () => {
-    const target = createNodeDeployTarget({ serveUrl: "https://app.example.com" });
+    const target = createNodeDeployTarget({ cwd, serveUrl: "https://app.example.com" });
     const result = await runDeploy(target, fakeContext());
+    expect(await readFile(join(cwd, ".output", "public", "index.html"), "utf8")).toBe(
+      "<!doctype html><title>home</title>",
+    );
     expect(result).toEqual<DeployResult>({
       url: "https://app.example.com",
       target: "node",
@@ -110,27 +132,27 @@ describe("runDeploy (shared CLI + console entrypoint, FR-012)", () => {
 
   it("re-derives Tier-1 from the per-deploy cache choice, not the constructed default", async () => {
     // Target built with fs default, but this deploy overrides to redis → tier1 must follow ctx.
-    const target = createNodeDeployTarget({ cacheDriver: "fs" });
+    const target = createNodeDeployTarget({ cwd, cacheDriver: "fs" });
     const result = await runDeploy(target, fakeContext({ cache: { driver: "redis" } }));
     expect(result.tierMapping.tier1).toEqual({ kind: "redis" });
   });
 
   it("rejects an unknown resolved target name before doing any packaging (FR-002)", async () => {
     // A hand-rolled target whose name is not a first-party token — runDeploy must refuse it.
-    const rogue = { ...createNodeDeployTarget(), name: "railway" } as unknown as NodeDeployTarget;
+    const rogue = { ...createNodeDeployTarget({ cwd }), name: "railway" } as unknown as NodeDeployTarget;
     await expect(runDeploy(rogue, fakeContext())).rejects.toBeInstanceOf(DeployGuardError);
     await expect(runDeploy(rogue, fakeContext())).rejects.toThrow(/node, vercel, cloudflare/);
   });
 
   it("runs the shared preset guard surface uniformly (NFR-008): bun on node is allowed", async () => {
-    const target = createNodeDeployTarget();
+    const target = createNodeDeployTarget({ cwd });
     // bun is a valid Nitro preset on the node package (FR-007); it must NOT be rejected here.
     const result = await runDeploy(target, fakeContext({ preset: "bun" }));
     expect(result.target).toBe("node");
   });
 
   it("refuses an artifact that touched a live DB (acceptance, FR-013) — no fs write happens", async () => {
-    const target = createNodeDeployTarget();
+    const target = createNodeDeployTarget({ cwd });
     const ctx = fakeContext({
       artifact: fakeArtifact({ builtFromRepoOnly: false as unknown as true }),
     });
@@ -138,7 +160,7 @@ describe("runDeploy (shared CLI + console entrypoint, FR-012)", () => {
   });
 
   it("refuses a non-absolute prebaked Tier-0 route rather than mis-mapping it to a static path", async () => {
-    const target = createNodeDeployTarget();
+    const target = createNodeDeployTarget({ cwd });
     const ctx = fakeContext({
       artifact: fakeArtifact({ tier0Routes: [{ route: "docs", html: "<p>oops</p>" }] }),
     });
@@ -146,7 +168,7 @@ describe("runDeploy (shared CLI + console entrypoint, FR-012)", () => {
   });
 
   it("refuses a duplicated prebaked Tier-0 route rather than letting two static heads collide", async () => {
-    const target = createNodeDeployTarget();
+    const target = createNodeDeployTarget({ cwd });
     const ctx = fakeContext({
       artifact: fakeArtifact({
         tier0Routes: [
@@ -164,7 +186,7 @@ describe("runDeploy (shared CLI + console entrypoint, FR-012)", () => {
 describe("secrets-by-name (acceptance #9, FR-014)", () => {
   it("never resolves a literal value for the node target (it declares no secrets)", async () => {
     const resolve = vi.fn(async (name: string) => `value-of-${name}`);
-    const target = createNodeDeployTarget();
+    const target = createNodeDeployTarget({ cwd });
     await runDeploy(target, fakeContext({ secrets: { resolve } }));
     // The node standalone server needs no host secrets, so the resolver is never invoked.
     expect(resolve).not.toHaveBeenCalled();
@@ -176,7 +198,7 @@ describe("secrets-by-name (acceptance #9, FR-014)", () => {
 
 describe("committed traffic-aware prebake (acceptance #6, FR-010)", () => {
   it("treats the in-repo traffic summary as read-only and never mutates the artifact head", async () => {
-    const target = createNodeDeployTarget();
+    const target = createNodeDeployTarget({ cwd });
     const ctx = fakeContext();
     const routesBefore = JSON.stringify(ctx.artifact.tier0Routes);
     const trafficBefore = JSON.stringify(ctx.traffic);
@@ -271,9 +293,10 @@ describe("register(reg) — the `deploy` CLI command (FR-012)", () => {
 
 describe("hooks.deploy — sequential deploy lifecycle (§31 Listing 14)", () => {
   it("ships the artifact when the kernel fires the deploy hook with the deploy context", async () => {
-    const ctx = fakeContext();
-    // The hook returns void; success is "it resolves without throwing and touched no IO".
+    const html = "<title>hook deployment</title>";
+    const ctx = fakeContext({ artifact: fakeArtifact({ tier0Routes: [{ route: "/", html }] }) });
     await expect(plugin.hooks?.deploy?.(ctx as never)).resolves.toBeUndefined();
+    expect(await readFile(join(pluginDir, ".output", "public", "index.html"), "utf8")).toBe(html);
     // The fake secrets resolver was never asked (node declares no secrets) — by-name contract held.
     expect(ctx.secrets.resolve).not.toHaveBeenCalled();
   });
