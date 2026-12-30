@@ -1,6 +1,6 @@
 # @ever-zero/plugin-runtime-eve
 
-The optional Eve service provider implements `AgentRuntimeRef` (035, 043, 056). It uses the public service client, installed as an optional peer. The development dependency pins the compatibility suite to 1.30.0. No provider SDK is required by core.
+The optional Eve service provider implements `AgentRuntimeRef` (035, 043, 056). It uses the public service client, installed as an optional peer. The development dependency pins the compatibility suite to 1.31.0. No provider SDK is required by core.
 
 ## Select the provider
 
@@ -55,3 +55,5 @@ The optional callback on `respond(answers, signal, onAccepted)` receives the new
 Use `@ever-zero/plugin-runtime-eve/sandbox` only in a service project with the provider SDK installed. The [binding guide](../../../docs/specs/069-agent-workspace/service.md) covers trusted local use, Docker, the optional Vercel Sandbox and a host-provided environment. A client cannot change an active service's isolation policy.
 
 Import `defineServiceEvaluation` from `@ever-zero/plugin-runtime-eve/evals` in a provider test project. The [evaluation guide](../../../docs/specs/059-agent-operations/evaluations.md) explains the shared gates, optional scores and when to use the session runner instead. Keep provider-native artifacts private.
+
+Use the optional `@ever-zero/plugin-runtime-eve/delegation` entry for [dynamic delegation](../../../docs/specs/060-agent-delegation/routing.md) in a 1.31 service project. Keep the existing session client independent of project-only imports. The service root copy inherits capabilities, so approve that whole environment before offering a child.

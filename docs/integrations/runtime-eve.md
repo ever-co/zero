@@ -8,7 +8,7 @@ description: "Connect a supervised or independently operated agent service to Ev
 
 Use `@ever-zero/plugin-runtime-eve` when an application needs an independently running [Eve service](https://eve.dev/docs/guides/client). The plugin implements `AgentRuntimeRef`. The host can instead choose the [native runtime](../specs/059-agent-operations/spec.md) or [Flue](./runtime-flue.md). Document routes, access checks, facts and rendering remain with Ever Zero.
 
-The development and transport tests pin `eve@1.30.0`. The optional peer range starts at that release and allows compatible 1.x versions. Install the peer alongside the plugin in the host. A supervised build project also needs its own local CLI and dependencies. Keep application code, installed packages and the durable workflow store outside the facts tree.
+The development and transport tests pin `eve@1.31.0`. The core session adapter retains compatibility with the earlier 1.30 peer. Use 1.31 or later for dynamic model delegation. Install the peer alongside the plugin in the host. A supervised build project also needs its own local CLI and dependencies. Keep application code, installed packages and the durable workflow store outside the facts tree.
 
 ## Connect an existing service
 
@@ -54,7 +54,7 @@ Each mode needs a working health route. A failed readiness probe stops boot. The
 runtime: eve
 eve:
   mode: subprocess
-  eveVersion: "1.30.0"
+  eveVersion: "1.31.0"
   codegen:
     outDir: ever.output/eve
   commit_generated: false

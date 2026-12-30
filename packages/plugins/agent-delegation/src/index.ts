@@ -9,6 +9,7 @@ import {
 import type { TaskJournal } from "./board.js";
 
 export * from "./board.js";
+export * from "./routing.js";
 export * from "./types.js";
 export { sqliteTaskJournal } from "./sqlite.js";
 export { localExecutor, serviceExecutor, type ServiceBinding } from "./executors.js";

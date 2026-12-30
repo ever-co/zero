@@ -19,8 +19,8 @@
     "@ever-zero/plugin-runtime-eve": "workspace:*",
     "@ever-zero/runtime": "workspace:*",
     "@ever-zero/runtime-native": "workspace:*",
-    "ai": "7.1.22",
-    "eve": "1.30.0",
+    "ai": "7.1.23",
+    "eve": "1.31.0",
     "just-bash": "3.6.5",
     "zod": "4.6.7"
   },

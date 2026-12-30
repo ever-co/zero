@@ -46,7 +46,7 @@
     "@ai-sdk/openai-compatible": "^3.0.112",
     "@ever-zero/core": "workspace:*",
     "@ever-zero/plugin": "workspace:*",
-    "ai": "^7.1.22",
+    "ai": "^7.1.23",
     "unstorage": "^1.17.6",
     "zod": "^4.6.7"
   },

@@ -122,3 +122,5 @@ pnpm --filter @ever-zero/plugin-agent-delegation test
 ```
 
 The offline suite uses real core types and injected agent and service facets. Deployment-specific session authentication and control enforcement require a separate host integration test. [Spec 060](../../../docs/specs/060-agent-delegation/spec.md)
+
+Use [routeAssignment](../../../docs/specs/060-agent-delegation/routing.md) to choose among approved agents and recover the original assignment without executing it again. A repeated key can only return task metadata. The host reauthorizes the menu before each request.

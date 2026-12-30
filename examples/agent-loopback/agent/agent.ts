@@ -1,4 +1,4 @@
-/** 056, 059. The only model is a deterministic AI SDK fixture. */
+/** 056, 059. The parent and its reference specialist use deterministic AI SDK fixtures. */
 import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { defineAgent } from "eve";
@@ -26,6 +26,34 @@ const model = new MockLanguageModelV4({
           { type: "stream-start", warnings: [] },
           { type: "tool-call", toolCallId: "local-page", toolName: structured.name, input: JSON.stringify({ plan }) },
           { type: "finish", finishReason: toolsDone, usage },
+        ] }),
+      };
+    }
+    const transcript = JSON.stringify(options.prompt);
+    if (transcript.includes("delegate-reference")) {
+      if (transcript.includes("error-text")) throw new Error("Local child rejected the task");
+      const offer = options.tools?.find(tool => tool.name === "agent" || tool.name.endsWith("__agent"));
+      const dispatched = transcript.includes("reference-lookup");
+      const answered = transcript.includes("Reference shelf 41.");
+      if (offer && !answered) {
+        const name = dispatched ? "eve__task_wait" : offer.name;
+        if (options.prompt.length > 24) throw new Error("Unsettled local child task");
+        const input = dispatched ? { timeoutSeconds: 10 } : { model: "reference", message: "reference-lookup" };
+        return {
+          stream: simulateReadableStream({ chunks: [
+            { type: "stream-start", warnings: [] },
+            { type: "tool-call", toolCallId: "reference-" + options.prompt.length, toolName: name, input: JSON.stringify(input) },
+            { type: "finish", finishReason: toolsDone, usage },
+          ] }),
+        };
+      }
+      return {
+        stream: simulateReadableStream({ chunks: [
+          { type: "stream-start", warnings: [] },
+          { type: "text-start", id: "r" },
+          { type: "text-delta", id: "r", delta: answered ? "Reference verified." : "No specialist." },
+          { type: "text-end", id: "r" },
+          { type: "finish", finishReason, usage },
         ] }),
       };
     }

@@ -290,6 +290,16 @@ fn typescript_and_rust_share_cancellation_budget_and_publication_keys() {
             assert_eq!(work.check(), Err(TaskError::Cancelled));
             let other = pending.unwrap().unwrap();
             assert_eq!(other.progress, 55);
+            let restored = route_assignment::<()>(
+                &mut observer,
+                &roster(),
+                item("typescript", &TARGETS),
+                |_, _| panic!("reselected"),
+                |_, _| panic!("redelivered"),
+            )?;
+            assert!(
+                matches!(restored, AssignmentRoute::Existing(task) if task.id==other.id && task.status==Status::Cancelled)
+            );
             assert_eq!(other.tools, ["read"]);
             assert_eq!(observer.remaining()?, Budget { steps: 0, cost: 0 });
             assert_eq!(
@@ -326,4 +336,101 @@ fn typescript_and_rust_share_cancellation_budget_and_publication_keys() {
             .unwrap()
     );
     assert!(!origin.publish_one(&mut |_| panic!()).unwrap());
+}
+
+const TARGETS: [AssignmentTarget<'static>; 2] = [
+    AssignmentTarget {
+        agent: "review",
+        description: "Check facts",
+    },
+    AssignmentTarget {
+        agent: "summary",
+        description: "Write a summary",
+    },
+];
+
+fn item<'a>(key: &'a str, targets: &'a [AssignmentTarget<'a>]) -> Assignment<'a> {
+    Assignment {
+        key,
+        targets,
+        prompt: "Private question",
+        tools: &["read"],
+        steps: 2,
+    }
+}
+
+#[test]
+fn route_once_and_keep_the_terminal_placement() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("tasks.db");
+    let policy = limits(4);
+    let mut origin = SqliteTasks::open(&file, &actor(), &policy).unwrap();
+    let mut observer = SqliteTasks::open(&file, &actor(), &policy).unwrap();
+    let denied = route_assignment(
+        &mut origin,
+        &roster(),
+        item("pick", &TARGETS),
+        |_, _| Ok("unknown".to_owned()),
+        |_, _| Ok(()),
+    );
+    assert!(matches!(denied, Err(TaskError::Grant)));
+    let chosen = route_assignment(
+        &mut origin,
+        &roster(),
+        item("pick", &TARGETS),
+        |options, q| {
+            assert_eq!(q, "Private question");
+            Ok(options[0].agent.to_owned())
+        },
+        |work, q| {
+            assert_eq!(work.task.agent, "review");
+            assert_eq!(q, "Private question");
+            let prior = route_assignment::<()>(
+                &mut observer,
+                &roster(),
+                item("pick", &TARGETS),
+                |_, _| panic!("reselected"),
+                |_, _| panic!("redelivered"),
+            )?;
+            assert!(
+                matches!(prior,AssignmentRoute::Existing(task) if task.status==Status::Running)
+            );
+            Ok("private answer")
+        },
+    )
+    .unwrap();
+    assert!(matches!(
+        chosen,
+        AssignmentRoute::Executed("private answer")
+    ));
+    let replay = route_assignment::<()>(
+        &mut observer,
+        &roster(),
+        item("pick", &TARGETS[1..]),
+        |_, _| panic!(),
+        |_, _| panic!(),
+    );
+    assert!(matches!(replay, Err(TaskError::Grant)));
+    let failed = route_assignment::<()>(
+        &mut origin,
+        &roster(),
+        item("other", &TARGETS[1..]),
+        |_, _| panic!("single candidate"),
+        |_, _| Err(TaskError::Execution),
+    );
+    assert!(matches!(failed, Err(TaskError::Execution)));
+    drop(origin);
+    let mut reopened = SqliteTasks::open(&file, &actor(), &policy).unwrap();
+    for (key, status) in [("pick", Status::Completed), ("other", Status::Failed)] {
+        let prior = route_assignment::<()>(
+            &mut reopened,
+            &roster(),
+            item(key, &TARGETS),
+            |_, _| panic!(),
+            |_, _| panic!(),
+        )
+        .unwrap();
+        assert!(matches!(prior,AssignmentRoute::Existing(task) if task.status==status));
+    }
+    assert_eq!(reopened.remaining().unwrap(), Budget { steps: 0, cost: 0 });
 }

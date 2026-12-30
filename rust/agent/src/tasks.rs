@@ -1,6 +1,8 @@
 //! 060 FR-010. Private worker grants and an interchangeable journal.
 //! The host authenticates the root, chooses a roster and authorizes every external call.
 use std::fmt;
+mod routing;
+pub use routing::{Assignment, AssignmentRoute, AssignmentTarget, route_assignment};
 #[cfg(feature = "sqlite")]
 mod sqlite;
 #[cfg(feature = "sqlite")]

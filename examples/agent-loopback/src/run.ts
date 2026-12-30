@@ -86,6 +86,20 @@ async function verifyTransfer() {
   }
 }
 
+async function verifyDelegation(actor: "reader" | "guest") {
+  const session = await runtime.sessions.openSession(handle);
+  try {
+    assert(session.conversation?.recover);
+    const reply = await session.conversation.send("delegate-reference", {
+      idempotencyKey: "reference", signal: AbortSignal.timeout(60000),
+    });
+    assert.equal(reply.status, "completed");
+    assert.equal(reply.text, actor === "reader" ? "Reference verified." : "No specialist.");
+    const saved = await session.conversation.recover(reply.receipt);
+    assert.equal(saved?.text, reply.text);
+  } finally { await runtime.sessions.closeSession(session); }
+}
+
 async function verifyWorkspace() {
   const session = await runtime.sessions.openSession(handle);
   try {
@@ -245,6 +259,10 @@ async function verifyQuestion() {
 }
 
 try {
+  for (const actor of ["guest", "reader"] as const) {
+    await reader.run(actor, () => verifyDelegation(actor));
+  }
+  console.log("Delegated a reference lookup to the authorized local model and denied the guest.");
   await verifyProtocols(subject => createHmac("sha256", token).update(subject).digest("base64url"));
   await reader.run("reader", verifySteering);
   await reader.run("reader", verifyProgress);

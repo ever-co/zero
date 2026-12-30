@@ -23,6 +23,10 @@
     "./evals": {
       "types": "./dist/evals.d.ts",
       "default": "./dist/evals.js"
+    },
+    "./delegation": {
+      "types": "./dist/delegation.d.ts",
+      "default": "./dist/delegation.js"
     }
   },
   "files": [
@@ -71,8 +75,8 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "ai": "^7.1.22",
-    "eve": "1.30.0",
+    "ai": "^7.1.23",
+    "eve": "1.31.0",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   },
@@ -95,6 +99,11 @@
         "types": "./dist/evals.d.ts",
         "import": "./dist/evals.js",
         "default": "./dist/evals.js"
+      },
+      "./delegation": {
+        "types": "./dist/delegation.d.ts",
+        "import": "./dist/delegation.js",
+        "default": "./dist/delegation.js"
       }
     }
   }

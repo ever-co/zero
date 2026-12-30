@@ -6,7 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { sqliteQueue } from "@ever-zero/queue/sqlite";
 import { afterEach, expect, it, vi } from "vitest";
 import {
-  createDelegation, sqliteTaskJournal, type BackgroundChild, type ChildGrant,
+  createDelegation, routeAssignment, sqliteTaskJournal, type BackgroundChild, type ChildGrant,
   type Invocation, type RootGrant, type TaskNotice,
 } from "../src/index.js";
 import { fixture, ask, output } from "./fixtures.js";
@@ -226,4 +226,66 @@ it("withholds the result of a running tool when a second worker cancels its assi
   release();
   await expect(job.result).rejects.toMatchObject({ code: "cancelled" });
   expect(receive).not.toHaveBeenCalled();
+});
+
+const choices = [
+  { agent: "review", description: "Check facts" },
+  { agent: "summarize", description: "Write a summary" },
+];
+
+it("retains a routed assignment across workers without a second selection or execution", async () => {
+  using db = workspace();
+  const execute = vi.fn(async () => output);
+  const { host } = fixture(execute, { steps: 2, cost: 6 });
+  const a = await worker(host, db.a);
+  const b = await worker(host, db.b);
+  const choose = vi.fn(async () => "review");
+  const started = await routeAssignment(a, "version1", choices, { prompt: ask.prompt, tools: ["read"] }, choose);
+  if (started.kind !== "started") throw new Error("Missing dispatch");
+  await started.child.result;
+  expect(await routeAssignment(b, "version1", choices, ask, choose)).toMatchObject({
+    kind: "existing", task: { childId: started.child.id, agent: "review", status: "completed" },
+  });
+  await expect(routeAssignment(b, "version1", choices.slice(1), ask, choose)).rejects.toMatchObject({ code: "grant" });
+  expect(b.remaining()).toEqual({ steps: 0, cost: 0 });
+  expect(choose).toHaveBeenCalledTimes(1);
+  expect(execute).toHaveBeenCalledTimes(1);
+});
+
+it("resolves racing selectors to one reservation and never reopens a failed task", async () => {
+  using db = workspace();
+  const { host } = fixture(async () => { throw new Error("failed"); });
+  const a = await worker(host, db.a);
+  const b = await worker(host, db.b);
+  let choose!: (name: string) => void;
+  const slow = routeAssignment(a, "first", choices, ask, () => new Promise(resolve => { choose = resolve; }));
+  const skip = vi.fn();
+  const fast = await routeAssignment(b, "first", choices.slice(1), ask, skip);
+  if (fast.kind !== "started") throw new Error("Missing dispatch");
+  await expect(fast.child.result).rejects.toMatchObject({ code: "execution" });
+  choose("review");
+  expect(await slow).toMatchObject({ kind: "existing", task: { agent: "summarize", status: "failed" } });
+  expect(skip).not.toHaveBeenCalled();
+  expect(a.remaining()).toEqual({ steps: 4, cost: 12 });
+});
+
+it("rejects malformed, unauthorized and cancelled routes before reserving", async () => {
+  using db = workspace();
+  const execute = vi.fn(async () => output);
+  const { host } = fixture(execute);
+  const a = await worker(host, db.a);
+  for (const targets of [[], [...choices, choices[0]!], [{ agent: "review", description: "" }], choices]) {
+    await expect(routeAssignment(a, "key", targets, ask)).rejects.toMatchObject({ code: "grant" });
+  }
+  await expect(routeAssignment(a, "key", choices, ask, () => "unknown")).rejects.toMatchObject({ code: "grant" });
+  await expect(routeAssignment(a, "key", choices, ask, () => { throw new Error("private"); }))
+    .rejects.toMatchObject({ code: "execution" });
+  const controller = new AbortController();
+  await expect(routeAssignment(a, "key", choices, ask, () => {
+    controller.abort(); return "review";
+  }, controller.signal)).rejects.toMatchObject({ code: "cancelled" });
+  await expect(routeAssignment(a, "key", choices, { prompt: "go", tools: ["write"] }, () => "review"))
+    .rejects.toMatchObject({ code: "grant" });
+  expect(execute).not.toHaveBeenCalled();
+  expect(a.remaining()).toEqual({ steps: 6, cost: 18 });
 });

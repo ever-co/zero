@@ -46,13 +46,13 @@
     "@types/node": "^26.6.12",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2",
-    "@vercel/connect": "3.0.8"
+    "@vercel/connect": "3.0.9"
   },
   "publishConfig": {
     "access": "restricted"
   },
   "peerDependencies": {
-    "@vercel/connect": "^3.0.8"
+    "@vercel/connect": "^3.0.9"
   },
   "peerDependenciesMeta": {
     "@vercel/connect": {

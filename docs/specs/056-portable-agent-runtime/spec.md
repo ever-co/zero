@@ -10,6 +10,6 @@ An operator can change the service runtime without changing a data repo or its r
 
 ### Provider compatibility
 
-The optional Eve provider targets 1.30.0. Its public client owns session creation, attachment and delivery reads. Treat session IDs as scoped to an agent, deployment and caller. Keep the original route prefix during upgrades. Drain older in-flight work before changing identity or stores. Back up state and rehearse migrations separately. Operators must check storage retention, workflow schema and callback routing before cutover. The Vercel AI Gateway and Sandbox adapters can be replaced independently.
+The optional Eve provider targets 1.31.0. Its public client owns session creation, attachment and delivery reads. Treat session IDs as scoped to an agent, deployment and caller. Keep the original route prefix during upgrades. Drain older in-flight work before changing identity or stores. Back up state and rehearse migrations separately. Operators must check storage retention, workflow schema and callback routing before cutover. The Vercel AI Gateway and Sandbox adapters can be replaced independently.
 
 [Delivery plan](../056-portable-agent-runtime/plan.md) · [Acceptance tasks](./tasks.md)
