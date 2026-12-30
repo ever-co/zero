@@ -65,6 +65,8 @@ Rust returns the admission receipt immediately. Recovery can still be empty whil
 - Native streaming previews, interaction policies and TypeScript composition are incompatible with this option. File turns use the ordinary path and reject corrections. Authenticate each request separately. Keep receipts, keys, messages and permission decisions out of public pages and shared caches.
 - Drain older workers before enabling the feature. Both hosts exercise the [same cases](./cases-v1.json) with their own stores. Their private conversation databases have separate formats.
 
+A browser can [amend the same question](../067-conversation-clients/guide.md#correct-a-running-question) by its application operation key. Keep the original and amendment receipts on the server.
+
 ## Verify the deployment
 
 Run two isolated workers with a shared store, a test principal and a metered text model. Start one long answer, then amend it from the other worker before settlement. Compare the two delivery receipts, one transcript exchange and provider usage. Repeat with cancellation and access revocation. Check actual provider stop times and billed tokens before choosing a quota. Local tests use deterministic models and cannot establish remote billing behavior.

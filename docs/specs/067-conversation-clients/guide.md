@@ -8,20 +8,21 @@ Use HTTPS on the application's own origin. Loopback HTTP works for development. 
 
 ## Mount TypeScript actions
 
-Import `createConversationEndpoint` from `@ever-zero/runtime`. Mount the returned request handler on the exact action URL and its three children. A host configured with action `ask` and URL `https://library.example/ask` has the following operations.
+Import `createConversationEndpoint` from `@ever-zero/runtime`. Mount the returned request handler on the exact action URL and its enabled child routes. A host configured with action `ask` and URL `https://library.example/ask` has the following operations.
 
 | POST route | Required grant | Body and effect |
 |---|---|---|
 | `/ask` | `ask` | A message queues one private delivery. The idempotency key names the operation. |
 | `/ask/view` | `ask.view` | The original operation key selects a fresh read of the owner's delivery. The host never saves a preview as a mutation result. |
 | `/ask/respond` | `ask.respond` | The operation key, visible interaction ID and one option ID or text answer must match a single open prompt. |
+| `/ask/steer` | `ask.steer` | Optional. The operation key selects the opening question and a fresh retry key identifies this edit. |
 | `/ask/cancel` | `ask.cancel` | The operation key selects a currently running turn. A provider must support interruption. A different operation sharing that turn prevents cancellation. |
 
 Reuse the [conversation action](../059-agent-operations/application.md) configuration for authentication, CSRF, audit, journal admission, provider binding and invalidation. The endpoint also takes three callbacks.
 
 - `receipts(actor, operation)` returns a copy of the ordered, private admission chain. Key storage by application, tenant, principal, binding and the original question's operation key. For controls, `actor.idempotencyKey` is the current control request's key.
 - `continued(actor, operation, previous, next)` appends an additional provider delivery. Compare the latest stored receipt to `previous` atomically. Refuse a stale update. A native continuation retains its original receipt and needs no append.
-- `invalidateControl(actor)` refreshes the host-selected views affected by cancellation or a human response. Make it safe to repeat across workers.
+- `invalidateControl(actor)` refreshes the host-selected views affected by cancellation, an amendment or a human response. Make it safe to repeat across workers.
 
 Recheck membership in `authenticate` even for cached mutations. Resolve the session on the server. Keep each binding stable for that session's lifetime. Rotate it when the session, policy or provider changes. Keep the receipt chain and action ledger durable in a multi-worker service. The loopback example uses memory for a single process.
 
@@ -45,6 +46,24 @@ This configuration needs no SQLite dependency. Each native session preserves its
 
 The loopback example uses a synchronous listener. A concurrent host is required to interrupt a running generation over HTTP. The Rust worker test stops an active generation in a separate thread and verifies that a late response cannot replace the cancellation.
 
+## Correct a running question
+
+Enable [repeatable text steering](../074-turn-steering/guide.md) on the host. A client needs both `"view"` and `"steer"` in the action transport's controls. Show the operation only for a running view with `canSteer === true`, an installed store method and the user's grant. This flag indicates runtime readiness. The server decides permission for the combined text at submission.
+
+```ts
+const before = store.getSnapshot();
+if (before.status === "running" && before.canSteer && store.steer) {
+  const edit = crypto.randomUUID();
+  await store.steer("Only upstairs.", edit);
+}
+```
+
+- **TypeScript** · Set `steering: true` on `createConversationEndpoint`. The control requires `steer(turnId, message, options)` and the runtime's explicit record of which corrections belong to the initial delivery. A provider with only an active-turn policy cannot enable this action. The native store records corrections with the question in a single update. Keep the question's original receipt in the application journal. The endpoint waits for the revised answer.
+- **Rust** · Mount `ConversationAction::Steer` separately. Give the worker access to the same storage and time limits. It acknowledges an accepted change with a current view. The browser continues to poll the operation if it is still running. Use a concurrent server. The synchronous example leaves this control unmounted.
+- **Both** · A new edit requires its own idempotency key and `ask.steer` grant. Send only `{ operation, message }` in the JSON body. A reader cannot select a session or turn. The original operation stays in browser state across corrections, cancellation and reload. An edit key alone cannot read or interrupt the question. Detaching or losing the response leaves admitted work in place. Recover with `store.resume(before.operation)` before deciding whether a further edit is needed.
+
+The Chromium fixture submits the same question and a correction through plain JavaScript, React, Vue, Svelte and Solid. It checks one original submission, one edit, two model attempts, a single transcript exchange, escaped output and reload by operation. Run `pnpm --filter @ever-zero/plugin-conversation-client run test:browser` against the built entry points.
+
 ## Attach files
 
 Add `"upload"` to the transport's `controls` only when the server has enabled [private uploads](../058-portable-web/uploads.md) and the reader is permitted to use them. The control is optional on the store. Keep the same store for your current reader and dispose it on sign-out.
@@ -62,4 +81,4 @@ Use ordinary `send` for text alone. For files the client generates a fresh multi
 
 Run `pnpm --filter @ever-zero/plugin-conversation-client run test:browser` after building the package and installing the matching Playwright Chromium headless shell. Five small application entry points live in the package's `test/browser` directory. They import the published JavaScript surfaces. Each build checks that the other view bindings stayed out of its bundle.
 
-The loopback host supplies an HttpOnly cookie and a page-specific anti-forgery token. A browser submits the form and renders an answer containing literal markup. A fresh document restores the same answer using only the original operation key. The server verifies one posted question and one generation. Run the same exercise through your own deployed router and identity service before enabling hosted traffic.
+The loopback host supplies an HttpOnly cookie and a page-specific anti-forgery token. A browser submits the form and renders an answer containing literal markup. A fresh document restores the same answer using only the original operation key. The ordinary submission checks one posted question and one generation. Run the same exercise through your own deployed router and identity service before enabling hosted traffic.

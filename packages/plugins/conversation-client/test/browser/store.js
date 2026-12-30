@@ -5,7 +5,7 @@ export function mount(render) {
   const store = createConversationStore(actionTransport({
     url: "/ask",
     csrf: () => document.querySelector('meta[name="csrf-token"]').content,
-    controls: ["view"],
+    controls: ["view", "steer"],
   }));
   const target = document.querySelector("#result");
   const display = view => view.status === "completed" ? view.text : view.status;
@@ -13,6 +13,11 @@ export function mount(render) {
   const form = document.querySelector("form");
   form.addEventListener("submit", async event => {
     event.preventDefault();
+    const state = store.getSnapshot();
+    if (state.status === "running" && state.canSteer) {
+      await store.steer(new FormData(form).get("message"));
+      return;
+    }
     const key = crypto.randomUUID();
     sessionStorage.setItem("reading-operation", key);
     await store.send(new FormData(form).get("message"), key);

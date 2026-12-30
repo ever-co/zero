@@ -7,4 +7,5 @@
 - [x] T005 Send to the Rust reading desk, test a retry and confirm the private transcript contains one question.
 - [x] T006 Add authenticated Rust progress and controls. Restore an operation without sending it. Bind a reply to the current prompt and reject attempts to act on a different operation. Test cancellation on an active generation, replay, clearance and cross-reader denial.
 - [x] T007 Build plain JavaScript, React, Vue, Svelte and Solid clients against the published entry points. Run each in Chromium on loopback with an authenticated action, escaped text and recovery after reload.
+- [x] T009 Check opt-in corrections through the typed client, a separate grant and the authenticated TypeScript and Rust actions. Exercise operation ownership, revocation, replay, detached observation, correction limits and unrelated deliveries.
 - [ ] T008 Verify hosted application routing and identity with isolated test accounts.

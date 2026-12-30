@@ -4,10 +4,12 @@
  */
 import type { ConversationControls, ConversationSnapshot } from "@ever-zero/core";
 import { z } from "zod";
-import { createConversationAction, type ConversationAction } from "./conversation.js";
+import { createConversationAction, deliveryKey, type ConversationAction } from "./conversation.js";
 import { createServerAction, type ActionContext } from "./handler.js";
 
 export interface ConversationEndpoint extends ConversationAction {
+  /** Mount /steer for hosts that support exclusive, named corrections. Disabled by default. */
+  readonly steering?: boolean;
   /** Look up an admission only within this actor's tenant, principal and current binding. */
   receipts(actor: ActionContext, operation: string): Promise<readonly string[] | undefined>;
   /** Append only if previous still names this operation's latest delivery. */
@@ -16,6 +18,10 @@ export interface ConversationEndpoint extends ConversationAction {
 }
 
 const lookup = z.strictObject({ operation: z.string().regex(/^[a-zA-Z0-9._:-]{1,128}$/) });
+const correction = lookup.extend({
+  message: z.string().min(1).max(8192).refine(s => !!s.trim() &&
+    !/[\0\ud800-\udfff]/u.test(s) && new TextEncoder().encode(s).length <= 8192),
+});
 const field = z.string().min(1).max(256).refine(value => !!value.trim());
 const answer = lookup.extend({
   interactionId: field,
@@ -33,7 +39,15 @@ async function current(controls: ConversationControls, chain: readonly string[])
   const matches = snapshot?.turns.filter(t => t.receipts.includes(receipt));
   // A continuation can add another delivery to the same turn. Every delivery must
   // belong to this operation, including the original cause and subsequent answers.
-  if (matches?.length === 1 && matches[0]?.receipts.every(id => chain.includes(id))) return matches[0];
+  const turn = matches?.[0];
+  if (!turn || matches?.length !== 1) return;
+  if (!turn.corrections) return turn.receipts.every(id => chain.includes(id)) ? turn : undefined;
+  // A correction is recorded atomically inside the turn. It never gives ownership
+  // to an edit key or to independent sends batched together by a provider.
+  const { original, edits } = turn.corrections;
+  const owned = [original, ...edits];
+  if (chain.length === 1 && receipt === original && owned.length === turn.receipts.length &&
+      new Set(owned).size === owned.length && owned.every((id, i) => !!id && id === turn.receipts[i])) return turn;
 }
 
 /** Rebuild the public shape. Never pass through provider or tool fields. */
@@ -44,7 +58,7 @@ function prompts(turn: Turn) {
   }));
 }
 
-async function view(controls: ConversationControls, chain: readonly string[]) {
+async function view(controls: ConversationControls, chain: readonly string[], steering = false) {
   const receipt = chain.at(-1)!;
   const turn = await current(controls, chain);
   if (!turn) return { status: "missing" };
@@ -61,10 +75,11 @@ async function view(controls: ConversationControls, chain: readonly string[]) {
     status: "running",
     ...(progress?.status === "running" && progress.preview !== undefined ? { preview: progress.preview } : {}),
     canCancel: controls.behavior?.interrupt === "turn",
+    ...(steering && controls.steer && turn.corrections?.available && { canSteer: true }),
   };
 }
 
-/** Mount at the configured URL and its /view, /cancel and /respond children. */
+/** Mount at the configured URL and its /view, /cancel, /respond and optional /steer children. */
 export function createConversationEndpoint(options: ConversationEndpoint): (request: Request) => Promise<Response> {
   const { url, action, binding, resolve, receipts, continued, ledger, invalidateControl } = options;
   if (url.endsWith("/")) throw new TypeError("Conversation endpoint must end in a route name");
@@ -88,7 +103,19 @@ export function createConversationEndpoint(options: ConversationEndpoint): (requ
     ledger: { run: operation => operation.mutate() },
     async execute({ operation }, actor) {
       const match = await find(actor, operation);
-      return { ok: true, data: match ? await view(match.controls, match.chain) : { status: "missing" } };
+      return { ok: true, data: match ? await view(match.controls, match.chain, !!steer) : { status: "missing" } };
+    },
+  });
+  const steer = options.steering === true && createServerAction<z.infer<typeof correction>>({
+    ...writes, url: url + "/steer", action: action + ".steer", input: correction,
+    async execute({ operation, message }, actor) {
+      if (operation === actor.idempotencyKey) return stale;
+      const match = await find(actor, operation);
+      if (!match?.controls.steer) return refused;
+      const turn = await current(match.controls, match.chain);
+      if (turn?.status !== "running" || !turn.corrections?.available) return stale;
+      await match.controls.steer(turn.turnId, message, { idempotencyKey: await deliveryKey(options, actor) });
+      return { ok: true, data: await view(match.controls, match.chain, true) };
     },
   });
   const cancel = createServerAction<z.infer<typeof lookup>>({
@@ -127,6 +154,7 @@ export function createConversationEndpoint(options: ConversationEndpoint): (requ
   });
   return request => {
     if (request.url === url + "/view") return read(request);
+    if (steer && request.url === url + "/steer") return steer(request);
     if (request.url === url + "/cancel") return cancel(request);
     if (request.url === url + "/respond") return respond(request);
     return send(request);

@@ -241,3 +241,85 @@ fn uploads_check_permission_and_content_before_replay() {
     assert_eq!(send(&form, true), Err(400));
     assert_eq!(host.inspect(&actor(), "thread").unwrap().turns.len(), 1);
 }
+
+#[test]
+fn only_the_opening_operation_controls_a_revisable_turn() {
+    let entered = Barrier::new(2);
+    let release = Barrier::new(2);
+    let mut credentials = auth(Steer);
+    credentials.idempotency_key = Some("edit");
+    credentials.identity.as_mut().unwrap().grants = &["ask.steer"];
+    let host = Runtime::new(
+        |turn: Turn<'_>| {
+            if turn.message == "books" {
+                entered.wait();
+                release.wait();
+                return Ok("old".into());
+            }
+            assert_eq!(turn.message, "books\nfiction");
+            Ok("new".into())
+        },
+        MemoryStore::default(),
+    )
+    .with_steering("v1", |ctx| !ctx.message.contains("deny"))
+    .unwrap();
+    host.open(&actor(), "thread").unwrap();
+    let amend = |auth: &ActionAuthorization<'_>, body: Value| {
+        Steer.execute(
+            auth,
+            &host,
+            &actor(),
+            "thread",
+            &serde_json::to_vec(&body).unwrap(),
+        )
+    };
+    let body = || json!({"operation":"operation","message":"fiction"});
+    std::thread::scope(|scope| {
+        let start = scope.spawn(|| call(Send, &host, json!({"message":"books"})));
+        entered.wait();
+        let initial = call(View, &host, lookup());
+        let forbidden = amend(&auth(Steer), body());
+        let denied = amend(
+            &credentials,
+            json!({"operation":"operation","message":"deny"}),
+        );
+        let unknown = amend(
+            &credentials,
+            json!({"operation":"other","message":"fiction"}),
+        );
+        let extra = amend(
+            &credentials,
+            json!({"operation":"operation","message":"fiction","turnId":"x"}),
+        );
+        let changed = amend(&credentials, body());
+        let replay = amend(&credentials, body());
+        let edit = json!({"operation":"edit"});
+        let read_edit = call(View, &host, edit.clone());
+        let cancel_edit = call(Cancel, &host, edit);
+        let conflict = amend(
+            &credentials,
+            json!({"operation":"operation","message":"changed"}),
+        );
+        release.wait();
+        assert_eq!(
+            initial,
+            Ok(json!({"status":"running","canCancel":true,"canSteer":true}))
+        );
+        assert_eq!(forbidden, Err(403));
+        assert_eq!(denied, Err(403));
+        assert_eq!(unknown, Err(409));
+        assert_eq!(extra, Err(422));
+        assert_eq!(changed, initial);
+        assert_eq!(replay, initial);
+        assert_eq!(read_edit, Ok(json!({"status":"missing"})));
+        assert_eq!(cancel_edit, Err(409));
+        assert_eq!(conflict, Err(409));
+        let answer = json!({"status":"completed","text":"new"});
+        assert_eq!(start.join().unwrap(), Ok(answer.clone()));
+        assert_eq!(call(View, &host, lookup()), Ok(answer.clone()));
+        assert_eq!(amend(&credentials, body()), Ok(answer));
+        credentials.idempotency_key = Some("new-edit");
+        assert_eq!(amend(&credentials, body()), Err(409));
+        assert_eq!(host.inspect(&actor(), "thread").unwrap().turns.len(), 1);
+    });
+}

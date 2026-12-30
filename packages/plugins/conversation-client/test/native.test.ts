@@ -9,18 +9,21 @@ const origin = "https://library.test";
 const url = origin + "/ask";
 const operation = "op-1";
 
-async function setup(pause = false) {
+async function setup(pause = false, steering = false) {
   const store = memorySessionStore();
   const work = Promise.withResolvers<void>();
+  let attempts = 0;
   const generate = vi.fn(async () => {
-    if (pause) await work.promise;
+    const attempt = ++attempts;
+    if (pause && attempt === 1) await work.promise;
     return makeOutput({
-      plan: { type: "text", props: { text: "done" } },
+      plan: { type: "text", props: { text: attempt === 1 ? "done" : "revised" } },
       schema: { "~standard": { version: 1, vendor: "fixture", validate: value => ({ value }) } },
     });
   });
   const runtime = makeNativeRuntime({ generate, async *stream() {} }, {
     store, scope: () => ({ application: "app", principal: "reader", tenant: "org" }),
+    steering: steering ? { id: "reader-v1", repeatable: true, authorize: () => true } : undefined,
     interactions: pause ? undefined : {
       id: "v1", ttlMs: 30000,
       request: () => ({ kind: "approval", prompt: "Submit to assistant?" }),
@@ -33,7 +36,7 @@ async function setup(pause = false) {
   const access = { actor: "reader", csrf: "verified", origin, grants: ["ask", "ask.view", "ask.respond", "ask.cancel"] };
   const shared = { value: false };
   const endpoint = createConversationEndpoint({
-    url, binding: "desk", action: "ask", ledger: createMemoryActionLedger(),
+    url, binding: "desk", action: "ask", steering, ledger: createMemoryActionLedger(),
     authenticate: () => ({ tenantId: "org", principalId: access.actor, grants: access.grants }),
     verifyCsrf: token => token === "verified",
     audit() {}, invalidateControl() {}, invalidate() {},
@@ -54,7 +57,7 @@ async function setup(pause = false) {
     },
   });
   const transport = actionTransport({
-    url, csrf: () => access.csrf, controls: ["view", "respond", "cancel"],
+    url, csrf: () => access.csrf, controls: ["view", "respond", "cancel", "steer"],
     async fetch(request) {
       request.headers.set("origin", access.origin);
       const response = await endpoint(request);
@@ -141,3 +144,71 @@ it("detaches without interruption and cancels only a separately authorized exclu
     store.close();
   }
 });
+
+it("corrects a private question through its original operation and never exposes the two receipts", async () => {
+  const { open, transport, shared, work, generate, access, session, store } = await setup(true, true);
+  const client = open(), reopened = open();
+  try {
+    const first = client.send("books", operation);
+    const signal = AbortSignal.timeout(15000);
+    const edit = (key = "edit", message = "fiction") => transport.steer!(operation, message, key, signal);
+    await vi.waitFor(() => expect(client.getSnapshot()).toMatchObject({
+      status: "running", canSteer: true, operation,
+    }), { timeout: 5000 });
+    await expect(edit()).rejects.toMatchObject({ code: "denied" });
+    access.grants.push("ask.steer");
+    await expect(edit(operation)).rejects.toMatchObject({ code: "conflict" });
+    access.actor = "stranger";
+    await expect(edit("other")).rejects.toMatchObject({ code: "denied" });
+    access.actor = "reader";
+    shared.value = true;
+    await expect(edit("foreign")).rejects.toMatchObject({ code: "conflict" });
+    shared.value = false;
+    await client.steer!("fiction", "edit");
+    await first;
+    expect(client.getSnapshot()).toEqual({ operation, status: "completed", text: "revised" });
+    work.resolve();
+    await reopened.resume(operation);
+    expect(reopened.getSnapshot()).toEqual(client.getSnapshot());
+    expect(await edit()).toEqual({ status: "completed", text: "revised" });
+    await expect(edit("edit", "new")).rejects.toMatchObject({ code: "conflict" });
+    await expect(edit("stale")).rejects.toMatchObject({ code: "conflict" });
+    await expect(client.steer!("late")).rejects.toMatchObject({ code: "conflict" });
+    access.grants.pop();
+    await expect(edit()).rejects.toMatchObject({ code: "denied" });
+    expect(await transport.view!("edit", signal)).toEqual({ status: "missing" });
+    await expect(transport.cancel!("edit", "stop", signal)).rejects.toMatchObject({ code: "denied" });
+    shared.value = true;
+    expect(await transport.view!(operation, signal)).toEqual({ status: "missing" });
+    const { turns } = await session.conversation.inspect!();
+    expect(turns).toHaveLength(1);
+    expect(turns[0]?.message).toBe("books\nfiction");
+    expect(turns[0]?.receipts).toHaveLength(2);
+    expect(generate).toHaveBeenCalledTimes(2);
+  } finally {
+    work.resolve();
+    client.dispose();
+    reopened.dispose();
+    store.close();
+  }
+}, 20000);
+
+it("does not offer corrections for an ordinary client or an unmounted control", async () => {
+  const client = createConversationStore(actionTransport({ url, csrf: () => "token", controls: ["steer"] }));
+  expect(client.steer).toBeUndefined();
+  client.dispose();
+  const { open, work, store } = await setup(true);
+  const ordinary = open();
+  try {
+    const sent = ordinary.send("books", operation);
+    await vi.waitFor(() => expect(ordinary.getSnapshot().status).toBe("running"), { timeout: 5000 });
+    await expect(ordinary.steer!("fiction")).rejects.toMatchObject({ code: "conflict" });
+    work.resolve();
+    await sent;
+    expect(ordinary.getSnapshot()).toEqual({ status: "completed", text: "done", operation });
+  } finally {
+    work.resolve();
+    ordinary.dispose();
+    store.close();
+  }
+}, 15000);

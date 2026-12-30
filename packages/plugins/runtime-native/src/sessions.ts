@@ -54,8 +54,6 @@ export interface NativeSessionOptions {
 }
 
 export interface NativeConversation extends ConversationControls {
-  /** Amend an exact active turn. Each correction requires a distinct operation key. */
-  steer?(turnId: string, message: string, options: ConversationSendOptions & { idempotencyKey: string }): Promise<ConversationReply>;
   /** Cursor counts settled turns. Pending work remains observable for cancellation. */
   transcript(after?: number): {
     readonly cursor: number;
@@ -516,6 +514,11 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
           ended: false,
           turns: row.turns.filter(t => !t.forgotten).map(t => ({
             turnId: t.receipt, receipts: [t.receipt, ...(t.steering?.edits.map(e => e.receipt) ?? [])], status: t.status,
+            ...(t.steering && { corrections: {
+              original: t.receipt, edits: t.steering.edits.map(e => e.receipt),
+              available: t.status === "running" && editor !== undefined && t.steering.policy === editor.policy &&
+                t.steering.edits.length < 4 && Buffer.byteLength(t.message) + 2 <= editor.maxBytes,
+            } }),
             message: t.message, text: t.text, files: structuredClone(t.files ?? []),
             pending: t.pending ? [t.pending.interaction.id] : [],
             ...(t.pending && t.pending.policyId === interactions?.id ? { prompts: visiblePrompts(t.pending.interaction) } : {}),

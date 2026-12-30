@@ -38,22 +38,30 @@ async function bundle(name) {
 
 const message = "Which room?";
 const answer = "Reading room <b>opens at nine</b>.";
-async function exercise(browser, name) {
+const edit = "Only upstairs.";
+async function exercise(browser, name, steering = false) {
   const js = await bundle(name);
   const cookie = "reader=" + randomUUID();
   const csrf = randomUUID();
   const store = memorySessionStore();
   let calls = 0;
   const runtime = makeNativeRuntime({
-    async generate() {
+    async generate(_, { signal }) {
       calls++;
+      if (steering && calls === 1) {
+        await new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }));
+        throw new Error("Discarded");
+      }
       return makeOutput({
         plan: { type: "text", props: { text: answer } },
         schema: { "~standard": { version: 1, vendor: "fixture", validate: value => ({ value }) } },
       });
     },
     async *stream() {},
-  }, { store, scope: () => ({ application: "desk", tenant: "org", principal: "reader" }) });
+  }, {
+    store, scope: () => ({ application: "desk", tenant: "org", principal: "reader" }),
+    steering: steering ? { id: "reader-v1", repeatable: true, authorize: () => true } : undefined,
+  });
   const session = await runtime.sessions.openSession({ kind: "in-process" });
   const receipts = new Map();
   const server = createServer();
@@ -61,9 +69,9 @@ async function exercise(browser, name) {
   await once(server, "listening");
   const origin = "http://127.0.0.1:" + server.address().port;
   const endpoint = createConversationEndpoint({
-    url: origin + "/ask", action: "ask", binding: randomUUID(), ledger: createMemoryActionLedger(),
+    steering, url: origin + "/ask", action: "ask", binding: randomUUID(), ledger: createMemoryActionLedger(),
     authenticate: req => req.headers.get("cookie") === cookie
-      ? { tenantId: "org", principalId: "reader", grants: ["ask", "ask.view"] } : null,
+      ? { tenantId: "org", principalId: "reader", grants: ["ask", "ask.view", "ask.steer"] } : null,
     verifyCsrf: token => token === csrf,
     resolve: async () => session.conversation,
     accepted: (actor, id) => { receipts.set(actor.idempotencyKey, [id]); },
@@ -71,7 +79,7 @@ async function exercise(browser, name) {
     continued() { throw new Error("No interactions in fixture"); },
     audit() {}, invalidate() {}, invalidateControl() {},
   });
-  let posts = 0;
+  let posts = 0, edits = 0;
   async function handle(request, response) {
     if (request.headers.host !== server.address().address + ":" + server.address().port) {
       response.writeHead(400).end();
@@ -93,11 +101,12 @@ async function exercise(browser, name) {
       response.writeHead(200, { "content-type": "text/javascript" }).end(js);
       return;
     }
-    if (request.method !== "POST" || !["/ask", "/ask/view"].includes(request.url)) {
+    if (request.method !== "POST" || !["/ask", "/ask/view", "/ask/steer"].includes(request.url)) {
       response.writeHead(404).end();
       return;
     }
     if (request.url === "/ask") posts++;
+    if (request.url === "/ask/steer") edits++;
     const action = await endpoint(new Request(origin + request.url, {
       method: "POST", headers: request.headers, body: request, duplex: "half",
     }));
@@ -116,15 +125,25 @@ async function exercise(browser, name) {
     await page.getByText("idle", { exact: true }).waitFor();
     await page.getByRole("textbox", { name: "Question" }).fill(message);
     await page.getByRole("button", { name: "Ask" }).click();
+    if (steering) {
+      await page.getByText("running", { exact: true }).waitFor();
+      await page.getByRole("textbox", { name: "Question" }).fill(edit);
+      await page.getByRole("button", { name: "Ask" }).click();
+    }
     await page.getByText(answer, { exact: true }).waitFor();
     await page.reload();
     await page.getByText(answer, { exact: true }).waitFor();
     assert.equal(await page.locator("output b").count(), 0);
     assert.equal(posts, 1);
-    assert.equal(calls, 1);
+    assert.equal(edits, Number(steering));
+    assert.equal(calls, steering ? 2 : 1);
+    const { turns } = await session.conversation.inspect();
+    assert.equal(turns.length, 1);
+    assert.equal(turns[0].message, steering ? message + "\n" + edit : message);
+    assert.equal(turns[0].receipts.length, steering ? 2 : 1);
     assert.equal(receipts.size, 1);
     assert.deepEqual(errors, []);
-    console.log(name + " passed submission, literal text and reload.");
+    console.log(name + (steering ? " passed correction and reload." : " passed submission, literal text and reload."));
   } finally {
     await page.close();
     server.close();
@@ -135,7 +154,10 @@ async function exercise(browser, name) {
 
 const browser = await chromium.launch({ headless: true });
 try {
-  for (const framework of frameworks) await exercise(browser, framework);
+  for (const framework of frameworks) {
+    await exercise(browser, framework);
+    await exercise(browser, framework, true);
+  }
 } finally {
   await browser.close();
 }

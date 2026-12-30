@@ -149,6 +149,23 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
         Ok(receipt)
     }
 
+    /// A readiness hint. The grant for the proposed combined text is checked by steer.
+    pub fn can_steer(&self, scope: &Scope, session: &str, turn_id: &str) -> Result<bool, Error> {
+        let Some(policy) = &self.steering else {
+            return Ok(false);
+        };
+        let row = self.current(&scope.key(session)?)?;
+        Ok(row.active().is_some_and(|turn| {
+            turn.receipt == turn_id
+                && matches!(turn.state, State::Running)
+                && turn.message.len() + 2 <= MESSAGE_BYTES
+                && turn
+                    .steering
+                    .as_ref()
+                    .is_some_and(|draft| draft.policy == policy.id && draft.edits.len() < 4)
+        }))
+    }
+
     pub fn delivery_receipts(
         &self,
         scope: &Scope,

@@ -38,6 +38,12 @@ export interface ConversationSnapshot {
   readonly turns: readonly {
     readonly turnId: string;
     readonly receipts: readonly string[];
+    /** Exclusive amendments owned by the opening delivery. Never include coalesced independent sends. */
+    readonly corrections?: {
+      readonly original: string;
+      readonly edits: readonly string[];
+      readonly available: boolean;
+    };
     readonly status: ConversationReply["status"] | "running";
     readonly message?: string;
     readonly text?: string;
@@ -97,6 +103,8 @@ export interface ConversationBehavior {
 
 export interface ConversationControls {
   readonly behavior?: ConversationBehavior;
+  /** Amend an exact turn. An active-turn default cannot implement this contract. */
+  steer?(turnId: string, message: string, options: ConversationSendOptions & { idempotencyKey: string }): Promise<ConversationReply>;
   /** Withdraw only a named open prompt. Never translate this into a new message. */
   withdraw?(interactionId: string): Promise<void>;
   /** Stop observing with signal. To stop the actual turn, cancel it by ID. */

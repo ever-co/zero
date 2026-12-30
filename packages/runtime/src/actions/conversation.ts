@@ -49,8 +49,13 @@ async function hash(data: Uint8Array) {
 
 const encode = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
 
+/** A send and a correction share a key space within one private binding. */
+export function deliveryKey({ url, action, binding }: ConversationAction, actor: ActionContext) {
+  return hash(encode([url, action, binding, actor.tenantId, actor.principalId, actor.idempotencyKey]));
+}
+
 function bindMessage(options: ConversationAction, files: readonly ConversationFile[] = []) {
-  const { binding, ledger, resolve, accepted, action, url } = options;
+  const { binding, ledger, resolve, accepted } = options;
   return createServerAction<Message>({
     ...options,
     input,
@@ -67,7 +72,7 @@ function bindMessage(options: ConversationAction, files: readonly ConversationFi
     async execute({ message }, actor) {
       const send = {
         policy: "queue" as const,
-        idempotencyKey: await hash(encode([url, action, binding, actor.tenantId, actor.principalId, actor.idempotencyKey])),
+        idempotencyKey: await deliveryKey(options, actor),
         onAccepted: (id: string) => accepted(actor, id),
       };
       const session = await resolve(actor);

@@ -503,6 +503,26 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
         session: &str,
         key: &str,
     ) -> Result<Option<String>, Error> {
+        self.lookup_receipt(scope, session, key, true)
+    }
+
+    /// Browser actions belong to the initial delivery. An edit key cannot take control.
+    pub fn opening_receipt_for(
+        &self,
+        scope: &Scope,
+        session: &str,
+        key: &str,
+    ) -> Result<Option<String>, Error> {
+        self.lookup_receipt(scope, session, key, false)
+    }
+
+    fn lookup_receipt(
+        &self,
+        scope: &Scope,
+        session: &str,
+        key: &str,
+        include_edits: bool,
+    ) -> Result<Option<String>, Error> {
         checked(key, 256)?;
         let key: [u8; 32] = Sha256::digest(key.as_bytes()).into();
         let row = self.current(&scope.key(session)?)?;
@@ -513,8 +533,10 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             .find_map(|t| {
                 if t.key == key {
                     Some(t.receipt.clone())
-                } else {
+                } else if include_edits {
                     t.edit(&key).map(|e| e.receipt.clone())
+                } else {
+                    None
                 }
             }))
     }

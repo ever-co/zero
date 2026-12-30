@@ -1,6 +1,6 @@
 //! 067 FR-006. Private JSON controls for a native conversation.
 //! The application supplies the authenticated actor, fixed binding and verified CSRF result.
-//! Only the operation key and a pending prompt selection may come from the browser.
+//! Browser controls name an original operation. Only the server can select its turn.
 use crate::actions::{ActionAuthorization, authorize_action};
 use ever_zero_agent::{
     AgentProvider, Answer, Error, InputKind, Interaction, ProgressStatus, Runtime, Scope,
@@ -14,6 +14,7 @@ pub enum ConversationAction {
     Send,
     View,
     Respond,
+    Steer,
     Cancel,
 }
 
@@ -26,6 +27,12 @@ struct Message {
 #[serde(deny_unknown_fields)]
 struct Lookup {
     operation: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Correction {
+    operation: String,
+    message: String,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -79,6 +86,9 @@ fn view<P: AgentProvider, S: SessionStore>(
     Ok(match progress.status {
         ProgressStatus::Running => {
             let mut value = json!({"status":"running","canCancel":true});
+            if runtime.can_steer(scope, session, id)? {
+                value["canSteer"] = Value::Bool(true);
+            }
             if let Some(preview) = progress.preview {
                 value["preview"] = Value::String(preview);
             }
@@ -112,6 +122,7 @@ impl ConversationAction {
             Self::View => "ask.view",
             Self::Respond => "ask.respond",
             Self::Cancel => "ask.cancel",
+            Self::Steer => "ask.steer",
         }
     }
 
@@ -202,13 +213,23 @@ impl ConversationAction {
         } else {
             None
         };
-        let key = match &decision {
-            Some(d) => d.operation.clone(),
-            None => {
-                serde_json::from_slice::<Lookup>(body)
-                    .map_err(|_| 422u16)?
-                    .operation
+        let correction = if self == Self::Steer {
+            let input = serde_json::from_slice::<Correction>(body).map_err(|_| 422u16)?;
+            if input.message.contains('\0') {
+                return Err(422);
             }
+            Some(input)
+        } else {
+            None
+        };
+        let key = if let Some(d) = &decision {
+            d.operation.clone()
+        } else if let Some(c) = &correction {
+            c.operation.clone()
+        } else {
+            serde_json::from_slice::<Lookup>(body)
+                .map_err(|_| 422u16)?
+                .operation
         };
         if !(1..=128).contains(&key.len())
             || !key
@@ -217,13 +238,27 @@ impl ConversationAction {
         {
             return Err(422);
         }
-        let Some(id) = runtime.receipt_for(scope, session, &key).map_err(error)? else {
+        let Some(id) = runtime
+            .opening_receipt_for(scope, session, &key)
+            .map_err(error)?
+        else {
             return if self == Self::View {
                 Ok(json!({"status":"missing"}))
             } else {
                 Err(409)
             };
         };
+        if let Some(input) = correction {
+            runtime
+                .steer(
+                    scope,
+                    session,
+                    &id,
+                    &input.message,
+                    auth.idempotency_key.ok_or(400u16)?,
+                )
+                .map_err(error)?;
+        }
         if self == Self::Cancel {
             match runtime
                 .progress(scope, session, &id, None)

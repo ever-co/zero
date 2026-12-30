@@ -168,7 +168,7 @@ jobs:
           pnpm --filter @ever-zero-example/agent-loopback typecheck
           pnpm --filter '@ever-zero-example/portable-app^...' build
           pnpm --filter @ever-zero/runtime exec vitest run test/evaluations.test.ts test/action-form.test.ts test/uploads.test.ts
-          cargo +stable test --locked --manifest-path rust/web/Cargo.toml --features conversation --test forms --test uploads
+          cargo +stable test --locked --manifest-path rust/web/Cargo.toml --features conversation --test forms --test uploads --test conversation
           pnpm --filter @ever-zero-example/portable-app smoke
           pnpm --filter @ever-zero/runtime-native test
           pnpm --filter @ever-zero/plugin-agent-protocols typecheck

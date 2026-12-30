@@ -17,6 +17,7 @@ export interface ConversationStore {
   upload?(message: string, files: readonly File[], operation?: string): Promise<void>;
   resume(operation: string): Promise<void>;
   respond(answer: Answer, key?: string): Promise<void>;
+  steer?(message: string, key?: string): Promise<void>;
   cancel(key?: string): Promise<void>;
   detach(): void;
   dispose(): void;
@@ -149,6 +150,16 @@ export function createConversationStore(
       const { operation } = state;
       await run(operation, signal => transport.respond!(operation, answer, operationKey(key), signal), true);
     },
+    ...(transport.steer && transport.view && {
+      async steer(message: string, key: string = crypto.randomUUID()) {
+        if (state.status !== "running" || !state.canSteer || key === state.operation) {
+          throw new ConversationError("conflict");
+        }
+        const { operation } = state;
+        operationKey(key);
+        await run(operation, signal => transport.steer!(operation, message, key, signal), true);
+      },
+    }),
     async cancel(key = crypto.randomUUID()) {
       if (!transport.cancel) throw new ConversationError("unavailable");
       if (state.status !== "running" || !state.canCancel) throw new ConversationError("conflict");

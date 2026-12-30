@@ -31,6 +31,8 @@ Generate a fresh random operation key per question. Store it privately before se
 
 A view releases its subscription when unmounted. The host owns store lifetime. Create one store per authenticated reader and thread. For server rendering, use request-local state and hydrate from the same initial value.
 
+For [a correction to a running question](../../../docs/specs/067-conversation-clients/guide.md#correct-a-running-question), enable both `view` and `steer` on the transport. Check `canSteer` while running. `store.steer(message, editKey)` keeps the original operation for recovery.
+
 See the [host and client guide](../../../docs/specs/067-conversation-clients/guide.md) for private actions, interruption and provider capabilities.
 
 ## Check the browser bindings
