@@ -1,6 +1,7 @@
 /** 066 FR-001/005. Bind only inside callbacks of an authenticated Chat SDK adapter. */
 import { createHash } from "node:crypto";
 import type { Adapter, Message, Thread } from "chat";
+import type { ChannelDocument } from "./documents.js";
 import type { ChannelDelivery, DeliveryStatus } from "./delivery.js";
 
 export interface ChatChannel {
@@ -8,18 +9,38 @@ export interface ChatChannel {
   readonly adapter: Adapter;
   readonly audience: string;
   readonly delivery: ChannelDelivery;
+  /** Opt in only on a dedicated, authenticated Telegram adapter. */
+  readonly documents?: "telegram";
   readonly observe?: (status: DeliveryStatus) => void;
 }
 
 /** Pass to onDirectMessage, onNewMention or onSubscribedMessage as appropriate. */
-export function createChatHandler({ adapter, audience, delivery, observe }: ChatChannel) {
+export function createChatHandler({ adapter, audience, delivery, observe, documents }: ChatChannel) {
   function report(status: DeliveryStatus) {
     try { observe?.(status); } catch { /* An observer cannot replay a delivery. */ }
   }
   return async function handle<State>(thread: Thread<State>, message: Message): Promise<void> {
     if (thread.adapter !== adapter || thread.id !== message.threadId || message.author.isMe ||
         message.author.isSystem || message.author.isBot !== false) return report("denied");
-    if (message.attachments.length || !message.id?.trim()) return report("invalid");
+    if (!message.id?.trim() || message.attachments.length > 8) return report("invalid");
+    const selection: ChannelDocument[] = [];
+    if (message.attachments.length) {
+      if (documents !== "telegram" || adapter.name !== "telegram") return report("invalid");
+      for (const item of message.attachments) {
+        const { type, fetchMetadata, name, mimeType, size, fetchData } = item;
+        if (type !== "file" || !fetchMetadata?.fileUniqueId || !name || !mimeType || !size || !fetchData)
+          return report("invalid");
+        selection.push({
+          reference: fetchMetadata.fileUniqueId, filename: name, mediaType: mimeType, size,
+          async read(signal) {
+            signal.throwIfAborted();
+            const value = await fetchData.call(item);
+            signal.throwIfAborted();
+            return value instanceof ArrayBuffer ? new Uint8Array(value) : value;
+          },
+        });
+      }
+    }
     const { channelId: room, id } = thread;
     // Provider message IDs can be room-local. A changed thread in the same room conflicts.
     const event = createHash("sha256").update(JSON.stringify([room, message.id])).digest("hex");
@@ -28,6 +49,7 @@ export function createChatHandler({ adapter, audience, delivery, observe }: Chat
     const result = await delivery.verified({
       channel: adapter.name, audience, room, thread: id, sender: message.author.userId,
       event, text: message.text,
+      ...(selection.length ? { documents: selection } : {}),
       ...(message.metadata.edited ? { revision: String(edit) } : {}),
     }, async content => {
       if (thread.adapter !== adapter || thread.id !== id || thread.channelId !== room) throw new Error("Thread changed");

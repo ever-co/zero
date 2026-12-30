@@ -1,0 +1,86 @@
+[
+  {
+    "name": "small",
+    "size": 3,
+    "count": 1,
+    "sample": "valid",
+    "accepted": true
+  },
+  {
+    "name": "maximum",
+    "size": 65536,
+    "count": 1,
+    "sample": "valid",
+    "accepted": true
+  },
+  {
+    "name": "over",
+    "size": 65537,
+    "count": 1,
+    "sample": "valid",
+    "accepted": false
+  },
+  {
+    "name": "total",
+    "size": 32769,
+    "count": 2,
+    "sample": "valid",
+    "accepted": false
+  },
+  {
+    "name": "eight",
+    "size": 1,
+    "count": 8,
+    "sample": "valid",
+    "accepted": true
+  },
+  {
+    "name": "many",
+    "size": 1,
+    "count": 9,
+    "sample": "valid",
+    "accepted": false
+  },
+  {
+    "name": "duplicate-name",
+    "size": 3,
+    "count": 2,
+    "sample": "filename",
+    "accepted": false
+  },
+  {
+    "name": "duplicate-version",
+    "size": 3,
+    "count": 2,
+    "sample": "reference",
+    "accepted": false
+  },
+  {
+    "name": "path",
+    "size": 1,
+    "count": 1,
+    "sample": "path",
+    "accepted": false
+  },
+  {
+    "name": "unsupported",
+    "size": 1,
+    "count": 1,
+    "sample": "type",
+    "accepted": false
+  },
+  {
+    "name": "empty",
+    "size": 0,
+    "count": 1,
+    "sample": "valid",
+    "accepted": false
+  },
+  {
+    "name": "empty-version",
+    "size": 1,
+    "count": 1,
+    "sample": "blank",
+    "accepted": false
+  }
+]

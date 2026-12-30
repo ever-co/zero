@@ -787,4 +787,4 @@ export type {
 } from "./runtime/conversation.js";
 export { progressCursor } from "./runtime/conversation.js";
 export { describeInteraction, type InteractionPrompt } from "./runtime/prompts.js";
-export { conversationTextTypes, prepareConversationFiles } from "./runtime/files.js";
+export { conversationTextTypes, isConversationFilename, prepareConversationFiles } from "./runtime/files.js";

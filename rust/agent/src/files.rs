@@ -29,7 +29,7 @@ pub(crate) struct Prepared {
     pub files: Vec<Attachment>,
 }
 
-fn valid_name(name: &str) -> bool {
+pub(crate) fn valid_name(name: &str) -> bool {
     if name.len() > 120
         || !name
             .as_bytes()

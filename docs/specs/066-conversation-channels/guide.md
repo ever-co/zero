@@ -18,7 +18,7 @@ Accept a POST to one fixed HTTPS URL with JSON and no content encoding. The requ
 }
 ```
 
-A signed edit carries the original event ID and a new `revision`. It submits a new turn. It does not recall a previous reply. Other fields, including file references, are rejected. Use globally distinct event IDs within an installation. The platform callback normalizes room-local message IDs. It refuses mismatched threads, system messages, bots, unknown bot status, attachments and edits without a timestamp.
+A signed edit carries the original event ID and a new `revision`. It submits a new turn. It does not recall a previous reply. Other fields, including file references, are rejected. Use globally distinct event IDs within an installation. The platform callback normalizes room-local message IDs. It refuses mismatched threads, system messages, bots, unknown bot status and edits without a timestamp. Attachments are disabled by default. A verified adapter can opt in to [private text documents](./documents.md) with a separate host policy.
 
 ## Admission and recovery
 

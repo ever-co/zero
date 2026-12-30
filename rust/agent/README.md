@@ -68,6 +68,8 @@ Use [tasks::route_assignment](../../docs/specs/060-agent-delegation/routing.md) 
 
 Use `controls::evaluate_release` with a per-request `ReleaseScope`, validated settings and a map of borrowed `ReleaseSource` implementations. A `BTreeMap<String, Value>` works offline. Sources handle their own I/O deadlines. The host checks cancellation around each read. A failed read yields a declared fallback with a fixed reason. The [shared cases](tests/controls.rs) work without the SQLite feature. See the [provider contract](../../docs/specs/070-release-controls/spec.md) for privacy and cache rules.
 
+Use `channel_documents::with_documents` to check a [private channel manifest](../../docs/specs/066-conversation-channels/documents.md), recheck permission before each read and pass the batch to `send_files` inside a host-owned claim.
+
 Use `cards::private_card` to present a current private prompt. On an authenticated callback obtain a fresh `pending` interaction and use `cards::private_answer` before `Runtime::respond`. The [native contract](../../docs/specs/066-conversation-channels/cards.md) retains the same action values across hosts.
 
 ## Operational telemetry

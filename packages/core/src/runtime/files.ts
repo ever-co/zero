@@ -8,6 +8,11 @@ export const conversationTextTypes: readonly string[] = Object.freeze([
   "text/plain", "text/markdown", "text/csv", "application/json",
 ]);
 
+export function isConversationFilename(value: unknown): value is string {
+  return typeof value === "string" && /^[a-zA-Z0-9][a-zA-Z0-9 ._-]{0,119}$/.test(value) &&
+    !/[ .]$|\.\./.test(value) && !/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(value);
+}
+
 export function prepareConversationFiles(
   files: readonly ConversationFile[],
   mediaTypes: readonly string[],
@@ -21,9 +26,7 @@ export function prepareConversationFiles(
   const seen = new Set<string>();
   const result: ConversationFile[] = [];
   for (const { filename, mediaType, data } of files) {
-    if (typeof filename !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9 ._-]{0,119}$/.test(filename) ||
-        /[ .]$|\.\./.test(filename) || /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(filename) ||
-        seen.has(filename.toLowerCase())) throw new Error("Invalid or duplicate attachment name");
+    if (!isConversationFilename(filename) || seen.has(filename.toLowerCase())) throw new Error("Invalid or duplicate attachment name");
     if (!mediaTypes.includes(mediaType)) throw new Error("Unsupported attachment type");
     if (!(data instanceof Uint8Array) || !data.byteLength || data.byteLength > remaining) {
       throw new Error("Invalid attachment size");

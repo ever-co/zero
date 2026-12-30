@@ -192,3 +192,99 @@ fn sqlite() {
     let temp = tempfile::tempdir().unwrap();
     replay(|| ever_zero_agent::SqliteStore::open(temp.path().join("db")).unwrap());
 }
+
+#[test]
+fn shared_channel_manifests_and_loading() {
+    use ever_zero_agent::channel_documents::{Document as Doc, Failure, validate, with_documents};
+    #[derive(Deserialize)]
+    struct Manifest {
+        name: String,
+        size: usize,
+        count: usize,
+        sample: String,
+        accepted: bool,
+    }
+    let cases: Vec<Manifest> = serde_json::from_str(include_str!(
+        "../../../docs/specs/066-conversation-channels/documents-v1.json"
+    ))
+    .unwrap();
+    for case in cases {
+        let ids: Vec<_> = (0..case.count).map(|i| format!("v{i}")).collect();
+        let names: Vec<_> = (0..case.count).map(|i| format!("note{i}.txt")).collect();
+        let batch: Vec<_> = (0..case.count)
+            .map(|i| Doc {
+                reference: match case.sample.as_str() {
+                    "reference" => "v",
+                    "blank" => " ",
+                    _ => &ids[i],
+                },
+                filename: match case.sample.as_str() {
+                    "filename" => {
+                        if i == 0 {
+                            "a.txt"
+                        } else {
+                            "A.txt"
+                        }
+                    }
+                    "path" => "../x",
+                    _ => &names[i],
+                },
+                media_type: if case.sample == "type" {
+                    "image/png"
+                } else {
+                    "text/plain"
+                },
+                size: case.size,
+            })
+            .collect();
+        assert_eq!(validate(&batch).is_ok(), case.accepted, "{}", case.name);
+    }
+    let file = Doc {
+        reference: "immutable",
+        filename: "read.txt",
+        media_type: "text/plain",
+        size: 3,
+    };
+    let second = Doc {
+        reference: "next",
+        filename: "next.txt",
+        ..file
+    };
+    let mut reads = 0;
+    let mut grants = 0;
+    let denied = with_documents(
+        &[file, second],
+        |_| {
+            grants += 1;
+            grants < 2
+        },
+        |_, _| {
+            reads += 1;
+            Ok(b"abc".to_vec())
+        },
+        |_| panic!("revoked"),
+    );
+    assert_eq!(denied, Err(Failure::Denied));
+    assert_eq!(reads, 1);
+    for bytes in [vec![1], vec![65, 0, 66], vec![255; 3]] {
+        assert_eq!(
+            with_documents(&[file], |_| true, |_, _| Ok(bytes.clone()), |_| ()),
+            Err(Failure::Invalid)
+        );
+    }
+    let user = owner();
+    let runtime = Runtime::new(Reader, MemoryStore::default());
+    runtime.open(&user, "s").unwrap();
+    let result = with_documents(
+        &[file],
+        |_| true,
+        |doc, _| {
+            assert_eq!(doc.reference, "immutable");
+            Ok(b"abc".to_vec())
+        },
+        |files| runtime.send_files(&user, "s", "read", "file-event", files, |_| true),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(result.status, Status::Completed);
+}

@@ -3,7 +3,8 @@
  * A transport identity is a lookup hint. Membership and session ownership belong to the host.
  */
 import { createHash } from "node:crypto";
-import type { ConversationControls } from "@ever-zero/core";
+import { selectDocuments, type ChannelDocument, type ChannelDocumentInfo } from "./documents.js";
+import type { ConversationControls, ConversationReply } from "@ever-zero/core";
 import type { ActionLedger, ActionRecord } from "@ever-zero/runtime";
 
 export interface ChannelAddress {
@@ -20,6 +21,7 @@ export interface ChannelEvent extends ChannelAddress {
   /** A verified edit requires an explicit new revision. */
   readonly revision?: string;
   readonly text: string;
+  readonly documents?: readonly ChannelDocument[];
 }
 
 export interface ChannelGrant {
@@ -37,6 +39,9 @@ export interface ChannelOptions {
   readonly ledger: ActionLedger;
   /** Check installation, room, thread, sender, revocation and audience on each lookup. */
   authorize(address: Readonly<ChannelAddress>): Promise<ChannelGrant | undefined>;
+  /** Default deny. Inspect detached metadata only, never provider credentials or callbacks. */
+  authorizeDocuments?(address: Readonly<ChannelAddress>, grant: ChannelGrant,
+    files: readonly ChannelDocumentInfo[]): Promise<boolean>;
   /** Open only a session whose full binding the host has verified independently. */
   conversation(address: Readonly<ChannelAddress>, grant: ChannelGrant): Promise<ConversationControls | undefined>;
   /** An intentional publication decision. Return undefined to stay silent. */
@@ -64,7 +69,7 @@ function record(body: DeliveryStatus): ActionRecord {
 }
 
 export function createChannelDelivery(options: ChannelOptions): ChannelDelivery {
-  const { application, channel, audience, ledger, authorize, conversation, project } = options;
+  const { application, channel, audience, ledger, authorize, authorizeDocuments, conversation, project } = options;
   if (![application, channel, audience].every(field)) throw new TypeError("Invalid channel installation");
 
   async function access(address: ChannelAddress) {
@@ -83,14 +88,19 @@ export function createChannelDelivery(options: ChannelOptions): ChannelDelivery 
           !display(text, 8192) || typeof post !== "function") return "invalid";
       const address = Object.freeze({ channel, audience, room, thread, sender });
       try {
+        const documents = input.documents === undefined ? undefined : selectDocuments(input.documents);
+        if (input.documents !== undefined && !documents) return "invalid";
         const grant = await access(address);
         if (!grant) return "denied";
         const binding = hash([address, grant]);
         const scope = hash(["channel-v1", application, channel, audience, event, revision]);
-        const fingerprint = hash([binding, text]);
+        const permitted = async () => !documents || grant.mode === "listen" ||
+          (await authorizeDocuments?.(address, grant, documents.metadata)) === true;
+        if (!await permitted()) return "denied";
+        const fingerprint = documents ? hash([binding, text, documents.metadata]) : hash([binding, text]);
         const current = async () => {
           const latest = await access(address);
-          return !!latest && hash([address, latest]) === binding;
+          return !!latest && hash([address, latest]) === binding && await permitted();
         };
         const outcome = await ledger.run({
           scope, fingerprint,
@@ -100,7 +110,16 @@ export function createChannelDelivery(options: ChannelOptions): ChannelDelivery 
               if (!await current()) return record("denied");
               const controls = await conversation(address, grant);
               if (!controls || !await current()) return record("denied");
-              const answer = await controls.send(text, { policy: "queue", idempotencyKey: hash([scope, fingerprint]) });
+              const send = { policy: "queue" as const, idempotencyKey: hash([scope, fingerprint]) };
+              let answer: ConversationReply;
+              if (documents) {
+                const transport = controls.attachments;
+                if (!transport) return record("denied");
+                const files = await documents.read(transport.mediaTypes, current);
+                if (typeof files === "string") return record(files);
+                if (!await current()) return record("denied");
+                answer = await transport.send(text, files, send);
+              } else answer = await controls.send(text, send);
               if (answer.status === "awaiting-input") return record("pending");
               if (answer.status !== "completed") return record("indeterminate");
               if (!answer.text) return record("silent");

@@ -3,6 +3,7 @@
 #![forbid(unsafe_code)]
 
 pub mod cards;
+pub mod channel_documents;
 pub mod controls;
 pub mod evaluations;
 mod files;

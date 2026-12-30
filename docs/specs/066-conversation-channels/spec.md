@@ -11,6 +11,8 @@ An application can receive a verified event from a platform adapter or a signed 
 | FR-005 Provider selection | Use independent optional adapters for text channels. Keep native installation, storage and delivery free of any mandatory messaging SDK. | Process the same scenario through a local signed transport and an installed messaging adapter. |
 | FR-006 Private actions | Keep answer controls bound to the exact private prompt and destination. [Contract](./cards.md) | Match portable action values and preserve provider routes under custom layouts. |
 
+[Private documents](./documents.md) cover explicit read approval and duplicate-safe transfer of text files (FR-007–008).
+
 [Operator guide](./guide.md) · [Acceptance tasks](./tasks.md)
 
 ## Boundaries

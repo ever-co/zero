@@ -43,6 +43,8 @@ bot.onSubscribedMessage(handler)
 
 Use a dedicated authenticated adapter per installation, set the delivery's channel to `adapter.name` and mount the SDK's verified webhook. Confirm the platform workspace or installation matches the configured audience. Reject mismatches before dispatch. Never instantiate handlers from user-supplied message objects. The adapter verifies its own wire protocol. The application controls subscription and platform visibility. Use a shared state adapter when running several workers. There is no automatic subscription or forwarding to a different room.
 
+The optional [private document path](../../../docs/specs/066-conversation-channels/documents.md) requires both a verified adapter and `authorizeDocuments`. A reply grant alone is insufficient. The signed JSON endpoint accepts text only.
+
 The [operator guide](../../../docs/specs/066-conversation-channels/guide.md) covers the signed request format, retention, recovery and local checks.
 
 ## Private controls
