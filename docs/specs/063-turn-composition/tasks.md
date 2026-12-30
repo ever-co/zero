@@ -9,7 +9,7 @@
 - [x] T007 Exercise step selection before each model call. Check bounds, gate failures, cancellation, unsupported inference adapters and committed replay.
 - [x] T008 Change namespaces and approved skills mid-turn. Verify a stale discovery, a forged call and a pending authorization cannot cross the new boundary.
 - [x] T009 Trim old exchanges and tool groups. Check the resulting model input and replay a receipt from a hidden exchange.
-- [x] T010 Select a reviewed Rust provider before generation. Require a conservative capability intersection. Verify the same whole-exchange byte limits in Rust and TypeScript against the [shared cases](./history-v1.json).
+- [x] T010 Select a reviewed Rust provider before generation. Require a conservative capability intersection. Verify the same whole-exchange byte limits in Rust and TypeScript against the [shared cases](https://github.com/ever-co/zero/blob/34295e1af1d268a2172073f7ebbb387138c92ec3/docs/specs/063-turn-composition/history-v1.json).
 
 - [x] T011 Enable an optional [retained-history summary](./recap.md) on both hosts. Recompute after retention changes without inventing turns or calling another service.
 

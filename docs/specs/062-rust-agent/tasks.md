@@ -12,7 +12,7 @@
 - [x] T009 Run shared attachment decisions, approval restart and content-bound replay in both languages.
 
 The 29 shared cases run in order on fresh in-memory and SQLite stores in each
-language. A further [21 continuation cases](./continuations-v1.json) cover answers, rejections, withdrawal, cancellation, owner changes, verification and replay on both stores. Rust coverage includes an offline provider, a journal write failure,
+language. A further [21 continuation cases](https://github.com/ever-co/zero/blob/34295e1af1d268a2172073f7ebbb387138c92ec3/docs/specs/062-rust-agent/continuations-v1.json) cover answers, rejections, withdrawal, cancellation, owner changes, verification and replay on both stores. Rust coverage includes an offline provider, a journal write failure,
 provider replacement, byte limits, a second connection during generation and
 late completion after close.
 

@@ -52,7 +52,7 @@ For another backend, supply an object with `readFile({ path, signal })` returnin
 
 Rust hosts use `ever_zero_agent::workspace::read_workspace_files`. Supply approved names, a callback that checks the complete selection and a source that opens one `std::io::Read` handle for an approved identifier. The importer checks access before opening a file, between reads and before returning the collection. Return `Error::Closed` from the check when the operation is cancelled. Apply an I/O deadline in the source because cancellation cannot interrupt a blocking read on its own.
 
-The [local service tool](../../../examples/agent-loopback/agent/tools/shelf.ts) writes one public fixture, reads it back and finds a line. Its only model input is an empty object. The authenticated protocol channel has its own narrower tool allow list.
+The [local service tool](https://github.com/ever-co/zero/blob/34295e1af1d268a2172073f7ebbb387138c92ec3/examples/agent-loopback/agent/tools/shelf.ts) writes one public fixture, reads it back and finds a line. Its only model input is an empty object. The authenticated protocol channel has its own narrower tool allow list.
 
 ## Acceptance
 

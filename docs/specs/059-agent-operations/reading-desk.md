@@ -2,7 +2,7 @@
 
 059 FR-001 and FR-005, 058 FR-004 through FR-006 and 062 FR-001.
 
-The [shared scenario](./reading-desk-v1.json) describes one public library and two authenticated readers. Run the entire sequence without resetting state. Select the conversation provider at boot. Browser input cannot select a session or change the reader.
+The [shared scenario](https://github.com/ever-co/zero/blob/34295e1af1d268a2172073f7ebbb387138c92ec3/docs/specs/059-agent-operations/reading-desk-v1.json) describes one public library and two authenticated readers. Run the entire sequence without resetting state. Select the conversation provider at boot. Browser input cannot select a session or change the reader.
 
 - Serve `/` as a public article with `Cache-Control: no-cache`. Export it before and after the sequence. Its HTML, JSON and Markdown must be unchanged. Reject a mixed export containing `/desk`.
 - Generate per-reader credentials only in the test host. The server issues a reader-specific CSRF token on an authorized GET of `/desk`. A missing reader is anonymous. A request to `/ask` submits only the message in JSON with the named reader's CSRF token, the canonical origin and a single fixed operation key shared across this scenario.

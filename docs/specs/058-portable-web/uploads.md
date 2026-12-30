@@ -25,7 +25,7 @@ Native applications use files only on the current turn. Keep a paused question b
 
 ## Enable an application
 
-Start with `createConversationAction` or `createConversationEndpoint`. Pass `uploads` alongside the application's existing authentication, ledger and session resolver. A browser file picker does not validate the contents. A host should bind a scanner or a strict parser for its particular data. The local [notebook](../../../examples/portable-app/src/guest.ts) accepts only small UTF-8 notes. It checks the extension and control bytes after the runtime validates the text. Public document generation never receives the submission.
+Start with `createConversationAction` or `createConversationEndpoint`. Pass `uploads` alongside the application's existing authentication, ledger and session resolver. A browser file picker does not validate the contents. A host should bind a scanner or a strict parser for its particular data. The local [notebook](https://github.com/ever-co/zero/blob/34295e1af1d268a2172073f7ebbb387138c92ec3/examples/portable-app/src/guest.ts) accepts only small UTF-8 notes. It checks the extension and control bytes after the runtime validates the text. Public document generation never receives the submission.
 
 ```ts
 const uploads = {
@@ -38,7 +38,7 @@ const uploads = {
 
 With `html: true`, the server may accept a hidden `csrf` and `key` pair from an HTML form with `enctype="multipart/form-data"`. Render a fresh key for a new question. A duplicate POST of the same form uses the old key. Browser applications can separately opt into the [client upload control](../067-conversation-clients/guide.md#attach-files). Keep automatic retries and resends disabled after a lost response. Read the operation first.
 
-In Rust, enable the web crate's `conversation` feature. Read at most 98,305 bytes and reject the request above 98,304. Use `parse_conversation_form` on those original bytes. Authenticate the reader and validate the session's anti-forgery token. Build an `ActionAuthorization` with that result and the exact operation key. Pass a content verifier to `ConversationAction::submit_form`. The [reading desk](../../../rust/examples/site-agent/src/site/notes.rs) accepts hidden fields only on the HTML route and headers only on its programmatic route. A generator must opt into `accepts_files`. Each native generator receives the evidence for that operation only.
+In Rust, enable the web crate's `conversation` feature. Read at most 98,305 bytes and reject the request above 98,304. Use `parse_conversation_form` on those original bytes. Authenticate the reader and validate the session's anti-forgery token. Build an `ActionAuthorization` with that result and the exact operation key. Pass a content verifier to `ConversationAction::submit_form`. The [reading desk](https://github.com/ever-co/zero/blob/34295e1af1d268a2172073f7ebbb387138c92ec3/rust/examples/site-agent/src/site/notes.rs) accepts hidden fields only on the HTML route and headers only on its programmatic route. A generator must opt into `accepts_files`. Each native generator receives the evidence for that operation only.
 
 ## Privacy and lifecycle
 

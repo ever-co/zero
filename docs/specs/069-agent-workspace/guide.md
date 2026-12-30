@@ -85,4 +85,4 @@ cargo test --locked --all-features --manifest-path rust/agent/Cargo.toml --test 
 cargo test --locked --all-features --manifest-path rust/agent/Cargo.toml --test workspace -- --ignored
 ```
 
-[Select sandbox evidence](./service.md) · [Contract and tasks](./spec.md) · [Cross-language fixture](./workspace-v1.json) · [Agent operations](../056-portable-agent-runtime/delivery.md)
+[Select sandbox evidence](./service.md) · [Contract and tasks](./spec.md) · [Cross-language fixture](https://github.com/ever-co/zero/blob/34295e1af1d268a2172073f7ebbb387138c92ec3/docs/specs/069-agent-workspace/workspace-v1.json) · [Agent operations](../056-portable-agent-runtime/delivery.md)

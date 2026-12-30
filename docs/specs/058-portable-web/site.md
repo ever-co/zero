@@ -17,7 +17,7 @@ Run a single set of routes and response fixtures in both languages. Include publ
 
 ## Use the same settings on both hosts
 
-The [library settings](./library-site-v1.json) are a working example. The root page is public, the reading desk requires an authenticated principal and `/library` is a permanent alias for the root. Both hosts use the same presentation settings with their own route tables and identity checks.
+The [library settings](https://github.com/ever-co/zero/blob/34295e1af1d268a2172073f7ebbb387138c92ec3/docs/specs/058-portable-web/library-site-v1.json) are a working example. The root page is public, the reading desk requires an authenticated principal and `/library` is a permanent alias for the root. Both hosts use the same presentation settings with their own route tables and identity checks.
 
 In TypeScript pass `site` alongside `routes` to `createDocumentApplication`. TypeScript validates the keys of `site.pages` against the inferred route patterns. The host checks settings at startup. Use fragment projectors with UTF-8 output. Keep complete documents such as build skeletons separate. The host frames each normal HTML response after projection, so cached plans stay independent of metadata.
 

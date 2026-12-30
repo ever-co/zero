@@ -21,7 +21,7 @@ Accept up to sixteen additional sections with one heading of up to 256 UTF-8 byt
 
 ## Host integration
 
-In TypeScript, pass `navigation` in the site settings. In Rust, install a site and then call `with_navigation`. Both accept the [same menu data](../../../packages/runtime/test/web/progressive-v1.json).
+In TypeScript, pass `navigation` in the site settings. In Rust, install a site and then call `with_navigation`. Both accept the [same menu data](https://github.com/ever-co/zero/blob/34295e1af1d268a2172073f7ebbb387138c92ec3/packages/runtime/test/web/progressive-v1.json).
 
 ```ts
 // The application has already registered the page and its authorization handler.
@@ -36,4 +36,4 @@ return app.handleProgressive(request, async signal => {
 
 Create a new source for each response. Never share a cursor between users. Return `undefined` when done. A failed read renders fixed error copy. Always pass the signal into any slow operation.
 
-In Rust, `handle_progressive(&request, actor, sections)` takes an iterator of `Result<PageSection, DocumentError>`. Write each item of the response body as a separate UTF-8 chunk. Stop polling and drop the body when the connection closes. A blocking reader belongs on a worker with a deadline. See [the executable example](../../../rust/web/tests/rendered.rs). Neither host promises how long a proxy or browser will buffer a chunk.
+In Rust, `handle_progressive(&request, actor, sections)` takes an iterator of `Result<PageSection, DocumentError>`. Write each item of the response body as a separate UTF-8 chunk. Stop polling and drop the body when the connection closes. A blocking reader belongs on a worker with a deadline. See [the executable example](https://github.com/ever-co/zero/blob/34295e1af1d268a2172073f7ebbb387138c92ec3/rust/web/tests/rendered.rs). Neither host promises how long a proxy or browser will buffer a chunk.

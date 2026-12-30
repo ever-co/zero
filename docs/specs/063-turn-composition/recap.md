@@ -45,7 +45,7 @@ Creating the model view never calls `compact()` or `clear()`. On native TypeScri
 
 When using the optional Eve provider, the conversation control delegates `compact()` to the [service harness](https://eve.dev/docs/concepts/default-harness) and awaits its delivery. Configure the service's model and history policy in that project. Remote summary generation can incur provider charges. Check retention separately before enabling it.
 
-[Step selection](./step-control.md) · [Shared cases](./recap-v1.json)
+[Step selection](./step-control.md) · [Shared cases](https://github.com/ever-co/zero/blob/34295e1af1d268a2172073f7ebbb387138c92ec3/docs/specs/063-turn-composition/recap-v1.json)
 
 ## Acceptance
 

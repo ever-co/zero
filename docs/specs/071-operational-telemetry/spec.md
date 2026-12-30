@@ -14,6 +14,6 @@ See [acceptance tasks](./tasks.md) and [operating priorities](../056-portable-ag
 
 ## Provider selection
 
-Start with the [server package guide](../../../packages/plugins/telemetry/README.md) and [native example](../../../rust/agent/tests/telemetry.rs). The [wire fixtures](./events.json) cover every permitted operation. The `ms` field supplies elapsed time to each test. Only the resulting bucket is portable.
+Start with the [server package guide](https://github.com/ever-co/zero/blob/34295e1af1d268a2172073f7ebbb387138c92ec3/packages/plugins/telemetry/README.md) and [native example](https://github.com/ever-co/zero/blob/34295e1af1d268a2172073f7ebbb387138c92ec3/rust/agent/tests/telemetry.rs). The [wire fixtures](https://github.com/ever-co/zero/blob/34295e1af1d268a2172073f7ebbb387138c92ec3/docs/specs/071-operational-telemetry/events.json) cover every permitted operation. The `ms` field supplies elapsed time to each test. Only the resulting bucket is portable.
 
-Run `pnpm --filter @ever-zero/plugin-telemetry test` and `cargo test --manifest-path rust/agent/Cargo.toml --test telemetry`. The [loopback app](../../../examples/agent-loopback/src/run.ts) records service startup, a page request, native and service conversations and shutdown without a remote exporter.
+Run `pnpm --filter @ever-zero/plugin-telemetry test` and `cargo test --manifest-path rust/agent/Cargo.toml --test telemetry`. The [loopback app](https://github.com/ever-co/zero/blob/34295e1af1d268a2172073f7ebbb387138c92ec3/examples/agent-loopback/src/run.ts) records service startup, a page request, native and service conversations and shutdown without a remote exporter.

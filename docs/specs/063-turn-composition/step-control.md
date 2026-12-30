@@ -54,7 +54,7 @@ The native Rust contract routes a generation. Providers with an internal multi-s
 
 ## Control what remains in view
 
-Use TypeScript `limits.maxHistoryBytes` or Rust `with_history_bytes` to limit the prior exchanges visible to the model. Start with the newest complete exchange. Stop when the next one would exceed the UTF-8 byte limit. Count the escaped JSON data array including separators. No partial exchange can appear. This limit excludes the current input and its attachments. It leaves the stored transcript and idempotency receipts intact. The [shared cases](./history-v1.json) cover Unicode, escaped punctuation and control characters.
+Use TypeScript `limits.maxHistoryBytes` or Rust `with_history_bytes` to limit the prior exchanges visible to the model. Start with the newest complete exchange. Stop when the next one would exceed the UTF-8 byte limit. Count the escaped JSON data array including separators. No partial exchange can appear. This limit excludes the current input and its attachments. It leaves the stored transcript and idempotency receipts intact. The [shared cases](https://github.com/ever-co/zero/blob/34295e1af1d268a2172073f7ebbb387138c92ec3/docs/specs/063-turn-composition/history-v1.json) cover Unicode, escaped punctuation and control characters.
 
 Within a TypeScript tool loop, `keepToolSteps` retains whole assistant messages and their tool results. The initial request stays in view. Trimming a group clears catalog discovery. Removing a namespace also invalidates discovery for that namespace. If a namespace returns, search again before invoking it. A tool whose authorization is still pending when the step changes cannot start. A previously completed external effect still needs its own idempotency policy.
 
