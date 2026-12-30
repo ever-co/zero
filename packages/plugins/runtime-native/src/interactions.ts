@@ -57,7 +57,7 @@ export interface StoredInteraction {
 }
 
 function bounded(value: string, bytes: number): string {
-  if (typeof value !== "string" || !value.trim() || /[\ud800-\udfff]/u.test(value) ||
+  if (typeof value !== "string" || /^[\s\u0085]*$/u.test(value) || /[\ud800-\udfff]/u.test(value) ||
       Buffer.byteLength(value) > bytes) throw new Error("Invalid interaction field");
   return value;
 }
@@ -70,7 +70,7 @@ export function checkPolicy(policy: NativeInteractionPolicy): void {
   }
 }
 
-function normalize(request: NativeInteractionRequest): NativeInteractionRequest {
+export function normalize(request: NativeInteractionRequest): NativeInteractionRequest {
   const prompt = bounded(request.prompt, 8192);
   if (request.kind === "approval") return { kind: "approval", prompt };
   if (request.kind === "sign-in") {

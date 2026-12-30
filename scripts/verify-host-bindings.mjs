@@ -53,7 +53,15 @@ for (const binding of entries) {
   const target = process.env.CARGO_TARGET_DIR ? resolve(process.env.CARGO_TARGET_DIR) : join(crate, "target");
   const parts = binding.symbol.split("::");
   const symbol = parts.pop();
-  const api = join(target, "doc", binding.module.replaceAll("-", "_"), ...parts);
+  const docs = join(target, "doc", binding.module.replaceAll("-", "_"));
+  // Rustdoc lists an associated function on its type's page.
+  if (parts.length && /^[A-Z]/.test(parts.at(-1))) {
+    const type = parts.pop();
+    const page = readFileSync(join(docs, ...parts, "struct." + type + ".html"), "utf8");
+    assert(page.includes('id="method.' + symbol + '"'), binding.module + " / " + binding.symbol);
+    continue;
+  }
+  const api = join(docs, ...parts);
   assert(readdirSync(api).some(name => name.endsWith("." + symbol + ".html")), binding.module + " / " + binding.symbol);
 }
 console.log("Verified", entries.length, "language bindings for", listHostProviders().length, "host choices.");

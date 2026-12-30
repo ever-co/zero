@@ -85,7 +85,7 @@ function digest(value: string): string {
 }
 
 function checked(value: string, bytes: number, label: string): string {
-  if (typeof value !== "string" || !value.trim() || /[\ud800-\udfff]/u.test(value) ||
+  if (typeof value !== "string" || /^[\s\u0085]*$/u.test(value) || /[\ud800-\udfff]/u.test(value) ||
       Buffer.byteLength(value) > bytes) {
     throw new Error("Invalid or oversized " + label);
   }
@@ -165,6 +165,11 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
   if (Object.values(limits).some(n => !Number.isSafeInteger(n) || n < 1 || n > 2_147_483_647)) {
     throw new Error("Session limits must be positive 32-bit integers");
   }
+  if (store.limits) {
+    for (const field of ["maxTurns", "maxMessageBytes", "maxReplyBytes"] as const) {
+      if (limits[field] > store.limits[field]) throw new RangeError(field + " exceeds session store limit");
+    }
+  }
   const steering = options.steering;
   if (steering && (steering.repeatable !== true || typeof steering.authorize !== "function" ||
       interactions || composition || streamReplies)) throw new Error("Steering requires repeatable text generation");
@@ -186,7 +191,9 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
     checked(id, 256, "session ID");
     const { application, tenant, principal } = scope();
     const caller = { application, tenant, principal };
-    const owner = identity(caller);
+    const binding = identity(caller);
+    const fingerprints = store.fingerprints;
+    const owner = fingerprints?.address(caller, id) ?? binding;
     const context = ({ receipt, message, files }: StoredTurn) => ({
       scope: { ...caller }, sessionId: id, turnId: receipt, message, files: structuredClone(files),
     });
@@ -196,7 +203,7 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
     })) throw new Error("Session already exists");
 
     function current(): SessionRecord {
-      if (stopped || identity(scope()) !== owner) throw new Error("Session unavailable");
+      if (stopped || identity(scope()) !== binding) throw new Error("Session unavailable");
       const row = store.load(owner, id);
       const now = Date.now();
       if (!row || row.ended || row.expiresAt <= now) throw new Error("Session unavailable");
@@ -239,7 +246,6 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
       if (turnId !== undefined) checked(turnId, 512, "turn ID");
       const keyHash = digest(checked(options.idempotencyKey ?? "", 256, "idempotency key"));
       const messageHash = digest(checked(message, editor.maxBytes, "message"));
-      if (/^[\s\u0085]*$/u.test(message)) throw new Error("Invalid correction");
       return gate.run(() => amend(editor, turnId, message, keyHash, messageHash, options));
     }
 
@@ -249,8 +255,9 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
     ): Promise<ConversationReply> {
       const row = current();
       const files = attachments?.map(({ filename, mediaType, data }) => ({ filename, mediaType, size: data.length }));
-      const fileHash = attachments && digest(JSON.stringify(attachments.map(({ filename, mediaType, data }) =>
-        [filename, mediaType, createHash("sha256").update(data).digest("hex")])));
+      const fileHash = attachments && (fingerprints?.evidence(attachments) ??
+        digest(JSON.stringify(attachments.map(({ filename, mediaType, data }) =>
+          [filename, mediaType, createHash("sha256").update(data).digest("hex")]))));
       const inputFiles = attachments?.map(({ data }) => new TextDecoder("utf-8", { fatal: true }).decode(data));
       if (keyHash && findEdit(row, keyHash)) throw new Error("Idempotency conflict");
       const prior = keyHash && row.turns.find(t => t.keyHash === keyHash);
@@ -264,7 +271,7 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
       if (row.turns.length >= limits.maxTurns) throw new Error("Session turn limit reached");
       const receipt = randomUUID();
       const running: StoredTurn = {
-        receipt, keyHash, message, files, fileHash, status: "running",
+        receipt, keyHash: keyHash ?? fingerprints?.unkeyed(), message, files, fileHash, status: "running",
         ...(editor && !attachments && {
           steering: { policy: editor.policy, openingHash: digest(message), edits: [] },
         }),
@@ -318,7 +325,7 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
       const row = current();
       const last = row.turns.at(-1);
       const answer = oneAnswer(answers, limits.maxMessageBytes);
-      const answerHash = digest(JSON.stringify(answer));
+      const answerHash = fingerprints?.answer(answer) ?? digest(JSON.stringify(answer));
       if (last?.answerHash === answerHash) return asReply(last);
       if (last?.status !== "awaiting-input" || !last.pending ||
           last.pending.interaction.id !== answer.interactionId || last.pending.policyId !== interactions.id) {
@@ -389,7 +396,7 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
           progress = { ...prior, toolCalls: prior.toolCalls + 1 };
         } else if (delta.kind === "partial") {
           const preview = replyText((delta.patch as { partialPlan?: unknown } | null)?.partialPlan);
-          if (!preview || preview === prior.preview || /[\ud800-\udfff]/u.test(preview) ||
+          if (!preview || /^[\s\u0085]*$/u.test(preview) || preview === prior.preview || /[\ud800-\udfff]/u.test(preview) ||
               Buffer.byteLength(preview) > Math.min(limits.maxReplyBytes, 16_384)) continue;
           progress = { ...prior, preview };
         } else throw new Error("Unknown stream event");
@@ -549,7 +556,8 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
         signal?.throwIfAborted();
         checked(receipt, 512, "receipt");
         const row = current();
-        const cursor = progressCursor(digest(JSON.stringify([owner, id, receipt])), row.version, after);
+        const cursor = progressCursor(fingerprints?.progress(owner, receipt) ??
+          digest(JSON.stringify([owner, id, receipt])), row.version, after);
         if (!cursor) return;
         const turn = row.turns.find(t => containsReceipt(t, receipt) && !t.forgotten);
         const live = turn?.status === "running" ? turn.progress : undefined;

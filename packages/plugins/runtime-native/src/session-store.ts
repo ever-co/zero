@@ -4,7 +4,9 @@
  * reservation visible to the next host, which must never silently repeat the call.
  */
 
-import type { ConversationFileInfo } from "@ever-zero/core";
+import { openSync, closeSync } from "node:fs";
+import { isAbsolute } from "node:path";
+import type { ConversationFile, ConversationFileInfo, InteractionAnswer } from "@ever-zero/core";
 import type { StoredInteraction } from "./interactions.js";
 
 export interface NativeTurn {
@@ -38,9 +40,21 @@ export interface SessionRecord {
   readonly turns: readonly StoredTurn[];
 }
 
+/** Optional on-disk binding rules for a journal shared with another host. */
+export interface SessionFingerprints {
+  address(scope: import("./sessions.js").NativeSessionScope, id: string): string;
+  evidence(files: readonly ConversationFile[]): string;
+  answer(answer: InteractionAnswer): string;
+  progress(address: string, receipt: string): string;
+  unkeyed(): string;
+}
+
 /** compareAndSet must insert only on version 0 and otherwise match the exact prior version. */
 export interface NativeSessionStore {
   readonly durable: boolean;
+  readonly fingerprints?: SessionFingerprints;
+  /** Validate any narrower encoding limits before the runtime admits a turn. */
+  readonly limits?: Readonly<{ maxTurns: number; maxMessageBytes: number; maxReplyBytes: number }>;
   load(scope: string, id: string): SessionRecord | undefined;
   compareAndSet(scope: string, id: string, expected: number, next: SessionRecord): boolean;
   close(): void;
@@ -74,12 +88,30 @@ export interface SqliteSessionStore extends NativeSessionStore {
   snapshot(destination: string): void;
 }
 
+export function snapshotWriter(
+  db: import("node:sqlite").DatabaseSync, table: string, DatabaseSync: typeof import("node:sqlite").DatabaseSync,
+) {
+  return (destination: string): void => {
+    if (!db.isOpen || !isAbsolute(destination) || destination.includes("\0")) {
+      throw new Error("Expected an absolute snapshot path and open database");
+    }
+    // Reserve a new owner-only file. The parent must be controlled by the host.
+    closeSync(openSync(destination, "wx", 0o600));
+    db.prepare("VACUUM INTO ?").run(destination);
+    const copy = new DatabaseSync(destination, { readOnly: true });
+    try {
+      if (copy.prepare("PRAGMA quick_check").get()?.quick_check !== "ok" ||
+          !copy.prepare("SELECT 1 FROM sqlite_schema WHERE name=?").get(table)) {
+        throw new Error("Session snapshot is incomplete");
+      }
+    } finally { copy.close(); }
+  };
+}
+
 /** A trusted host opens the database outside the facts tree and owns its lifetime. */
 export async function sqliteSessionStore(filename: string): Promise<SqliteSessionStore> {
   if (!filename.trim()) throw new Error("Expected a SQLite filename");
   const { DatabaseSync } = await import("node:sqlite");
-  const { openSync, closeSync } = await import("node:fs");
-  const { isAbsolute } = await import("node:path");
   const db = new DatabaseSync(filename);
   try {
     db.exec(`PRAGMA busy_timeout = 5000; PRAGMA synchronous = FULL;
@@ -94,21 +126,7 @@ export async function sqliteSessionStore(filename: string): Promise<SqliteSessio
       WHERE scope = ? AND id = ? AND version = ?`);
     return {
       durable: filename !== ":memory:",
-      snapshot(destination) {
-        if (!db.isOpen || !isAbsolute(destination) || destination.includes("\0")) {
-          throw new Error("Expected an absolute snapshot path and open database");
-        }
-        // Reserve a new owner-only file. The parent must be controlled by the host.
-        closeSync(openSync(destination, "wx", 0o600));
-        db.prepare("VACUUM INTO ?").run(destination);
-        const copy = new DatabaseSync(destination, { readOnly: true });
-        try {
-          if (copy.prepare("PRAGMA quick_check").get()?.quick_check !== "ok" ||
-              !copy.prepare("SELECT 1 FROM sqlite_schema WHERE name='ever_zero_sessions'").get()) {
-            throw new Error("Session snapshot is incomplete");
-          }
-        } finally { copy.close(); }
-      },
+      snapshot: snapshotWriter(db, "ever_zero_sessions", DatabaseSync),
       load(scope, id) {
         const row = get.get(scope, id);
         if (!row) return undefined;

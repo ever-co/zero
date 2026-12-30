@@ -4,6 +4,8 @@
 
 A release must preserve private pending input, avoid duplicate effects and keep expired sessions unavailable. The application owns the release boundary. Coordinate **all** processes before taking a cut across files. No provider-independent API can automatically discover every writer.
 
+With the [shared native journal](../062-rust-agent/shared-sessions.md), include TypeScript and Rust workers in the same drain. Restore a copy to an isolated local filesystem. Check a completed receipt in the other language and verify that an interrupted turn stays active until reconciled. Use the same approved policy version for pending input.
+
 ## When a provider defers replay
 
 The optional Eve provider can leave a session active when an earlier provider version owns a stranded run. For example, the 1.32.0 local host can skip automatic replay of work owned by 1.30.0 or 1.31.0. Preserve the journal and original deployment binding. Reconcile accepted receipts and external effects before deciding whether to wait for the next ordinary channel message or the session timeout. An explicit reset is a separate operator decision that can affect conversation history. Never send a synthetic user message to force recovery.

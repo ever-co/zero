@@ -104,13 +104,10 @@ pub(crate) fn now_ms() -> Result<u64, Error> {
         .map_err(|_| Error::Unavailable)
 }
 
-impl Policy {
-    pub fn issue(&self, ctx: &InteractionContext<'_>) -> Result<Option<Box<Pending>>, Error> {
-        let Some(request) = self.checks.request(ctx)? else {
-            return Ok(None);
-        };
-        checked(&request.prompt, 8192)?;
-        match &request.kind {
+impl InputRequest {
+    pub(crate) fn validate(&self) -> Result<(), Error> {
+        checked(&self.prompt, 8192)?;
+        match &self.kind {
             InputKind::SignIn { connection } => {
                 checked(connection, 128)?;
                 if !connection.as_bytes()[0].is_ascii_alphabetic()
@@ -141,6 +138,16 @@ impl Policy {
             }
             _ => {}
         }
+        Ok(())
+    }
+}
+
+impl Policy {
+    pub fn issue(&self, ctx: &InteractionContext<'_>) -> Result<Option<Box<Pending>>, Error> {
+        let Some(request) = self.checks.request(ctx)? else {
+            return Ok(None);
+        };
+        request.validate()?;
         let expires_at_ms = now_ms()?.checked_add(self.ttl_ms).ok_or(Error::Invalid)?;
         Ok(Some(Box::new(Pending {
             version: self.version.clone(),

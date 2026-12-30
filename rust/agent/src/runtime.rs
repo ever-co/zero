@@ -54,7 +54,9 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {}
 
 pub(crate) fn checked(value: &str, max_bytes: usize) -> Result<(), Error> {
-    if value.len() > max_bytes || value.trim().is_empty() {
+    // The shared profile treats Unicode whitespace and the byte order mark
+    // alike. JavaScript trim lacks U+0085, while Rust trim lacks U+FEFF.
+    if value.len() > max_bytes || value.chars().all(|c| c.is_whitespace() || c == '\u{feff}') {
         return Err(Error::Invalid);
     }
     Ok(())
@@ -510,6 +512,7 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             files: info,
             file_hash,
             preview: None,
+            tool_calls: None,
         });
         self.save(&address, &mut row)?;
         let recorded = accepted(&receipt);
@@ -617,6 +620,7 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
         let turn = row.turns.last_mut().ok_or(Error::Stale)?;
         turn.state = State::Cancelled;
         turn.preview = None;
+        turn.tool_calls = None;
         self.save(&address, &mut row)
     }
 
@@ -815,6 +819,7 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
         }
         let turn = row.turns.last_mut().ok_or(Error::Storage)?;
         turn.preview = None;
+        turn.tool_calls = None;
         turn.state = match result {
             Ok(text) if checked(&text, REPLY_BYTES).is_ok() => State::Completed(text),
             _ => State::Failed,
@@ -934,6 +939,7 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
                 }
             }
             turn.preview = None;
+            turn.tool_calls = None;
             turn.answer = None;
             turn.file_hash = None;
             turn.files.clear();

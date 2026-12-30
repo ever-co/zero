@@ -64,6 +64,8 @@ pub struct TurnView {
     pub files: Vec<FileInfo>,
     pub text: Option<String>,
     pub preview: Option<String>,
+    /// Visible calls if the generating worker reports them.
+    pub tool_calls: Option<u32>,
     pub prompt: Option<DisplayPrompt>,
     pub can_steer: bool,
 }
@@ -145,6 +147,7 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             receipts: turn.receipts(),
             message: turn.message.clone(),
             files: turn.files.clone(),
+            tool_calls: turn.tool_calls,
             can_steer: self.steering.as_ref().is_some_and(|p| p.available(turn)),
             status,
             text,

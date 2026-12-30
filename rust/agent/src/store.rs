@@ -45,6 +45,9 @@ pub(crate) struct StoredTurn {
     pub state: State,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preview: Option<String>,
+    /// Optional count of visible tool calls during a generation on another host.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tool_calls: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub answer: Option<[u8; 32]>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

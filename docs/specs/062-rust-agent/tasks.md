@@ -24,3 +24,7 @@ See the [contract](./spec.md) and [host usage](./usage.md).
 
 - [x] T013 Decode bounded [live chat completions](./chat-stream.md) and test stored progress, cancellation, terminal validation and recovery with both language bindings.
 - [x] T014 Exercise split tool calls through the catalog and prove that premature termination or a late transport failure prevents invocation.
+
+- [x] T015 Bind [shared sessions](./shared-sessions.md) in both native hosts without changing either default store. Check malformed rows, record limits, scope and expiration.
+- [x] T016 Reopen actual SQLite sessions across languages. Verify receipt replay, attachment and answer identity, policy replacement, cancellation, correction ownership and late settlement.
+- [x] T017 Advertise both shared store bindings in offline plans. Reject unsupported host limits before a new session opens.

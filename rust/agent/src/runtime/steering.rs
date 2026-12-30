@@ -103,12 +103,6 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
     ) -> Result<String, Error> {
         checked(turn_id, 512)?;
         checked(message, MESSAGE_BYTES)?;
-        if message
-            .chars()
-            .all(|c| c.is_whitespace() || c == '\u{feff}')
-        {
-            return Err(Error::Invalid);
-        }
         checked(key, 256)?;
         let policy = self.steering.as_ref().ok_or(Error::Rejected)?;
         let address = scope.key(session)?;

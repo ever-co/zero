@@ -90,6 +90,8 @@ Use `sandboxes::manage` with your own `Driver` and `Journal`. The `sqlite` featu
 
 ## Conditional records
 
+Use [`SqliteStore::open_shared`](../../docs/specs/062-rust-agent/shared-sessions.md) with the `sqlite` feature to resume a private conversation from a TypeScript worker. Both workers can answer a pending question, read partial progress or cancel a running turn. Live verification belongs to the receiving application.
+
 Use `records::Records` with your own store or enable the SQLite feature for `records::SqliteRecords`. The [record guide](../../docs/specs/073-session-records/guide.md) shows how a Rust worker updates a record created by TypeScript. Each conditional write has its own outcome.
 
 Place `WindowedAgent` on each model route for [token-aware history selection](../../docs/specs/075-model-context/guide.md). Supply a local counter or enable the optional `tokenizer` feature to use `TextEncoding`. The provider enforces the reserved output ceiling.

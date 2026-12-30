@@ -1,5 +1,6 @@
 //! Optional SQLite session adapter. No transaction spans a model callback.
 use crate::{Error, SessionRecord, SessionStore};
+mod shared;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use std::path::Path;
 use std::sync::Mutex;
@@ -7,6 +8,7 @@ use std::time::Duration;
 
 pub struct SqliteStore {
     db: Mutex<Connection>,
+    shared: bool,
 }
 
 impl SqliteStore {
@@ -42,6 +44,17 @@ impl SqliteStore {
         Ok(())
     }
 
+    /// Open the v1 journal for both native hosts. Validate its portable encoding
+    /// on every load and before any write. Never select a different table on failure.
+    pub fn open_shared(path: impl AsRef<Path>) -> Result<Self, Error> {
+        if !path.as_ref().is_absolute() {
+            return Err(Error::Invalid);
+        }
+        let mut store = Self::open(path)?;
+        store.shared = true;
+        Ok(store)
+    }
+
     /// Open a host-owned private file. The SQLite schema is specific to this
     /// adapter. The shared contract defines observable outcomes.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, Error> {
@@ -66,7 +79,10 @@ impl SqliteStore {
              ) STRICT, WITHOUT ROWID;",
         )
         .map_err(|_| Error::Storage)?;
-        Ok(Self { db: Mutex::new(db) })
+        Ok(Self {
+            db: Mutex::new(db),
+            shared: false,
+        })
     }
 }
 
@@ -77,7 +93,16 @@ impl SessionStore for SqliteStore {
             .query_row(
                 "SELECT revision, record FROM ever_zero_agent_sessions_v1 WHERE key = ?1",
                 [key.as_slice()],
-                |row| Ok((row.get::<_, i64>(0)?, row.get::<_, Vec<u8>>(1)?)),
+                |row| {
+                    let bytes = row
+                        .get_ref(1)?
+                        .as_blob()
+                        .map_err(|_| rusqlite::Error::InvalidQuery)?;
+                    if self.shared && bytes.len() > shared::MAX_BYTES {
+                        return Err(rusqlite::Error::InvalidQuery);
+                    }
+                    Ok((row.get::<_, i64>(0)?, bytes.to_vec()))
+                },
             )
             .optional()
             .map_err(|_| Error::Storage)?;
@@ -87,6 +112,12 @@ impl SessionStore for SqliteStore {
         let row: SessionRecord = serde_json::from_slice(&bytes).map_err(|_| Error::Storage)?;
         if u64::try_from(revision).ok() != Some(row.revision()) || revision == 0 {
             return Err(Error::Storage);
+        }
+        if self.shared {
+            shared::validate(&row).map_err(|_| Error::Storage)?;
+            if serde_json::to_vec(&row).map_err(|_| Error::Storage)? != bytes {
+                return Err(Error::Storage);
+            }
         }
         Ok(Some(row))
     }
@@ -102,7 +133,13 @@ impl SessionStore for SqliteStore {
         }
         let revision = i64::try_from(next.revision()).map_err(|_| Error::Storage)?;
         let expected = i64::try_from(expected).map_err(|_| Error::Storage)?;
+        if self.shared {
+            shared::validate(next).map_err(|_| Error::Storage)?;
+        }
         let bytes = serde_json::to_vec(next).map_err(|_| Error::Storage)?;
+        if self.shared && bytes.len() > shared::MAX_BYTES {
+            return Err(Error::Storage);
+        }
         let db = self.db.lock().map_err(|_| Error::Storage)?;
         let changed = if expected == 0 {
             db.execute(

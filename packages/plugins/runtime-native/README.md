@@ -271,7 +271,7 @@ path that marks runtime output trusted.
 
 `default` (the `definePlugin` plugin) · `plugin` / `nativeRuntimeProvider` / `PLUGIN_NAME` ·
 `makeNativeRuntime` · `nativeRuntimeFromContext` / `agentFromContext` · `NATIVE_RUNTIME_TOKEN_ID` ·
-`memorySessionStore` / `sqliteSessionStore` · `nativeCadence` / `sqliteScheduleProvider` / `withNativeSchedules` ·
+`memorySessionStore` / `sqliteSessionStore` / `sharedSqliteSessionStore` · `nativeCadence` / `sqliteScheduleProvider` / `withNativeSchedules` ·
 `createNativeRuntime` (re-exported from `@ever-zero/core`) · `AgentRuntimeRef` · `VERSION` — plus the
 contract types (`RuntimeProvider`, `AgentRuntime`, `RuntimeHandle`, `RuntimeCtx`,
 `RuntimeCapabilities`, `CapabilityState`, `NativeRuntimeContext`).
@@ -301,6 +301,10 @@ A policy can also request `sign-in` for a named connection or `budget` with a po
 ### Selecting resources for one turn
 
 Pass `composition` to `makeNativeRuntime` to select the model, instructions, skills, private memory and a searchable catalog after admission. The host decides which tools can be discovered. It checks each use again against validated arguments. With a catalog the inference adapter sees only `catalog_search` and `catalog_call` for this path. See the [host example and limits](../../../docs/specs/063-turn-composition/guide.md).
+
+### Continue a conversation in Rust
+
+Select [`sharedSqliteSessionStore`](../../../docs/specs/062-rust-agent/shared-sessions.md) and `SqliteStore::open_shared` to share a private journal between native workers on one machine. Both hosts keep the same receipts and validate pending decisions locally. Leave existing TypeScript sessions on their original store.
 
 ### Upgrading a session store
 

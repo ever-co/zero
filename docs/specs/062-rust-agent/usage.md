@@ -47,6 +47,11 @@ and manage encryption, backups and storage limits. The database holds private
 plaintext. Clearing and closing remove logical content. The host manages physical
 erasure and recovery of backups.
 
+For a journal that both Rust and TypeScript workers can resume, select
+[`SqliteStore::open_shared(path)?`](./shared-sessions.md) and
+`sharedSqliteSessionStore(path)`. Keep one authenticated scope and policy version
+across restarts. The default TypeScript store uses its own table.
+
 The local example selects a relevant passage from an application-supplied corpus.
 Treat its reply as untrusted display text. A different `AgentProvider` can use an
 embedded model or a service without changing storage. Run these commands from
