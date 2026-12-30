@@ -211,12 +211,16 @@ export type ConsoleToolSource = "builtin" | "plugin" | "mcp";
 
 export interface ToolContext {
   readonly sessionId: string;
-  readonly mode: PermissionMode;
+  readonly mode: PermissionMode | "plan";
   readonly repoRoot: string;
+  /** Check copy against the current user's teaching without handing a tool the full prompt. */
+  readonly isPromptExcerpt?: (text: string) => boolean;
 }
 
 export interface ConsoleTool<Args = unknown, Result = unknown> {
   readonly name: string;
+  /** Guidance for choosing this tool, shown to the provider alongside the input schema. */
+  readonly description?: string;
   readonly source: ConsoleToolSource;
   readonly kind: ConsoleToolKind;
   readonly capabilities: ReadonlyArray<string>;

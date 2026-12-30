@@ -84,6 +84,33 @@ afterEach(async () => {
 });
 
 describe.skipIf(!LIVE)("E-F · live OpenRouter console turn (Output.object + tool-loop asSchema, the prod-crash path)", () => {
+  it("creates a grounded page and serves the saved content in one teaching turn", async (ctx) =>
+    runLive(ctx, async () => {
+      const repoRoot = await fs.mkdtemp(path.join(os.tmpdir(), "ever-e2e-live-page-"));
+      repos.push(repoRoot);
+      await fs.mkdir(path.join(repoRoot, ".ever"));
+      await fs.writeFile(path.join(repoRoot, "ever.yml"), "name: live-page\nplugins: []\n");
+      const handle = launchConsole({
+        repoRoot,
+        agent: makeLiveOpenRouterAgent(),
+        tools: resolveConsoleSurface({ repoRoot }).tools,
+        render: fakeRender(makeFakeStdout()),
+      });
+      handles.push(handle);
+      handle.setMode("accept-edits");
+      const turn = await handle.submitLine(
+        'Use create-page once to make the home page with slug "index", title "Garden walks" and body "Meet at the lake."',
+      );
+      expect(turn.finalReached).toBe(true);
+      const markdown = await fs.readFile(path.join(repoRoot, "content/index.md"), "utf8");
+      expect(markdown).toBe("# Garden walks\n\nMeet at the lake.\n");
+      const url = handle.footer().previewUrl;
+      expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+      const response = await fetch(url!, { redirect: "error", signal: AbortSignal.timeout(5000) });
+      expect(response.status).toBe(200);
+      expect(await response.text()).toContain("<p>Meet at the lake.</p>");
+    }), 180_000);
+
   it(
     "a turn carrying the gated ToolSet + the kit Output schema completes on a LIVE model without an Output.object/asSchema crash",
     async (ctx) =>
