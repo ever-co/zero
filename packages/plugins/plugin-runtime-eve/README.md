@@ -63,3 +63,7 @@ Use the optional `@ever-zero/plugin-runtime-eve/delegation` entry for [dynamic d
 The optional `@ever-zero/plugin-runtime-eve/slack` entry requires Eve 1.31.0 or later. In an interaction-card renderer pass the provider card and presentation options to `privateSlackControls`. Embed the returned actions block in the private layout if present. The original route always comes from the provider card. Leave callback authentication and answer admission with the provider. See [private controls](../../../docs/specs/066-conversation-channels/cards.md).
 
 For a persistent host with its own driver and journal, use `sessionEnvironment` from `@ever-zero/plugin-runtime-eve/sessions` with the custom binding. The [host guide](../../../docs/specs/072-sandbox-sessions/guide.md) explains build preparation, ownership, keyed sessions and suspension. Install the optional `@ever-zero/sandbox-hosted` peer in the service project.
+
+## Embedded applications
+
+Use `@ever-zero/plugin-runtime-eve/embedded` with Eve 1.32 or later for an explicit storage binding, optional local browser memory or IndexedDB and a dynamically authorized subset of reviewed tools. See the [embedded application guide](../../../docs/specs/073-session-records/guide.md) for the trust boundaries of the experimental provider entry.

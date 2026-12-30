@@ -9,6 +9,7 @@ mod files;
 mod interaction;
 mod provider;
 mod recap;
+pub mod records;
 pub use recap::{Exchange, HistoryRecap};
 mod route;
 mod runtime;

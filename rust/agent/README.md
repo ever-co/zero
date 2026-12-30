@@ -77,3 +77,7 @@ Use `telemetry::Measurements::bounded(32)` to create a meter and a receiver owne
 ## Persistent workspaces
 
 Use `sandboxes::manage` with your own `Driver` and `Journal`. The `sqlite` feature adds `SqlitePlacements` for handing a workspace between Rust and TypeScript workers. The [host guide](../../docs/specs/072-sandbox-sessions/guide.md) describes the transport deadline, ownership and recovery contract.
+
+## Conditional records
+
+Use `records::Records` with your own store or enable the SQLite feature for `records::SqliteRecords`. The [record guide](../../docs/specs/073-session-records/guide.md) shows how a Rust worker updates a record created by TypeScript. Each conditional write has its own outcome.

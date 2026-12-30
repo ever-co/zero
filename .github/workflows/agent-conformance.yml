@@ -21,6 +21,7 @@ on:
       - "packages/plugins/sandbox-e2b/**"
       - "packages/plugins/sandbox-daytona/**"
       - "docs/specs/072-sandbox-sessions/**"
+      - "docs/specs/073-session-records/**"
       - "packages/plugins/runtime-native/**"
       - "packages/plugins/provider-ai-sdk/**"
       - "packages/core/src/agent/**"
@@ -65,6 +66,7 @@ on:
       - "packages/plugins/sandbox-e2b/**"
       - "packages/plugins/sandbox-daytona/**"
       - "docs/specs/072-sandbox-sessions/**"
+      - "docs/specs/073-session-records/**"
       - "packages/plugins/runtime-native/**"
       - "packages/plugins/provider-ai-sdk/**"
       - "packages/core/src/agent/**"
@@ -131,12 +133,15 @@ jobs:
           pnpm --filter '@ever-zero-example/agent-loopback...' --filter '@ever-zero-example/portable-app...' --filter '@ever-zero/plugin-conversation-channel...' --filter '@ever-zero/plugin-api-accounts...' --filter '@ever-zero/plugin-agent-delegation...' --filter '@ever-zero/plugin-agent-workspace...' --filter '@ever-zero/plugin-sandbox-e2b...' --filter '@ever-zero/plugin-sandbox-daytona...' --filter '@ever-zero/provider-ai-sdk...' --filter ever-zero-monorepo install --frozen-lockfile
           pnpm --filter '@ever-zero/plugin-sandbox-e2b...' --filter '@ever-zero/plugin-sandbox-daytona...' build
           pnpm --filter '@ever-zero-example/agent-loopback^...' build
+          pnpm --filter @ever-zero/runtime-native build
+          pnpm --filter @ever-zero/runtime-native typecheck
+          pnpm --filter @ever-zero/plugin-runtime-eve build
           pnpm --filter @ever-zero/sandbox-hosted --filter @ever-zero/plugin-sandbox-e2b --filter @ever-zero/plugin-runtime-eve --filter @ever-zero/plugin-sandbox-daytona typecheck
           node --input-type=module -e "await import('./packages/plugins/sandbox-e2b/dist/sessions.js')"
           pnpm --filter @ever-zero/sandbox-hosted test
           pnpm --filter @ever-zero/plugin-sandbox-e2b exec vitest run test/provider.test.ts test/sessions.test.ts
           pnpm --filter @ever-zero/plugin-sandbox-daytona exec vitest run test/provider.test.ts
-          pnpm --filter @ever-zero/plugin-runtime-eve exec vitest run test/sandbox.test.ts test/sessions.test.ts test/evals.test.ts test/slack.test.ts
+          pnpm --filter @ever-zero/plugin-runtime-eve exec vitest run test/sandbox.test.ts test/sessions.test.ts test/embedded.test.ts test/evals.test.ts test/slack.test.ts
           pnpm --filter @ever-zero-example/agent-loopback typecheck
           pnpm --filter '@ever-zero-example/portable-app^...' build
           pnpm --filter @ever-zero/runtime exec vitest run test/evaluations.test.ts test/action-form.test.ts test/uploads.test.ts
@@ -165,7 +170,7 @@ jobs:
           pnpm --filter @ever-zero/plugin-agent-workspace test
           cargo +stable test --locked --all-features --manifest-path rust/agent/Cargo.toml --test workspace -- --ignored
           cargo +stable test --locked --all-features --manifest-path rust/agent/Cargo.toml --test tasks -- --ignored
-          cargo +stable test --locked --all-features --manifest-path rust/agent/Cargo.toml --test sandboxes -- --ignored
+          cargo +stable test --locked --all-features --manifest-path rust/agent/Cargo.toml --test sandboxes --test records -- --ignored
           pnpm --filter @ever-zero/plugin-conversation-channel build
           pnpm --filter @ever-zero/plugin-conversation-channel typecheck
           pnpm --filter @ever-zero/plugin-conversation-channel test
@@ -179,6 +184,7 @@ jobs:
           pnpm --filter @ever-zero/plugin-conversation-client exec playwright install --with-deps chromium --only-shell
           pnpm --filter @ever-zero/plugin-conversation-client run test:browser
           pnpm --filter @ever-zero/plugin-conversation-client exec tsx test/browser/sections.mjs
+          pnpm --filter @ever-zero/plugin-conversation-client exec node test/browser/embedded.mjs
           pnpm --filter @ever-zero/runtime exec vitest run test/web/rendered.test.ts
           cargo +stable test --locked --manifest-path rust/web/Cargo.toml --test rendered
           cargo +stable test --locked --manifest-path rust/examples/site-agent/Cargo.toml chromium_private_forms -- --ignored

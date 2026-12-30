@@ -37,6 +37,11 @@
       "types": "./dist/sessions.d.ts",
       "import": "./dist/sessions.js",
       "default": "./dist/sessions.js"
+    },
+    "./embedded": {
+      "types": "./dist/embedded.d.ts",
+      "import": "./dist/embedded.js",
+      "default": "./dist/embedded.js"
     }
   },
   "files": [
@@ -93,7 +98,8 @@
     "eve": "1.32.0",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2",
-    "@ever-zero/sandbox-hosted": "workspace:*"
+    "@ever-zero/sandbox-hosted": "workspace:*",
+    "@ever-zero/runtime-native": "workspace:*"
   },
   "publishConfig": {
     "access": "restricted",
@@ -129,6 +135,11 @@
         "types": "./dist/sessions.d.ts",
         "import": "./dist/sessions.js",
         "default": "./dist/sessions.js"
+      },
+      "./embedded": {
+        "types": "./dist/embedded.d.ts",
+        "import": "./dist/embedded.js",
+        "default": "./dist/embedded.js"
       }
     }
   }
