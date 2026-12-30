@@ -3,9 +3,14 @@ import { spawn } from "node:child_process";
 import { lstat, open, readFile, realpath, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join, relative, isAbsolute, sep } from "node:path";
-import { listIntegrations, resolveIntegration } from "@ever-zero/catalog";
+import { listIntegrations, resolveHostProvider, resolveIntegration, type HostFilter } from "@ever-zero/catalog";
 
-export function planIntegration(id: string) {
+export function planIntegration(id: string, filter: HostFilter = {}) {
+  if (id.startsWith("host/")) {
+    const item = resolveHostProvider(id, filter);
+    return { item, provider: "host", action: "bind" as const, next: item.setup };
+  }
+  if (filter.host || filter.local) throw new Error("Host filters require an exact host binding.");
   const item = resolveIntegration(id);
   switch (item.installation) {
     case "registry":

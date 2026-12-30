@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
-import { listIntegrations } from "@ever-zero/catalog";
+import { listHostProviders, listIntegrations } from "@ever-zero/catalog";
 import { checkRegistry, inspectRegistryFile, planIntegration, installIntegration } from "../src/integrations.js";
 
 it("dispatches every optional entry to a supported setup path", () => {
@@ -82,4 +82,41 @@ it("checks provider inventory without activating unreviewed content or exposing 
   await expect(inspectRegistryFile(file)).rejects.toThrow("2 MiB");
   await expect(inspectRegistryFile(dir)).rejects.toThrow("local");
   await expect(inspectRegistryFile("//host/share/index.json")).rejects.toThrow("local");
+});
+
+it("keeps all host plans separate from project installers and service setup", async () => {
+  const launch = vi.fn(async () => 0);
+  const items = listHostProviders();
+  expect(items).toHaveLength(40);
+  expect(new Set(items.map(item => item.id)).size).toBe(items.length);
+  for (const item of items) {
+    expect(item.id).toMatch(/^host\/[a-z-]+\/[a-z0-9-]+$/);
+    expect(item.bindings.length).toBeGreaterThan(0);
+    expect(planIntegration(item.id)).toEqual({ provider: "host", action: "bind", item, next: item.setup });
+    expect(await installIntegration(item.id, "facts", "absent", launch))
+      .toMatchObject({ action: "bind", status: "operator-setup" });
+  }
+  expect(launch).not.toHaveBeenCalled();
+  expect(() => planIntegration("host/sandbox/e2b", { host: "rust" })).toThrow("No matching host binding");
+  expect(() => planIntegration("host/memory/redis", { local: true })).toThrow();
+  expect(() => planIntegration("host/session/../memory")).toThrow();
+  expect(() => planIntegration("channel/slack", { host: "typescript" })).toThrow();
+  expect(listIntegrations()).toHaveLength(135);
+  expect(listIntegrations("", { all: true })).toHaveLength(152);
+});
+
+it("narrows concrete and application-supplied bindings without widening capabilities", () => {
+  const local = listHostProviders("", { host: "rust", local: true });
+  expect(local.every(p => p.kind === "adapter" && p.access === "local" &&
+    p.bindings.every(b => b.host === "rust"))).toBe(true);
+  expect(local.map(p => p.id)).toContain("host/recall/lexical");
+  expect(listHostProviders("MEM0 memory", { host: "rust" })).toMatchObject([{
+    id: "host/recall/mem0", bindings: [{ host: "rust", module: "ever-zero-agent", feature: "recall" }],
+  }]);
+  expect(listHostProviders("sandbox", { host: "rust" })).toMatchObject([{
+    id: "host/sandbox-session/custom", kind: "interface", access: "host",
+  }]);
+  expect(listHostProviders("sandbox", { host: "rust", local: true })).toEqual([]);
+  expect(listHostProviders("sandboxes.invalid")).toEqual([]);
+  expect(listHostProviders("sandbox-session/e2b")[0]?.bindings[0]?.module).toBe("@ever-zero/plugin-sandbox-e2b/sessions");
 });

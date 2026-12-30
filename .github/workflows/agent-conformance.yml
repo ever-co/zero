@@ -5,6 +5,11 @@ on:
     branches: [main, develop]
     paths:
       - "rust/agent/**"
+      - "scripts/verify-host-bindings.mjs"
+      - "packages/plugins/catalog/**"
+      - "apps/cli/src/commands/integrations.ts"
+      - "apps/cli/src/integrations.ts"
+      - "apps/cli/test/integrations.test.ts"
       - "rust/web/**"
       - "rust/examples/site-agent/**"
       - "docs/specs/062-rust-agent/**"
@@ -63,6 +68,11 @@ on:
   pull_request:
     paths:
       - "rust/agent/**"
+      - "scripts/verify-host-bindings.mjs"
+      - "packages/plugins/catalog/**"
+      - "apps/cli/src/commands/integrations.ts"
+      - "apps/cli/src/integrations.ts"
+      - "apps/cli/test/integrations.test.ts"
       - "rust/web/**"
       - "rust/examples/site-agent/**"
       - "docs/specs/062-rust-agent/**"
@@ -158,7 +168,11 @@ jobs:
           cache: pnpm
       - name: Check both TypeScript session stores
         run: |
-          pnpm --filter '@ever-zero-example/agent-loopback...' --filter '@ever-zero-example/portable-app...' --filter '@ever-zero/plugin-conversation-channel...' --filter '@ever-zero/plugin-api-accounts...' --filter '@ever-zero/plugin-agent-delegation...' --filter '@ever-zero/plugin-recall...' --filter '@ever-zero/plugin-agent-workspace...' --filter '@ever-zero/plugin-sandbox-e2b...' --filter '@ever-zero/plugin-sandbox-daytona...' --filter '@ever-zero/deploy-node...' --filter '@ever-zero/deploy-vercel...' --filter '@ever-zero/deploy-cloudflare...' --filter '@ever-zero/provider-ai-sdk...' --filter ever-zero-monorepo install --frozen-lockfile
+          pnpm --filter '@ever-zero-example/agent-loopback...' --filter '@ever-zero-example/portable-app...' --filter '@ever-zero/plugin-conversation-channel...' --filter '@ever-zero/plugin-api-accounts...' --filter '@ever-zero/plugin-agent-delegation...' --filter '@ever-zero/plugin-recall...' --filter '@ever-zero/plugin-agent-workspace...' --filter '@ever-zero/plugin-sandbox-e2b...' --filter '@ever-zero/plugin-sandbox-daytona...' --filter '@ever-zero/deploy-node...' --filter '@ever-zero/deploy-vercel...' --filter '@ever-zero/deploy-cloudflare...' --filter '@ever-zero/provider-ai-sdk...' --filter '@ever-zero/catalog...' --filter ever-zero-cli --filter ever-zero-monorepo install --frozen-lockfile
+          cargo +stable doc --locked --all-features --no-deps --manifest-path rust/agent/Cargo.toml
+          cargo +stable doc --locked --all-features --no-deps --manifest-path rust/web/Cargo.toml
+          node scripts/verify-host-bindings.mjs
+          pnpm --filter ever-zero-cli exec vitest run test/integrations.test.ts
           pnpm --filter '@ever-zero/plugin-sandbox-e2b...' --filter '@ever-zero/plugin-sandbox-daytona...' build
           pnpm --filter '@ever-zero-example/agent-loopback^...' build
           pnpm --filter @ever-zero/runtime-native build

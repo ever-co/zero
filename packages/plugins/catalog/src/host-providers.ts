@@ -1,0 +1,146 @@
+/** 057 FR-007–009. Offline binding metadata. Never import or activate a listed adapter here. */
+export type HostLanguage = "typescript" | "rust";
+export type HostBinding =
+  | { readonly host: "typescript"; readonly module: string; readonly symbol: string }
+  | { readonly host: "rust"; readonly module: string; readonly symbol: string; readonly feature?: string };
+
+export interface HostProvider {
+  readonly id: string;
+  readonly name: string;
+  /** A host binding still needs application code. Only local entries qualify for offline selection. */
+  readonly access: "local" | "network" | "host";
+  readonly kind: "adapter" | "interface";
+  readonly setup: string;
+  readonly bindings: readonly HostBinding[];
+}
+
+export interface HostFilter {
+  readonly host?: HostLanguage;
+  readonly local?: boolean;
+}
+
+const ts = (path: string, symbol: string): HostBinding =>
+  Object.freeze({ host: "typescript", module: "@ever-zero/" + path, symbol });
+
+const rust = (symbol: string, feature?: string, module = "ever-zero-agent"): HostBinding =>
+  Object.freeze({ host: "rust", module, symbol, ...(feature ? { feature } : {}) });
+
+const web = (symbol: string, feature?: string) => rust(symbol, feature, "ever-zero-web");
+
+function entry(
+  id: string, name: string, access: HostProvider["access"], setup: string, ...bindings: HostBinding[]
+): HostProvider {
+  return Object.freeze({ id: "host/" + id, name, access, setup, kind: "adapter", bindings: Object.freeze(bindings) });
+}
+
+function contract(id: string, name: string, setup: string, ...bindings: HostBinding[]): HostProvider {
+  return Object.freeze({ ...entry(id, name, "host", setup, ...bindings), kind: "interface" });
+}
+
+function recall(id: string, name: string, credential: string) {
+  return entry("recall/" + id, name + " read-only memory search", "network",
+    "Select " + id + " with a verified scope and " + credential + " by name. Rust hosts supply the HTTPS transport.",
+    ts("plugin-recall", "createRecall"), rust("recall::Search", "recall"));
+}
+
+const providers: readonly HostProvider[] = Object.freeze([
+  entry("agent/native", "Native agent", "local", "Supply the model, identity and store. Choose a local model for offline work.",
+    ts("runtime-native", "makeNativeRuntime"), rust("Runtime")),
+  entry("agent/eve", "Eve runtime", "host", "Select an attached or supervised service and configure the project separately.",
+    ts("plugin-runtime-eve", "createEveRuntime")),
+  entry("agent/flue", "Flue runtime", "host", "Configure the optional runtime and the resources available to its project.",
+    ts("plugin-runtime-flue", "makeFlueRuntime")),
+  entry("agent/embedded", "Embedded Eve runtime", "host", "Bring a browser-safe model or proxy, a storage namespace and a trusted tool list.",
+    ts("plugin-runtime-eve/embedded", "embeddedAgent")),
+  entry("tools/catalog", "Scoped tool catalog", "local", "Bind reviewed tools and fresh grants. TypeScript uses composition. Rust requires a catalog binding.",
+    ts("runtime-native", "makeNativeRuntime"), rust("catalog::CatalogAgent", "catalog")),
+  entry("tokenizer/text", "Local text tokenizers", "local", "Choose o200k_base or cl100k_base. Install gpt-tokenizer for TypeScript.",
+    ts("runtime-native/tokenizer", "loadTextCounter"), rust("TextEncoding", "tokenizer")),
+
+  entry("session/memory", "In-process conversations", "local", "Use one store per host lifetime and authorize every session.",
+    ts("runtime-native", "memorySessionStore"), rust("MemoryStore")),
+  entry("session/sqlite", "SQLite conversations", "local", "Use a private database per host format. Conversation tables are runtime-specific.",
+    ts("runtime-native", "sqliteSessionStore"), rust("SqliteStore", "sqlite")),
+  entry("records/sqlite", "Shared SQLite session records", "local", "Open a private connection and bind a compatible record namespace.",
+    ts("runtime-native/records", "sqliteRecords"), rust("records::SqliteRecords", "sqlite")),
+  entry("memory/sqlite", "SQLite private notes", "local", "Choose the sqlite driver and a private filename. Bind the verified owner.",
+    ts("provider-ai-sdk", "openMemoryProvider")),
+  entry("memory/redis", "Redis private notes", "network", "Choose the redis driver. Supply the connection URL through a secret handle.",
+    ts("provider-ai-sdk", "openMemoryProvider")),
+  entry("memory/blob", "Vercel Blob private notes", "network", "Choose the blob driver and a private store. Resolve the token by name.",
+    ts("provider-ai-sdk", "openMemoryProvider")),
+  contract("memory/custom", "Custom private notes", "Implement MemoryDriver and bind the owner before accessing notes.",
+    ts("provider-ai-sdk", "scopedMemoryProvider")),
+  entry("recall/lexical", "Local read-only memory search", "local", "Index permitted notes only. Recheck access for each query.",
+    ts("plugin-recall", "createRecall"), rust("recall::LocalIndex", "recall")),
+  recall("hindsight", "Hindsight", "HINDSIGHT_API_KEY"),
+  recall("mem0", "Mem0", "MEM0_API_KEY"),
+  recall("supermemory", "Supermemory", "SUPERMEMORY_API_KEY"),
+
+  entry("sandbox/agentos", "AgentOS single-job sandbox", "local", "Grant only permitted resources to the in-process kernel. Enforce the execution policy.",
+    ts("plugin-sandbox-agentos", "createAgentosSandboxProvider")),
+  entry("sandbox/vercel", "Vercel single-job sandbox", "network", "Configure project credentials, artifact access and the run policy.",
+    ts("plugin-sandbox-vercel", "createVercelSandboxProvider")),
+  entry("sandbox/e2b", "E2B single-job sandbox", "network", "Bind E2B_API_KEY by name and supply the approved artifact accessor.",
+    ts("plugin-sandbox-e2b", "createE2BSandboxProvider")),
+  entry("sandbox/daytona", "Daytona single-job sandbox", "network", "Bind DAYTONA_API_KEY by name and supply the approved artifact accessor.",
+    ts("plugin-sandbox-daytona", "createDaytonaSandboxProvider")),
+  entry("sandbox-session/e2b", "E2B persistent sandbox", "network", "Supply a placement journal, account, credential resolver and retention period.",
+    ts("plugin-sandbox-e2b/sessions", "createE2BSessions")),
+  contract("sandbox-session/custom", "Persistent sandbox driver", "Implement the lifecycle driver and placement journal. Require idempotent provisioning and exact lookup.",
+    ts("sandbox-hosted/sessions", "sandboxSessions"), rust("sandboxes::manage")),
+  entry("service-sandbox/docker", "Docker service sandbox", "host", "Choose docker and a reviewed image in the Eve provider project. Supply the container host.",
+    ts("plugin-runtime-eve/sandbox", "bindServiceSandbox")),
+  entry("service-sandbox/vercel", "Vercel service sandbox", "network", "Choose vercel and an explicit timeout in the Eve provider project.",
+    ts("plugin-runtime-eve/sandbox", "bindServiceSandbox")),
+  contract("service-sandbox/custom", "Custom service sandbox", "Supply provision for the custom or microsandbox backend. Enforce denied networking in the driver.",
+    ts("plugin-runtime-eve/sandbox", "bindServiceSandbox")),
+  entry("service-sandbox/just-bash", "Development shell for the Eve service provider", "host", "Development only. Requires explicit unrestricted networking and cannot enforce offline execution.",
+    ts("plugin-runtime-eve/sandbox", "bindServiceSandbox")),
+  entry("client-sandbox/ses", "SES browser sandbox", "local", "Configure the client endowment allowlist and content policy before running approved work.",
+    ts("plugin-client-sandbox-ses", "createSesClientSandbox")),
+  entry("client-sandbox/quickjs", "QuickJS browser sandbox", "local", "Bind the client execution policy. Use only for approved client work.",
+    ts("plugin-client-sandbox-quickjs", "createQuickJsClientSandbox")),
+
+  entry("web/documents", "Document application", "local", "Provide a route table, content resolver and request identity.",
+    ts("runtime", "createDocumentApplication"), web("application::DocumentApplication")),
+  entry("page-cache/memory", "In-process public pages", "local", "Bind public content only. Bypass shared caches on private requests.",
+    ts("runtime", "createMemoryPageStore"), web("page::MemoryPageStore", "page")),
+  entry("page-cache/sqlite", "SQLite public pages", "local", "Select a compatible namespace and a lock-capable filesystem.",
+    ts("runtime", "createSqlitePageStore"), web("page::SqlitePageStore", "sqlite")),
+  entry("page-edge/cloudflare", "Cloudflare tagged pages", "network", "Configure bypass rules and grant only zone-scoped cache purge.",
+    ts("deploy-cloudflare", "createCloudflarePageEdge")),
+  entry("page-edge/vercel", "Vercel tagged pages", "network", "Bind the foreground purge bridge in the correct project.",
+    ts("deploy-vercel", "createVercelPageEdge")),
+  contract("page-edge/custom", "Public page edge driver", "Implement tag publication, private bypass and purge delivery.",
+    web("page::PageEdge", "page")),
+  entry("images/cloudflare", "Cloudflare Images", "network", "Configure the permitted source and transformation policy.",
+    ts("deploy-cloudflare", "cloudflareImages")),
+  entry("images/vercel", "Vercel image optimization", "network", "Configure allowed sources and reviewed image sizes.",
+    ts("deploy-vercel", "vercelImages")),
+  contract("images/custom", "Image transformation driver", "Supply the public asset transformation policy and implementation.",
+    ts("runtime", "imageProvider"), web("assets::ImageProvider", "page")),
+  entry("publish/directory", "Static directory staging", "local", "Stage a reviewed file table from either language in a separate build directory.",
+    ts("deploy-node", "stageStaticDocuments")),
+  entry("publish/vercel", "Vercel Build Output staging", "local", "Stage reviewed public files locally. Deployment is separate.",
+    ts("deploy-vercel", "stageStaticDocuments")),
+]);
+
+/** Filters can narrow a binding. They never change the selected language or load an SDK. */
+export function listHostProviders(query = "", filter: HostFilter = {}): readonly HostProvider[] {
+  const words = query.toLowerCase().trim().split(/\s+/);
+  return providers.flatMap(item => {
+    if (filter.local && item.access !== "local") return [];
+    const bindings = item.bindings.filter(b => filter.host === undefined || b.host === filter.host);
+    if (!bindings.length) return [];
+    const haystack = [item.id, item.name, ...bindings.flatMap(b => [b.module, b.symbol])].join(" ").toLowerCase();
+    if (!words.every(word => haystack.includes(word))) return [];
+    return [Object.freeze({ ...item, bindings: Object.freeze(bindings) })];
+  });
+}
+
+export function resolveHostProvider(id: string, filter: HostFilter = {}): HostProvider {
+  const item = listHostProviders("", filter).find(provider => provider.id === id);
+  if (!item) throw new Error("No matching host binding. Check the ID and host with 0 integrations providers.");
+  return item;
+}

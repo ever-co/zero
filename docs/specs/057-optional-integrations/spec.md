@@ -18,3 +18,9 @@ An offline installation can enumerate integrations without credentials. A select
 ## FR-006 · Keep a provider catalog current
 
 A host can check an operator-supplied service registry index against the offline directory with `0 integrations check <file>`. Validate the provider name and a bounded list of unique category/name identifiers. Count registry installs and separately configured items. Exclude external scaffolds and linked source projects. Report additions and missing items in sorted order. Never install, follow a link, load code, forward any arguments or activate a new grant during this check. Reject invalid or oversized indexes and distinguish drift from malformed input. A successful check concerns identifiers only.
+
+## Selecting host bindings
+
+- FR-007. Enumerate host choices for conversation, storage, private notes, read-only recall, short-lived sandboxes, persistent workspaces, public pages and publishing independently of the optional service directory. Use exact `host/<role>/<backend>` IDs. Keep default directory, extended inventory and upstream index comparison stable. An item in the host list is a code binding, never evidence of a connected or reachable account.
+- FR-008. Filter by language and by whether the component itself can work locally. Separate concrete adapters from interfaces that require an application implementation. Report the package or crate, entry point, feature where required and the host's obligations. Reject incompatible choices. A query cannot infer a missing adapter, forward a URL to a package manager or turn a host driver into an installed provider.
+- FR-009. Resolve an exact selection to a reviewable host plan. Keep discovery and planning usable before project boot. Never run setup or grant access from a host plan. Check names against workspace exports and features in automated tests. Smoke-test the CLI using both languages and a deliberately unavailable combination.

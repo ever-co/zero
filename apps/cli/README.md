@@ -402,4 +402,6 @@ the identical value.
 
 ## Optional integrations
 
+Use `0 integrations providers [query]` to find application bindings. Add `--host rust` or `--host typescript` to select the language and `--local` to limit the results to locally usable components. For example, `0 integrations plan host/recall/lexical --host rust` reports the crate, feature and local index type. An application-supplied interface requires a driver. A host plan never starts an installer.
+
 Use `0 integrations list [search]` to find providers, then `0 integrations plan <category/name>`. For registry entries, `0 integrations install <category/name> --project ../agent-build` installs one item in a separate trusted build workspace. It skips interactive provisioning. An exit code of 2 signals missing input or a separate setup procedure. See the [integration guide](../../docs/specs/057-optional-integrations/guide.md).

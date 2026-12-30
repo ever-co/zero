@@ -14,6 +14,33 @@ The last command targets a trusted, separate provider workspace that declares an
 
 An exit code of 2 means setup needs a decision or a separate workflow. Inspect the plan again. Do not retry with blanket approval. The web template uses the pinned scaffold command printed as pnpm arguments. Run it in an empty web development workspace. The video extension is distributed from a source workspace. Review its dependency graph before linking `@mux/eve-video` and mounting it in the agent project. Configure `MUX_TOKEN_ID` and `MUX_TOKEN_SECRET` through the secret store. Keep approval for asset creation and asynchronous jobs. Neither path copies application code into the data repo.
 
+## Choose a host provider
+
+A host choice connects application code to a package or crate. Browse the choices before creating a service project. Ask for the role you need and select a language.
+
+```sh
+0 integrations providers
+0 integrations providers sandbox --host typescript
+0 integrations providers recall --host rust --local
+0 integrations plan host/recall/mem0 --host rust
+0 integrations plan host/page-cache/sqlite
+```
+
+The host directory contains 40 choices and 55 language bindings. Use `--host typescript` or `--host rust` to see only the selected binding. The CLI reports the import path or crate, symbol, any required Rust feature and setup guidance. A plan for an unavailable language or an incompatible `--local` request fails. An ID starting with `host/` never runs an installer. Add the selected dependency to the application, configure its binding and supply any live permissions in the host.
+
+| Task | Starting point | What to check |
+|---|---|---|
+| Keep private notes | `host/memory/sqlite`, `host/memory/redis`, `host/memory/blob` | Select a scoped read-write store. Use `host/memory/custom` to supply a driver. |
+| Find earlier evidence | `host/recall/lexical`, `host/recall/hindsight`, `host/recall/mem0`, `host/recall/supermemory` | [Read-only retrieval](../064-scoped-recall/providers.md) requires current grants. For remote search Rust delegates HTTPS to the host. |
+| Run one approved job | `host/sandbox/agentos`, `host/sandbox/e2b`, `host/sandbox/daytona`, `host/sandbox/vercel` | Check the [execution policy](../054-server-sandbox-providers/spec.md) against the chosen TypeScript provider. Client execution has its own policy. |
+| Resume a workspace | `host/sandbox-session/e2b`, `host/sandbox-session/custom` | Choose the [persistent lifecycle](../072-sandbox-sessions/guide.md) for private files across turns. Rust exposes a driver interface. |
+| Serve a public document | `host/web/documents`, `host/page-cache/sqlite` | Both languages support the [document application](../058-portable-web/application.md). Private responses must bypass the shared cache. |
+| Publish public files | `host/publish/directory`, `host/publish/vercel` | Stage a file table from either language with a TypeScript publisher. Deployment is separate. |
+
+The `access` field describes the component. A `local` binding can run on the host. A `network` binding uses a remote service. A `host` binding depends on the application's own environment or implementation. An `interface` entry needs a driver. The local filter excludes both network and host-dependent choices. It cannot police a model, tool or callback that an application subsequently attaches. Enforce actual access in the deployment and at the operation boundary.
+
+Use the existing registry list for channel and connection setup. Its counts and installation IDs are independent of these host choices.
+
 ## Additional service capabilities
 
 The default directory covers 135 integrations. Use `0 integrations list --all` for the additional 17 entries in the optional provider [registry](https://eve.dev/r/registry.json). An exact ID works with `plan` regardless of the listing flag. The extended inventory contains 146 registry installation plans and six setup paths. A plan describes how to add a capability. A host must separately authorize its use.
