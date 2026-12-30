@@ -26,11 +26,17 @@
     },
     "./slack": {
       "types": "./dist/slack.d.ts",
+      "import": "./dist/slack.js",
       "default": "./dist/slack.js"
     },
     "./delegation": {
       "types": "./dist/delegation.d.ts",
       "default": "./dist/delegation.js"
+    },
+    "./sessions": {
+      "types": "./dist/sessions.d.ts",
+      "import": "./dist/sessions.js",
+      "default": "./dist/sessions.js"
     }
   },
   "files": [
@@ -60,7 +66,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.test.json",
     "test": "vitest run",
     "test:watch": "vitest"
   },
@@ -70,10 +76,14 @@
     "@ever-zero/runtime": "workspace:*"
   },
   "peerDependencies": {
-    "eve": "^1.30.0"
+    "eve": "^1.30.0",
+    "@ever-zero/sandbox-hosted": "workspace:*"
   },
   "peerDependenciesMeta": {
     "eve": {
+      "optional": true
+    },
+    "@ever-zero/sandbox-hosted": {
       "optional": true
     }
   },
@@ -82,7 +92,8 @@
     "ai": "^7.1.23",
     "eve": "1.31.0",
     "typescript": "^5.9.3",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "@ever-zero/sandbox-hosted": "workspace:*"
   },
   "publishConfig": {
     "access": "restricted",
@@ -105,13 +116,19 @@
         "default": "./dist/evals.js"
       },
       "./slack": {
-      "types": "./dist/slack.d.ts",
-      "default": "./dist/slack.js"
-    },
-    "./delegation": {
+        "types": "./dist/slack.d.ts",
+        "import": "./dist/slack.js",
+        "default": "./dist/slack.js"
+      },
+      "./delegation": {
         "types": "./dist/delegation.d.ts",
         "import": "./dist/delegation.js",
         "default": "./dist/delegation.js"
+      },
+      "./sessions": {
+        "types": "./dist/sessions.d.ts",
+        "import": "./dist/sessions.js",
+        "default": "./dist/sessions.js"
       }
     }
   }

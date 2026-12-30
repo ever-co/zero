@@ -1630,6 +1630,9 @@ importers:
         specifier: workspace:*
         version: link:../../runtime
     devDependencies:
+      '@ever-zero/sandbox-hosted':
+        specifier: workspace:*
+        version: link:../sandbox-hosted
       '@types/node':
         specifier: ^26.6.12
         version: 26.6.12
@@ -2272,8 +2275,8 @@ importers:
   packages/plugins/sandbox-daytona:
     dependencies:
       '@daytonaio/sdk':
-        specifier: ^0.244.0
-        version: 0.244.0
+        specifier: ^0.245.0
+        version: 0.245.0
       '@ever-zero/sandbox-hosted':
         specifier: workspace:*
         version: link:../sandbox-hosted
@@ -4239,17 +4242,17 @@ packages:
     peerDependencies:
       postcss: ^8.4
 
-  '@daytona/analytics-api-client@0.244.0':
-    resolution: {integrity: sha512-8aUqZc+lRU6J4uRzTYBXD25QBMCpnBvxs/XA4LtiA2guo4srUedC5b/4+5mtwp/fDkwM6e5KzHF9xpUYxpheFA==}
+  '@daytona/analytics-api-client@0.245.0':
+    resolution: {integrity: sha512-MTfMM640Rljzj96ftljfk3q02QaTjt5APlOETJEuQtMeTUYeikKR+o/xT8HNWaAcPgEkIteb3xPn9RRYLgCQ2A==}
 
-  '@daytona/api-client@0.244.0':
-    resolution: {integrity: sha512-7RT+67IY8Mw11B2Lo9EO6VzVACMo+3Fbsx37gQFTweLt5e3J2E5+F/ry03ezZLdgVBXi2Cnl0vT2RxTYgmqpAA==}
+  '@daytona/api-client@0.245.0':
+    resolution: {integrity: sha512-SfFpmjjkv164dfjovrBztVa1HctvbHQkpS2vhBuNfOL2EsiY8GcPTH1K5Poc/uA3jvR0DtnTX99hUC0BO6JmfQ==}
 
-  '@daytona/toolbox-api-client@0.244.0':
-    resolution: {integrity: sha512-GgIFrJSVVbcGh+VtkY64oBynAv9FuYyT62N0+zJGIBaAJSXxnWILE0AegTWoK+sD554Q3yfcOIwrVaspuKzRaQ==}
+  '@daytona/toolbox-api-client@0.245.0':
+    resolution: {integrity: sha512-t5piO3t3Lxqf6ZQ/yYZYr30txAkVArGikbzUDHlYkDP78mQ43UHW+4dKqWIzkO+gQZKOEgv4SE6omOPHiQHBfg==}
 
-  '@daytonaio/sdk@0.244.0':
-    resolution: {integrity: sha512-Elm45+mAuhyLAIiLzDARlHNyR95K1usRM7i4vEGLGrO698Y26odNDvac03Fe3jZIH1oLq8XGj2ZtJ2kaLwEulQ==}
+  '@daytonaio/sdk@0.245.0':
+    resolution: {integrity: sha512-pz9BlTBFzZr/yriuN9Ijw6ebRatyhn+b3hLq53LGSkYKci50dNixrdFG07Ci+3hBXzTw6bX7iFmGm6JcowzkaA==}
 
   '@discoveryjs/json-ext@0.5.7':
     resolution: {integrity: sha512-dBVuXR082gk3jsFp7Rd/JI4kytwGHecnCoTtXFb7DB6CNHp4rg5k1bhg0nWdLGLnOV71lmDzGQaLMy8iPLY0pw==}
@@ -8956,6 +8959,11 @@ packages:
   dotenv@17.4.2:
     resolution: {integrity: sha512-nI4U3TottKAcAD9LLud4Cb7b2QztQMUEfHbvhTH09bqXTxnSie8WnjPALV/WMCrJZ6UV/qHJ6L03OqO3LcdYZw==}
     engines: {node: '>=12'}
+
+  dotenv@18.0.10:
+    resolution: {integrity: sha512-89FAA1xchzK2mxVWdr5F/0rldwiueXs6zJM86rO66EzekR1iBdiXRthyG+m5GvkJaFH3C2LESzamTkgndmLT2A==}
+    engines: {node: '>=12'}
+    hasBin: true
 
   drizzle-orm@0.45.4:
     resolution: {integrity: sha512-NiM1YZpJ2UxyeE67DpDDZ+Tsw4YLX3trSlkNT7Tm9eKoUNb1LvaAaQzXgYQsWs+AQ9TUmmwMmBOCXuqqxUWKKQ==}
@@ -13782,18 +13790,6 @@ packages:
       utf-8-validate:
         optional: true
 
-  ws@8.23.1:
-    resolution: {integrity: sha512-1rzWDSN0NOi3tpwgHsQExjWRoKUGtjCkJ2gZRaaRtzhYLboMytOI9pj9PU7yCgY37auqdd4OyLofZDbkeuZmPA==}
-    engines: {node: '>=10.0.0'}
-    peerDependencies:
-      bufferutil: ^4.0.1
-      utf-8-validate: '>=5.0.2'
-    peerDependenciesMeta:
-      bufferutil:
-        optional: true
-      utf-8-validate:
-        optional: true
-
   ws@8.23.4:
     resolution: {integrity: sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==}
     engines: {node: '>=10.0.0'}
@@ -14259,11 +14255,11 @@ snapshots:
 
   '@aws-sdk/credential-provider-login@3.973.2':
     dependencies:
-      '@aws-sdk/core': 3.982.2
+      '@aws-sdk/core': 3.982.3
       '@aws-sdk/nested-clients': 3.998.10
-      '@aws-sdk/types': 3.975.2
-      '@smithy/core': 3.43.3
-      '@smithy/types': 4.21.0
+      '@aws-sdk/types': 3.975.3
+      '@smithy/core': 3.44.0
+      '@smithy/types': 4.22.0
       tslib: 2.9.1
 
   '@aws-sdk/credential-provider-login@3.973.3':
@@ -14375,9 +14371,9 @@ snapshots:
 
   '@aws-sdk/eventstream-handler-node@3.972.46':
     dependencies:
-      '@aws-sdk/types': 3.975.2
-      '@smithy/core': 3.43.3
-      '@smithy/types': 4.21.0
+      '@aws-sdk/types': 3.975.3
+      '@smithy/core': 3.44.0
+      '@smithy/types': 4.22.0
       tslib: 2.9.1
 
   '@aws-sdk/lib-storage@3.1198.0':
@@ -14392,9 +14388,9 @@ snapshots:
 
   '@aws-sdk/middleware-eventstream@3.972.42':
     dependencies:
-      '@aws-sdk/types': 3.975.2
-      '@smithy/core': 3.43.3
-      '@smithy/types': 4.21.0
+      '@aws-sdk/types': 3.975.3
+      '@smithy/core': 3.44.0
+      '@smithy/types': 4.22.0
       tslib: 2.9.1
 
   '@aws-sdk/middleware-sdk-s3@3.972.100':
@@ -14417,23 +14413,23 @@ snapshots:
 
   '@aws-sdk/middleware-websocket@3.972.73':
     dependencies:
-      '@aws-sdk/core': 3.982.2
-      '@aws-sdk/types': 3.975.2
-      '@smithy/core': 3.43.3
+      '@aws-sdk/core': 3.982.3
+      '@aws-sdk/types': 3.975.3
+      '@smithy/core': 3.44.0
       '@smithy/fetch-http-handler': 5.8.1
       '@smithy/signature-v4': 5.7.6
-      '@smithy/types': 4.21.0
+      '@smithy/types': 4.22.0
       tslib: 2.9.1
 
   '@aws-sdk/nested-clients@3.998.10':
     dependencies:
-      '@aws-sdk/core': 3.982.2
-      '@aws-sdk/signature-v4-multi-region': 3.996.53
-      '@aws-sdk/types': 3.975.2
-      '@smithy/core': 3.43.3
+      '@aws-sdk/core': 3.982.3
+      '@aws-sdk/signature-v4-multi-region': 3.996.54
+      '@aws-sdk/types': 3.975.3
+      '@smithy/core': 3.44.0
       '@smithy/fetch-http-handler': 5.8.1
       '@smithy/node-http-handler': 4.14.2
-      '@smithy/types': 4.21.0
+      '@smithy/types': 4.22.0
       tslib: 2.9.1
 
   '@aws-sdk/nested-clients@3.998.11':
@@ -14463,20 +14459,20 @@ snapshots:
 
   '@aws-sdk/token-providers@3.1127.0':
     dependencies:
-      '@aws-sdk/core': 3.982.2
+      '@aws-sdk/core': 3.982.3
       '@aws-sdk/nested-clients': 3.998.10
-      '@aws-sdk/types': 3.975.2
-      '@smithy/core': 3.43.3
-      '@smithy/types': 4.21.0
+      '@aws-sdk/types': 3.975.3
+      '@smithy/core': 3.44.0
+      '@smithy/types': 4.22.0
       tslib: 2.9.1
 
   '@aws-sdk/token-providers@3.1197.0':
     dependencies:
-      '@aws-sdk/core': 3.982.2
+      '@aws-sdk/core': 3.982.3
       '@aws-sdk/nested-clients': 3.998.10
-      '@aws-sdk/types': 3.975.2
-      '@smithy/core': 3.43.3
-      '@smithy/types': 4.21.0
+      '@aws-sdk/types': 3.975.3
+      '@smithy/core': 3.44.0
+      '@smithy/types': 4.22.0
       tslib: 2.9.1
 
   '@aws-sdk/token-providers@3.1198.0':
@@ -15903,34 +15899,34 @@ snapshots:
     dependencies:
       postcss: 8.5.35
 
-  '@daytona/analytics-api-client@0.244.0':
+  '@daytona/analytics-api-client@0.245.0':
     dependencies:
       axios: 1.23.0
     transitivePeerDependencies:
       - debug
       - supports-color
 
-  '@daytona/api-client@0.244.0':
+  '@daytona/api-client@0.245.0':
     dependencies:
       axios: 1.23.0
     transitivePeerDependencies:
       - debug
       - supports-color
 
-  '@daytona/toolbox-api-client@0.244.0':
+  '@daytona/toolbox-api-client@0.245.0':
     dependencies:
       axios: 1.23.0
     transitivePeerDependencies:
       - debug
       - supports-color
 
-  '@daytonaio/sdk@0.244.0':
+  '@daytonaio/sdk@0.245.0':
     dependencies:
-      '@aws-sdk/client-s3': 3.1197.0
+      '@aws-sdk/client-s3': 3.1198.0
       '@aws-sdk/lib-storage': 3.1198.0
-      '@daytona/analytics-api-client': 0.244.0
-      '@daytona/api-client': 0.244.0
-      '@daytona/toolbox-api-client': 0.244.0
+      '@daytona/analytics-api-client': 0.245.0
+      '@daytona/api-client': 0.245.0
+      '@daytona/toolbox-api-client': 0.245.0
       '@iarna/toml': 2.2.5
       '@opentelemetry/api': 1.10.0
       '@opentelemetry/exporter-trace-otlp-http': 0.302.0(@opentelemetry/api@1.10.0)
@@ -15942,16 +15938,17 @@ snapshots:
       '@opentelemetry/semantic-conventions': 1.45.0
       axios: 1.23.0
       busboy: 1.6.0
+      dotenv: 18.0.10
       expand-tilde: 2.0.2
       form-data: 4.0.7
-      isomorphic-ws: 5.0.0(ws@8.23.1)
+      isomorphic-ws: 5.0.0(ws@8.23.4)
       pathe: 2.0.3
       shell-quote: 1.12.0
       socket.io-client: 4.8.4
       tar: 8.2.2
       tinyglobby: 0.2.17
       tslib: 2.8.1
-      ws: 8.23.1
+      ws: 8.23.4
     transitivePeerDependencies:
       - bufferutil
       - debug
@@ -21855,6 +21852,8 @@ snapshots:
 
   dotenv@17.4.2: {}
 
+  dotenv@18.0.10: {}
+
   drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(better-sqlite3@12.11.1)(sql.js@1.14.1):
     optionalDependencies:
       '@opentelemetry/api': 1.10.0
@@ -23219,9 +23218,9 @@ snapshots:
       pify: 4.0.1
       simple-get: 4.0.1
 
-  isomorphic-ws@5.0.0(ws@8.23.1):
+  isomorphic-ws@5.0.0(ws@8.23.4):
     dependencies:
-      ws: 8.23.1
+      ws: 8.23.4
 
   jake@10.9.4:
     dependencies:
@@ -27332,8 +27331,6 @@ snapshots:
       typedarray-to-buffer: 3.1.5
 
   ws@7.5.16: {}
-
-  ws@8.23.1: {}
 
   ws@8.23.4: {}
 

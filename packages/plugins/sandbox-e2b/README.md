@@ -37,3 +37,7 @@ pnpm --filter @ever-zero/plugin-sandbox-e2b test
 ```
 
 The offline tests exercise the SDK boundary and fail-closed paths. The live test uses the credentials above when present, including credentials loaded from the folder named by `EVER_TEST_CONFIG_DIR`. It provisions a billable ephemeral instance.
+
+## Persistent workspaces
+
+Import `createE2BSessions` from `@ever-zero/plugin-sandbox-e2b/sessions` on an authorized server. See the [host guide](../../../docs/specs/072-sandbox-sessions/guide.md) for finite retention, required account settings and file limits. This API grants a trusted host access to a private guest. Keep the existing single-job entry point for gate-cleared JavaScript.

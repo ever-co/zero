@@ -73,3 +73,7 @@ Use `cards::private_card` to present a current private prompt. On an authenticat
 ## Operational telemetry
 
 Use `telemetry::Measurements::bounded(32)` to create a meter and a receiver owned by a separate host worker. Wrap a send with `meter.reply(Operation::ConversationSend, || runtime.send(...))`. The original result is unchanged. The worker sees only [typed observations](../../docs/specs/071-operational-telemetry/spec.md). Use a finite receiver timeout and enforce downstream deadlines. Dropped observations count locally when capacity is exhausted or the reader closes.
+
+## Persistent workspaces
+
+Use `sandboxes::manage` with your own `Driver` and `Journal`. The `sqlite` feature adds `SqlitePlacements` for handing a workspace between Rust and TypeScript workers. The [host guide](../../docs/specs/072-sandbox-sessions/guide.md) describes the transport deadline, ownership and recovery contract.

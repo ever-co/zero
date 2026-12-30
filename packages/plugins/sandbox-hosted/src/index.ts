@@ -6,6 +6,7 @@ import type {
   GatePass, Host, SandboxLimits, SandboxProvider, ServerSandbox, ServerSandboxResult,
 } from "@ever-zero/core";
 import { SandboxNotProvisionedError } from "@ever-zero/core";
+import { resolveCredential } from "./credential.js";
 
 export type ClearedJs = (pass: GatePass) => string;
 
@@ -33,9 +34,7 @@ export function hostedProvider(
 }
 
 export async function readSecret(options: HostedOptions, name: string): Promise<string> {
-  const value = options.secrets
-    ? await options.secrets.get(name)
-    : (options.env ?? process.env)[name];
+  const value = await resolveCredential(options, name);
   if (!value?.trim()) throw new SandboxNotProvisionedError(`Missing ${name} for isolated execution.`);
   return value.trim();
 }

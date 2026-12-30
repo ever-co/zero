@@ -49,7 +49,7 @@
   },
   "dependencies": {
     "@ever-zero/sandbox-hosted": "workspace:*",
-    "@daytonaio/sdk": "^0.244.0"
+    "@daytonaio/sdk": "^0.245.0"
   },
   "peerDependencies": {
     "@ever-zero/core": "workspace:*",
