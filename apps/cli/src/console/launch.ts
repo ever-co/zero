@@ -363,7 +363,7 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
   const createdPages = new Set<string>();
   let newPagesOnly = false;
   let closed = false;
-  let activeTurns = 0;
+  const activeTurns = new Set<ToolContext>();
 
   // The real rewind planes + checkpoint store (CR-3). The DEFAULT data plane snapshots the working tree
   // SYNCHRONOUSLY at turn start (via `WorkingTreeSnapshotStore`) so it captures the exact pre-turn bytes
@@ -500,7 +500,8 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
     // (so it adds no timing change to the keystroke-driven render path) and serialized so overlapping
     // turns never interleave their commits. A later `/rewind` awaits the in-flight capture first.
     beginCheckpoint();
-    activeTurns++;
+    const toolCtx = toolCtxFor(input);
+    activeTurns.add(toolCtx);
     setLiveStep("thinking…");
     setInputActive(false);
     try {
@@ -514,7 +515,7 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
       // so the turn loop re-runs the cleared call and the tool actually runs (no programmatic-only UX).
       const result = await runTurn(opts.agent, session.id, input, {
         host: tools,
-        toolCtx: toolCtxFor(input),
+        toolCtx,
         confirmGate: async ({ tool, edit }) => {
           const description = tool === "create-page"
             ? `${edit.path} (content, start local preview)\n${edit.diff.trimEnd()}`
@@ -540,8 +541,8 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
       return result;
     } finally {
       setLiveStep(null);
-      activeTurns--;
-      setInputActive(activeTurns === 0);
+      activeTurns.delete(toolCtx);
+      setInputActive(activeTurns.size === 0);
     }
   }
 
@@ -851,7 +852,9 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
   }
 
   // Snapshot before the write, but only record an edit the host reports as applied.
-  function prepareEdit(tool: ConsoleTool, proposed: RepoEdit) {
+  function prepareEdit(tool: ConsoleTool, proposed: RepoEdit, ctx: ToolContext) {
+    // The host also accepts independent calls, even while the console is waiting for a turn.
+    if (closed || !activeTurns.has(ctx)) return undefined;
     const newPage = tool.source === "builtin" && tool.name === "create-page";
     const preImage = newPage ? null : readPreImageSync(proposed.path);
     return async (edit: RepoEdit): Promise<void> => {
@@ -974,7 +977,7 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
         description,
         onDecide: (approved: boolean) => {
           setPending(null);
-          setInputActive(activeTurns === 0);
+          setInputActive(activeTurns.size === 0);
           if (approved) {
             const rules = [...tools.getAllowRules(), grant];
             tools.setAllowRules(rules);

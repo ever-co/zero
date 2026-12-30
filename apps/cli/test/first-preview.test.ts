@@ -82,6 +82,11 @@ it("streams a turn, previews approved pages on one port and waits for an explici
     expect(detail).toContain("<p>Bring a picnic.</p>");
     expect(await (await fetch(origin + "/.md")).text()).toBe("# Garden walks\n");
     expect(generate).not.toHaveBeenCalled();
+    // A caller can use the same host during a turn without participating in its history.
+    const detached = handle.tools.guard(handle.tools.get("edit-guidance")!, {
+      sessionId: handle.session.id, mode: "accept-edits", repoRoot: root,
+    });
+    expect((await detached({ text: "Prefer short titles" })).ok).toBe(true);
     finish.resolve();
     await wait(() => expect(frame()).toContain("Pages saved"));
     // Report test timings separately from the live provider and the operator's approval time.
@@ -90,6 +95,10 @@ it("streams a turn, previews approved pages on one port and waits for an explici
       submitted: ms(submitted), delta: ms(delta), approved: ms(approved), preview: ms(preview), final: ms(performance.now()),
     });
     expect(await readdir(join(root, "content")).then((names) => names.sort())).toEqual(["earlier.md", "index.md", "saturday.md"]);
+    const diff = (await handle.submitLine("/diff")).text;
+    expect(diff).toContain("content/index.md");
+    expect(diff).toContain("content/saturday.md");
+    expect(diff).not.toContain(".ever/instructions.md");
     await handle.submitLine("/preview");
     expect(handle.footer().previewUrl).toBe(origin);
     expect(await (await fetch(origin + "/earlier")).text()).toContain("Full site");

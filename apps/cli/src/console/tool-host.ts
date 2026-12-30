@@ -52,7 +52,9 @@ function extractEdit(result: unknown): RepoEdit | undefined {
 /** Options for constructing a {@link ToolHost} (all default to the current behavior). */
 export interface ToolHostOptions {
   /** Capture pre-write state after approval. Commit it only if the matching edit succeeds. */
-  readonly prepareEdit?: (tool: ConsoleTool, edit: RepoEdit) => (applied: RepoEdit) => void | Promise<void>;
+  readonly prepareEdit?: (
+    tool: ConsoleTool, edit: RepoEdit, ctx: ToolContext,
+  ) => ((applied: RepoEdit) => void | Promise<void>) | undefined;
   /**
    * Configuration forwarded to the underlying five-mode gate (e.g. a broader code-extension set).
    * Defaults to the historical gate behavior.
@@ -177,7 +179,7 @@ export class ToolHost {
 
       // Gate + hooks cleared (or read tool) → EXECUTE the tool's `invoke` with the effective input.
       // This is the ONLY place a contributed tool runs; it can never reach here on a deny/ask/defer.
-      const applied = prepared && this.prepareEdit?.(tool, prepared);
+      const applied = prepared && this.prepareEdit?.(tool, prepared, ctx);
       const result = await tool.invoke(effectiveInput, ctx);
 
       // For a write/build/deploy tool, the produced RepoEdit (if any) must be asserted not-code
