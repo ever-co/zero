@@ -66,6 +66,33 @@ it with `mode: "auto" | "online" | "offline"` or the `EVER_AGENT_OFFLINE` env (`
 `degraded: true`) rather than crashing (Principle 8); a caller may opt back into the hard throw with
 `submit(..., { throwWhenNoAgent: true })`.
 
+### Select a local model for CLI commands
+
+Install the local provider in the project. Its selection survives a new CLI
+process, including when another model provider is installed. Use the model
+ID that the server lists at `GET /v1/models`.
+
+```yaml
+plugins: ["@ever-zero/provider-ai-local"]
+agent:
+  provider: provider-ai-local
+  model: { vendor: local, name: model.one }
+  local:
+    baseURL: http://127.0.0.1:8080/v1
+```
+
+With a local provider that supports exact IDs, put `modelIdFormat: name`
+under `agent.local` if the server advertises `model.one` instead of
+`local/model.one`. A profile can override these settings. Only loopback
+hosts allowed by the plugin are eligible. `EVER_AGENT_OFFLINE=1` keeps the
+CLI offline even when a server is configured.
+
+For a server requiring a key, set `agent.secretRef` to the **name**
+`LOCAL_AI_API_KEY` and provision it in the secrets backend. Set
+`EVER_LOCAL_AI_BASE_URL` in the launching environment to the same loopback
+URL. Without a matching URL the CLI stays offline. Omit `secretRef` for a
+server that accepts requests without credentials.
+
 ## Startup self-update offer — IMPLEMENTED
 
 When you open the interactive **bare `0`** console in a real terminal, `0` quietly checks whether a

@@ -76,6 +76,14 @@ does not enable network access.
 `DEFAULT_LOCAL_MODEL`, `LOCAL_BASE_URL_ENV`, `AgentProviderRef`, `VERSION` (+ types
 `LocalAgentBootContext`, `LocalAgentConfig`, `StartSpan`).
 
+## Optional authentication from the CLI
+
+The manifest declares one optional secret name, `LOCAL_AI_API_KEY`.
+The CLI requests a handle only for an explicit `agent.secretRef` with that
+name and a loopback server pinned by `EVER_LOCAL_AI_BASE_URL`. If the
+project specifies a base URL it must match the pin. A keyless server
+needs neither the reference nor a secret. Never put a value in `ever.yml`.
+
 ## Develop
 
 ```bash
