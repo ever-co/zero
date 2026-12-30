@@ -12,7 +12,7 @@
  * Real temp files under the OS temp root (cleaned up); no model, no network, no creds.
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -121,7 +121,7 @@ describe("resolveWarmSource / fileUrlToPath — default fs reader + invalid-URL 
   it("resolves a real file:// URL through the default reader (the file:// → path decode)", async () => {
     const dir = mkdtempSync(join(tmpdir(), "ever-rt-warm2-"));
     try {
-      const file = join(dir, "latest.json");
+      const file = join(dir, "résumé #1 50% + %20.json");
       writeFileSync(file, JSON.stringify({ version: "1", routes: [] }), "utf8");
       const url = pathToFileURL(file).href;
       // the point under test is the file:// → path decode + default reader; assert it resolved to a
@@ -131,6 +131,21 @@ describe("resolveWarmSource / fileUrlToPath — default fs reader + invalid-URL 
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it("decodes local file URLs once without decoding ordinary paths", () => {
+    expect(fileUrlToPath("file:///C:/TEAM%7E1/a%20b%23c.json")).toBe("C:/TEAM~1/a b#c.json");
+    expect(fileUrlToPath("file:///data/%2520+%C3%A9.json")).toBe("/data/%20+é.json");
+    expect(fileUrlToPath("/data/%20.json")).toBe("/data/%20.json");
+  });
+
+  it.each(["%2F", "%5c", "%00"])("does not turn %s into a path boundary", async (escape) => {
+    const read = vi.fn(async () => "");
+    await expect(resolveWarmSource(
+      { file: `file:///data/first${escape}second.json` },
+      { assertSource: () => {}, read },
+    )).rejects.toThrow(/invalid file URL/i);
+    expect(read).not.toHaveBeenCalled();
   });
 
   it("fileUrlToPath falls back to a manual strip when the file:// URL is malformed (catch arm)", () => {
