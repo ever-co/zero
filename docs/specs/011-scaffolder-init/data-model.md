@@ -249,7 +249,7 @@ interface DetectOptions {
 }
 interface AutodiscoverOptions {
   extraIgnoredDirs?: Iterable<string>;                      // additive ignore set
-  frontMatterSniffBytes?: number;                            // defaults to FRONT_MATTER_SNIFF_BYTES (64)
+  frontMatterSniffBytes?: number;                            // minimum and default 64 UTF-8 bytes, including BOM
 }
 interface ClassifyOptions {
   detect?: DetectOptions;

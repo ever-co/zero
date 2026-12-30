@@ -91,8 +91,12 @@ overrides inference (FR-010/FR-022). Detection is evidence-based and reports its
 `next.config.*`/`astro.config.*` file or a recognized `package.json` dependency) plus informational
 notes (e.g. Contentful/Sanity/Prisma SDKs, env files).
 
-Recent hardening added **additive tuning seams** — all optional, all defaulting to the documented
-behavior, all additive (they widen recognition, never shrink it):
+Each classification lists the root once and each candidate folder once. A folder marker takes
+precedence over file inspection. Discovery checks the first Markdown file on its own. If needed,
+it then reads groups of up to four prefixes and stops after the first group with front matter.
+Each file contributes at most 64 bytes by default. A new classification sees subsequent edits.
+
+The following options extend the defaults:
 
 - `detectApp(cwd, { extraDepSignals, extraNoteHints })` — recognize extra `dependency → framework`
   / `dependency → note` signals beyond the Next/Astro built-ins.

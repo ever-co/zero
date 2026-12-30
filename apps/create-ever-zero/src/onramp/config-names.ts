@@ -50,7 +50,15 @@ export async function resolveFolderConfig(
   } catch {
     return null;
   }
+  return configFromEntries(folder, entries, opts);
+}
 
+/** Use the same listing for marker selection and content inference (FR-021/022). */
+export function configFromEntries(
+  folder: string,
+  entries: readonly string[],
+  opts: { isRoot?: boolean } = {},
+): string | null {
   // Sort so a DuplicateConfigError lists names deterministically regardless of OS readdir order.
   const found = entries.filter((name) => ACCEPTED.has(name)).sort();
 
