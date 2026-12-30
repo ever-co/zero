@@ -117,6 +117,7 @@ fn exercise<S: SessionStore>(open: impl Fn() -> S) {
                 .status,
             ProgressStatus::AwaitingInput
         );
+        assert_eq!(first.compact(&owner, &session), Err(Error::Busy));
         assert_eq!(first.clear(&owner, &session), Err(Error::Busy));
         assert_eq!(
             first.send(&owner, &session, "request", "once"),

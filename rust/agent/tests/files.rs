@@ -176,6 +176,23 @@ fn replay<S: SessionStore>(open: impl Fn() -> S) {
         );
     }
     two.send(&user, "s", "again", "again").unwrap();
+    host()
+        .with_context_turns(1)
+        .unwrap()
+        .compact(&user, "s")
+        .unwrap();
+    let reopened = host();
+    assert!(
+        reopened
+            .files(&user, "s", &paused.receipt)
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        reopened.send_files(&user, "s", "evidence", "k", &[file], |_| true),
+        Err(Error::Conflict)
+    );
+    assert!(reopened.receipt_for(&user, "s", "again").unwrap().is_some());
     two.clear(&user, "s").unwrap();
     assert!(two.files(&user, "s", &paused.receipt).unwrap().is_empty());
 }

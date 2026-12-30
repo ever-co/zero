@@ -14,3 +14,5 @@
 - [x] T011 Enable an optional [retained-history summary](./recap.md) on both hosts. Recompute after retention changes without inventing turns or calling another service.
 
 - [x] T012 Check command misuse, leading whitespace, case, search grants, qualified names and operation limits.
+
+- [x] T013 Run [manual compaction](./recap.md#manual-controls) on TypeScript and Rust with the same memory and SQLite scenarios. Check cursor stability, unfinished work, repeated keys, retained replies and correction receipts across workers.

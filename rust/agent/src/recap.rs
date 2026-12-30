@@ -10,7 +10,7 @@ pub struct Exchange<'a> {
 type Summarize = dyn Fn(&[Exchange<'_>], usize) -> Option<String> + Send + Sync;
 
 pub struct HistoryRecap {
-    recent: usize,
+    pub(crate) recent: usize,
     max_bytes: usize,
     summarize: Box<Summarize>,
 }

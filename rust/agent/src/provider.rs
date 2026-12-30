@@ -9,7 +9,7 @@ pub struct Turn<'a> {
     pub files: &'a [crate::Attachment],
     /// Optional untrusted answer and host-approved ceiling for this turn only.
     pub continuation: Option<&'a crate::Continuation>,
-    /// Up to eight completed, retained prior exchanges, oldest first.
+    /// Completed, retained prior exchanges, oldest first. Defaults to at most eight.
     pub history: &'a [TranscriptTurn],
 }
 

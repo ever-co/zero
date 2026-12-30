@@ -118,6 +118,7 @@ fn exercise<S: SessionStore>(connect: impl Fn() -> S) {
             Err(Error::Rejected)
         );
         assert_eq!(amend("edit", "initial"), Err(Error::Conflict));
+        assert_eq!(other.compact(&owner, "s"), Err(Error::Busy));
         receipts.push(target.clone());
         for (i, text) in test.edits.iter().enumerate() {
             let key = format!("edit-{i}");
@@ -170,6 +171,27 @@ fn exercise<S: SessionStore>(connect: impl Fn() -> S) {
         restored.send(&owner, "s", "changed", "edit-0"),
         Err(Error::Conflict)
     );
+    let writer = Runtime::new(|_: Turn<'_>| Ok("new answer".into()), connect())
+        .with_context_turns(1)
+        .unwrap()
+        .with_steering("v1", |_| true)
+        .unwrap();
+    writer.compact(&owner, "s").unwrap();
+    assert_eq!(retry(), Ok(receipts[1].clone()));
+    let recent = writer.send(&owner, "s", "recent", "recent").unwrap();
+    writer.compact(&owner, "s").unwrap();
+    drop(writer);
+    let next = resume("v1");
+    assert_eq!(next.inspect(&owner, "s").unwrap().cursor, 2);
+    assert_eq!(
+        next.recover(&owner, "s", &recent.receipt).unwrap(),
+        Some(recent.clone())
+    );
+    for receipt in &receipts {
+        assert_eq!(next.recover(&owner, "s", receipt).unwrap(), None);
+    }
+    assert_eq!(next.receipt_for(&owner, "s", "edit-0").unwrap(), None);
+    assert_eq!(retry(), Err(Error::Conflict));
     restored.clear(&owner, "s").unwrap();
     assert_eq!(restored.receipt_for(&owner, "s", "edit-0").unwrap(), None);
     assert_eq!(restored.recover(&owner, "s", &receipts[1]).unwrap(), None);

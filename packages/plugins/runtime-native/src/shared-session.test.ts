@@ -5,7 +5,7 @@ import { makeOutput, type Prompt } from "@ever-zero/core";
 import { makeNativeRuntime, memorySessionStore, sqliteSessionStore } from "./index.js";
 
 type Step = {
-  op: "open" | "inspect" | "send" | "recover" | "clear" | "close";
+  op: "open" | "inspect" | "send" | "recover" | "compact" | "clear" | "close";
   session: string;
   actor?: "otherApplication" | "otherTenant" | "otherPrincipal";
   message?: string;
@@ -13,17 +13,24 @@ type Step = {
   receipt?: string;
   text?: string;
   turns?: number;
+  cursor?: number;
   calls: number;
   expect: string;
 };
 
-const steps: Step[] = JSON.parse(readFileSync(
+const original: Step[] = JSON.parse(readFileSync(
   new URL("../../../../docs/specs/062-rust-agent/conversation-v1.json", import.meta.url), "utf8",
+));
+const compact: { keep: number; steps: Step[] } = JSON.parse(readFileSync(
+  new URL("../../../../docs/specs/063-turn-composition/compaction-v1.json", import.meta.url), "utf8",
 ));
 const handle = { kind: "in-process" } as const;
 
 describe.each(["memory", "sqlite"])("shared agent behavior with %s", kind => {
-  it("isolates sessions and preserves at-most-once inference across all operations", async () => {
+  it.each([
+    { name: "sessions", steps: original, limits: {} },
+    { name: "compaction", steps: compact.steps, limits: { contextTurns: compact.keep } },
+  ])("$name — at most one inference per operation", async ({ steps, limits }) => {
     const store = kind === "memory" ? memorySessionStore() : await sqliteSessionStore(":memory:");
     let actor: Step["actor"];
     let calls = 0;
@@ -40,7 +47,7 @@ describe.each(["memory", "sqlite"])("shared agent behavior with %s", kind => {
         });
       },
       async *stream() {},
-    }, { store, scope: () => ({
+    }, { store, limits, scope: () => ({
       application: actor === "otherApplication" ? "other" : "app",
       tenant: actor === "otherTenant" ? "other" : "tenant",
       principal: actor === "otherPrincipal" ? "other" : "owner",
@@ -57,6 +64,7 @@ describe.each(["memory", "sqlite"])("shared agent behavior with %s", kind => {
       switch (step.op) {
         case "inspect":
           expect((await controls.inspect!()).turns).toHaveLength(step.turns!);
+          if (step.cursor !== undefined) expect(controls.transcript().cursor).toBe(step.cursor);
           return "inspected";
         case "send": {
           const result = await controls.send(step.message!, { idempotencyKey: step.key! });
@@ -77,6 +85,7 @@ describe.each(["memory", "sqlite"])("shared agent behavior with %s", kind => {
           expect(reply.text).toBe(step.text);
           return reply.status;
         }
+        case "compact": await controls.compact(); return "compacted";
         case "clear": await controls.clear(); return "cleared";
         case "close": await sessions.closeSession(session); return "closed";
       }

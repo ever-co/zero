@@ -41,7 +41,13 @@ A Rust provider opts in through `accepts_recap` and receives a separate optional
 
 ## Manual controls
 
-Creating the model view never calls `compact()` or `clear()`. On native TypeScript sessions, manual compaction forgets text outside the configured context-turn count while retaining replay markers. A clear forgets retained contents. The native Rust host supports clearing. In both implementations, omitted content may still be visible in authorized transcript reads until it is forgotten. Any older fact repeated in a retained answer is still part of that answer.
+Creating the model view never calls `compact()` or `clear()`. Both native hosts offer these explicit retention controls.
+
+**FR-014.** On manual compaction, keep the newest configured number of settled turns, including failed and cancelled turns. Default to eight. Count corrections as part of their original turn. Leave the settled cursor, session lifetime and admission count intact. Forget older messages, attachments, decisions, answers and previews in one revision. Reserve original and correction keys so replay cannot trigger fresh work. Repeating the operation must not remove more turns. A clear applies the same rules with no retained turns. Refuse either operation on unfinished work or an inaccessible session.
+
+Set `limits.contextTurns` in TypeScript or `Runtime::with_context_turns` in Rust. Both accept one through 64 for measured history. Keep `recap.recent` within this count. Use `await conversation.compact()` or `runtime.compact(&scope, session)?` only after authorizing a retention change. For an ordinary model switch, use [context selection](../075-model-context/guide.md) instead. A smaller model view still allows authorized transcript reads.
+
+These operations change the current logical record. They cannot erase previous copies from backups, provider logs, search indexes or retained answers. A phrase repeated in a newer answer stays in that answer.
 
 When using the optional Eve provider, the conversation control delegates `compact()` to the [service harness](https://eve.dev/docs/concepts/default-harness) and awaits its delivery. Configure the service's model and history policy in that project. Remote summary generation can incur provider charges. Check retention separately before enabling it.
 

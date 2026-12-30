@@ -76,6 +76,12 @@ fn only_recent_successful_exchanges_are_in_context_and_clear_keeps_the_cursor() 
     }
     runtime.send(&owner, "s", "failed", "error").unwrap();
     runtime.send(&owner, "s", "check", "check").unwrap();
+    runtime.compact(&owner, "s").unwrap();
+    let view = runtime.inspect(&owner, "s").unwrap();
+    assert_eq!(view.cursor, 12);
+    assert_eq!(view.turns.len(), 8);
+    assert_eq!(view.turns[0].message, "4");
+    assert_eq!(view.turns[6].reply.status, Status::Failed);
     runtime.clear(&owner, "s").unwrap();
     let view = runtime.inspect(&owner, "s").unwrap();
     assert!(view.turns.is_empty());
@@ -143,6 +149,8 @@ fn input_output_and_lifetime_turn_bounds() {
     for index in 2..100 {
         runtime.send(&owner, "s", "ok", &index.to_string()).unwrap();
     }
+    runtime.compact(&owner, "s").unwrap();
+    assert_eq!(runtime.send(&owner, "s", "new", "new"), Err(Error::Limit));
     runtime.clear(&owner, "s").unwrap();
     assert_eq!(runtime.send(&owner, "s", "new", "new"), Err(Error::Limit));
 }
@@ -216,6 +224,7 @@ mod durable {
             assert_eq!(second.recover(&owner, "s", turn.receipt).unwrap(), None);
             assert_eq!(second.send(&owner, "s", "first", "k"), Err(Error::Busy));
             assert_eq!(second.send(&owner, "s", "other", "other"), Err(Error::Busy));
+            assert_eq!(second.compact(&owner, "s"), Err(Error::Busy));
             assert_eq!(second.clear(&owner, "s"), Err(Error::Busy));
             second.close(&owner, "s").unwrap();
             Ok("late".to_owned())

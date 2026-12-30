@@ -132,6 +132,7 @@ describe("native human continuation", () => {
         cursor: 0, turns: [], activeTurnId: reply.receipt, interaction,
       });
       await expect(conversation.send("other")).rejects.toThrow(/unfinished/);
+      await expect(conversation.compact()).rejects.toThrow(/unfinished/);
       await expect(conversation.clear()).rejects.toThrow(/unfinished/);
       const completed = await conversation.respond([answer]);
       expect(completed).toMatchObject({ receipt: reply.receipt, status: "completed", interactions: [] });

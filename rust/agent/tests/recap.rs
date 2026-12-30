@@ -172,3 +172,57 @@ fn invalid_or_missing_summaries_keep_the_original_view() {
         assert!(state.summary.is_none());
     }
 }
+
+#[test]
+fn bound_exact_history_and_exclude_compacted_text_from_recaps() {
+    let log = Arc::new(Mutex::new(Capture::default()));
+    let new_host = || {
+        Runtime::new(
+            Reader {
+                log: log.clone(),
+                replies: vec!["early.".into(), "safe.".into(), "later.".into()],
+            },
+            MemoryStore::default(),
+        )
+    };
+    let recap = || HistoryRecap::new(2, 128).unwrap();
+    for count in [0, 65, usize::MAX] {
+        assert!(matches!(
+            new_host().with_context_turns(count),
+            Err(Error::Invalid)
+        ));
+    }
+    assert!(matches!(
+        new_host()
+            .with_context_turns(1)
+            .unwrap()
+            .with_history_recap(recap()),
+        Err(Error::Invalid)
+    ));
+    assert!(matches!(
+        new_host()
+            .with_history_recap(recap())
+            .unwrap()
+            .with_context_turns(1),
+        Err(Error::Invalid)
+    ));
+
+    let host = new_host()
+        .with_context_turns(2)
+        .unwrap()
+        .with_history_recap(HistoryRecap::new(1, 128).unwrap())
+        .unwrap();
+    let owner = actor();
+    host.open(&owner, "s").unwrap();
+    for message in ["private", "second", "third"] {
+        host.send(&owner, "s", message, message).unwrap();
+    }
+    assert_eq!(log.lock().unwrap().summary.as_deref(), Some("early."));
+    assert_eq!(host.inspect(&owner, "s").unwrap().turns.len(), 3);
+    host.compact(&owner, "s").unwrap();
+    host.send(&owner, "s", "after", "next").unwrap();
+    let state = log.lock().unwrap();
+    assert_eq!(state.summary.as_deref(), Some("safe."));
+    assert_eq!(state.history, vec![("third".into(), "later.".into())]);
+    assert_eq!(state.calls, 4);
+}

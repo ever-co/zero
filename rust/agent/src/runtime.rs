@@ -11,7 +11,7 @@ use std::fmt;
 use uuid::Uuid;
 
 const MAX_TURNS: usize = 100;
-const CONTEXT_TURNS: usize = 8;
+const DEFAULT_CONTEXT_TURNS: usize = 8;
 const MESSAGE_BYTES: usize = 8192;
 const REPLY_BYTES: usize = 16384;
 
@@ -213,6 +213,7 @@ pub struct Runtime<P, S> {
     steering: Option<steering::Policy>,
     lifetime_ms: Option<u64>,
     max_history_bytes: usize,
+    context_turns: usize,
     recap: Option<crate::HistoryRecap>,
 }
 
@@ -225,8 +226,19 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             steering: None,
             lifetime_ms: None,
             max_history_bytes: i32::MAX as usize,
+            context_turns: DEFAULT_CONTEXT_TURNS,
             recap: None,
         }
+    }
+
+    /// Limit exact history and choose how many settled turns manual compaction
+    /// keeps. Changing this setting does not itself modify a stored session.
+    pub fn with_context_turns(mut self, count: usize) -> Result<Self, Error> {
+        if !(1..=64).contains(&count) || self.recap.as_ref().is_some_and(|p| p.recent > count) {
+            return Err(Error::Invalid);
+        }
+        self.context_turns = count;
+        Ok(self)
     }
 
     /// Only trim the model's view. The complete exchanges and receipts stay in storage.
@@ -240,6 +252,9 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
 
     /// Summarize older retained exchanges on demand. No change to transcript retention.
     pub fn with_history_recap(mut self, recap: crate::HistoryRecap) -> Result<Self, Error> {
+        if recap.recent > self.context_turns {
+            return Err(Error::Invalid);
+        }
         if !self.provider.accepts_recap() {
             return Err(Error::Rejected);
         }
@@ -667,9 +682,9 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
 
     fn history(&self, row: &SessionRecord) -> (Vec<TranscriptTurn>, Option<String>) {
         let window = if self.recap.is_some() {
-            CONTEXT_TURNS + 32
+            self.context_turns + 32
         } else {
-            CONTEXT_TURNS
+            self.context_turns
         };
         let mut history: Vec<_> = row
             .turns
@@ -683,7 +698,9 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             .recap
             .as_ref()
             .and_then(|policy| policy.apply(&history, self.max_history_bytes));
-        let count = recap.as_ref().map_or(CONTEXT_TURNS, |(count, _)| *count);
+        let count = recap
+            .as_ref()
+            .map_or(self.context_turns, |(count, _)| *count);
         let mut bytes = 2;
         let keep = history
             .iter()
@@ -848,13 +865,24 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             }))
     }
 
+    /// Forget older content, retaining the newest settled turns, operation
+    /// reservations and cursor. Call only when authorized to change retention.
+    pub fn compact(&self, scope: &Scope, session: &str) -> Result<(), Error> {
+        self.forget(scope, session, self.context_turns)
+    }
+
     pub fn clear(&self, scope: &Scope, session: &str) -> Result<(), Error> {
+        self.forget(scope, session, 0)
+    }
+
+    fn forget(&self, scope: &Scope, session: &str, keep: usize) -> Result<(), Error> {
         let address = scope.key(session)?;
         let mut row = self.current(&address)?;
         if row.active().is_some() {
             return Err(Error::Busy);
         }
-        for turn in &mut row.turns {
+        let cutoff = row.turns.len().saturating_sub(keep);
+        for turn in &mut row.turns[..cutoff] {
             turn.message = String::new();
             if let Some(draft) = &mut turn.steering {
                 draft.opening_hash = [0; 32];

@@ -33,7 +33,10 @@ same receipt. This observer is separate from authentication and authorization.
 
 Messages have an 8 KiB limit. Replies have a 16 KiB limit. A session can admit
 100 turns, including failed and cleared deliveries. A provider receives the
-last eight completed retained exchanges as structured history. Session IDs and
+last eight completed retained exchanges by default. Change the exact history
+count with `with_context_turns(4)` or another value from one through 64.
+Call [compact](../063-turn-composition/recap.md#manual-controls) separately
+to forget older content and keep the latest settled turns. Session IDs and
 operation keys have a 256 byte limit. A new session requires a fresh ID after
 close. A second worker may see `Busy` for an active turn or `Concurrent` after
 losing a conditional write. Inspect before deciding whether to retry.

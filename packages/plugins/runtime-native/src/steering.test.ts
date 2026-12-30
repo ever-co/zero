@@ -67,6 +67,7 @@ it.each(["memory", "sqlite"])("rejects stale drafts across workers and restarts 
   const stale = await host.entered;
   const target = first.transcript().activeTurnId!;
   expect(first.behavior?.steer).toBe(true);
+  await expect(second.compact()).rejects.toThrow("unfinished");
   await expect(second.steer!("wrong", "change", { idempotencyKey: "x" })).rejects.toThrow("matching");
   await expect(second.steer!(target, "denied", { idempotencyKey: "x" })).rejects.toThrow("denied");
   await expect(second.steer!(target, "change", { idempotencyKey: "opening" })).rejects.toThrow("conflict");
@@ -106,6 +107,20 @@ it.each(["memory", "sqlite"])("rejects stale drafts across workers and restarts 
   expect(await saved.recover!(receipts[0]!)).toEqual(replies[1]);
   expect(await saved.steer!(target, cases.edits[0]!, { idempotencyKey: "edit-0" })).toEqual(replies[1]);
   await expect(saved.send("new", { idempotencyKey: "edit-0" })).rejects.toThrow("conflict");
+  const fresh = makeNativeRuntime({
+    async generate() { return answer("recent answer"); },
+    async *stream() {},
+  }, { ...reopened.options, limits: { contextTurns: 1 } });
+  const control = (await fresh.sessions.resumeSession(handle, session.id)).conversation;
+  await control.compact();
+  expect(await saved.recover!(receipts[0]!)).toEqual(replies[1]);
+  const recent = await control.send("recent", { idempotencyKey: "recent" });
+  await control.compact();
+  expect(saved.transcript()).toMatchObject({ cursor: 2, turns: [{ message: "recent" }] });
+  expect(await saved.recover!(recent.receipt!)).toEqual(recent);
+  expect(await saved.recover!(target)).toBeUndefined();
+  expect(await saved.recover!(receipts[0]!)).toBeUndefined();
+  await expect(saved.steer!(target, cases.edits[0]!, { idempotencyKey: "edit-0" })).rejects.toThrow("conflict");
   await saved.clear();
   expect(await saved.recover!(receipts[0]!)).toBeUndefined();
   await expect(saved.steer!(target, cases.edits[0]!, { idempotencyKey: "edit-0" })).rejects.toThrow("conflict");

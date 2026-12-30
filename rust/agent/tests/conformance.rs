@@ -16,6 +16,7 @@ struct Step {
     receipt: Option<String>,
     text: Option<String>,
     turns: Option<usize>,
+    cursor: Option<usize>,
     expect: String,
     calls: usize,
 }
@@ -49,11 +50,27 @@ fn reply_status(reply: Reply, step: &Step, aliases: &mut HashMap<String, String>
     }
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Compaction {
+    keep: usize,
+    steps: Vec<Step>,
+}
+
 fn conformance(store: impl SessionStore) {
-    let vectors: Vec<Step> = serde_json::from_str(include_str!(
+    let original: Vec<Step> = serde_json::from_str(include_str!(
         "../../../docs/specs/062-rust-agent/conversation-v1.json"
     ))
     .unwrap();
+    let compact: Compaction = serde_json::from_str(include_str!(
+        "../../../docs/specs/063-turn-composition/compaction-v1.json"
+    ))
+    .unwrap();
+    let store = run(store, original, None);
+    run(store, compact.steps, Some(compact.keep));
+}
+
+fn run<S: SessionStore>(store: S, vectors: Vec<Step>, keep: Option<usize>) -> S {
     assert!(!vectors.is_empty());
     let calls = AtomicUsize::new(0);
     let agent = |turn: Turn<'_>| {
@@ -64,6 +81,10 @@ fn conformance(store: impl SessionStore) {
         }
     };
     let runtime = Runtime::new(agent, store);
+    let runtime = match keep {
+        Some(n) => runtime.with_context_turns(n).unwrap(),
+        None => runtime,
+    };
     let mut aliases = HashMap::new();
     for (index, step) in vectors.iter().enumerate() {
         let session = step.session.as_str();
@@ -92,8 +113,12 @@ fn conformance(store: impl SessionStore) {
             }
             "inspect" => runtime.inspect(&owner, session).map(|view| {
                 assert_eq!(Some(view.turns.len()), step.turns);
+                if let Some(cursor) = step.cursor {
+                    assert_eq!(view.cursor, cursor);
+                }
                 "inspected"
             }),
+            "compact" => runtime.compact(&owner, session).map(|()| "compacted"),
             "clear" => runtime.clear(&owner, session).map(|()| "cleared"),
             "close" => runtime.close(&owner, session).map(|()| "closed"),
             other => panic!("unknown step {other}"),
@@ -112,6 +137,7 @@ fn conformance(store: impl SessionStore) {
             "calls at step {index}"
         );
     }
+    runtime.into_store()
 }
 
 #[test]
