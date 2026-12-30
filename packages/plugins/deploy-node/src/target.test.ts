@@ -49,6 +49,13 @@ function fakeContext(overrides: Partial<DeployContext> = {}): DeployContext {
 }
 
 describe("NodeDeployTarget", () => {
+  let cwd: string;
+
+  beforeEach(async () => {
+    cwd = await mkdtemp(join(tmpdir(), "ever-deploy-node-"));
+    return () => rm(cwd, { recursive: true, force: true });
+  });
+
   it('exposes the "node" name and a long-running-process tier mapping', () => {
     const t = createNodeDeployTarget();
     expect(t.name).toBe("node");
@@ -62,15 +69,18 @@ describe("NodeDeployTarget", () => {
   });
 
   it("ships and returns a stable, crawlable host URL (NFR-006)", async () => {
-    const t = createNodeDeployTarget({ serveUrl: "https://app.example.com" });
+    const t = createNodeDeployTarget({ cwd, serveUrl: "https://app.example.com" });
     const result = await t.deploy(fakeContext());
+    expect(await readFile(join(cwd, ".output", "public", "index.html"), "utf8")).toBe(
+      "<!doctype html><title>home</title>",
+    );
     expect(result.url).toBe("https://app.example.com");
     expect(result.target).toBe("node");
     expect(result.tierMapping.pipeline).toBe("long-running-process");
   });
 
   it("refuses an artifact not built from the repo alone (FR-013)", async () => {
-    const t = createNodeDeployTarget();
+    const t = createNodeDeployTarget({ cwd });
     const ctx = fakeContext({
       artifact: fakeArtifact({ builtFromRepoOnly: false as unknown as true }),
     });
@@ -79,7 +89,7 @@ describe("NodeDeployTarget", () => {
 
   it("resolves declared secrets by name only (FR-014)", async () => {
     const seen: string[] = [];
-    const t = createNodeDeployTarget();
+    const t = createNodeDeployTarget({ cwd });
     await t.deploy(fakeContext({ secrets: { resolve: async (n) => (seen.push(n), n) } }));
     // The node target declares no secrets, so the resolver is never asked for a literal value.
     expect(seen).toEqual([]);
