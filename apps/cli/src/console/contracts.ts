@@ -102,8 +102,8 @@ export interface SlashDispatch {
    */
   pendingEdits(): ReadonlyArray<RepoEdit>;
   /**
-   * Resolve a render's provenance for `/why <url>` — the grounded facts/skills/data-source lineage,
-   * READ-ONLY by construction (FR-015). Returns a human-readable explanation string. Optional: a
+   * Resolve a render's provenance for `/why [url]`. An empty string selects the last render.
+   * Return a read-only explanation of facts, skills and data sources (FR-015). Optional: a
    * console without a wired provenance reader omits it (the fallback reports none-resolved).
    */
   provenance?(url: string): Promise<string>;

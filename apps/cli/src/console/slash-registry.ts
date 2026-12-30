@@ -245,7 +245,7 @@ async function runInspect(name: string, args: string, ctx: ConsoleContext): Prom
   const dispatch = ctx.dispatch;
 
   if (name === "why") {
-    if (dispatch?.provenance && args.trim().length > 0) {
+    if (dispatch?.provenance) {
       const text = await dispatch.provenance(args.trim());
       return { kind: "why", text };
     }
