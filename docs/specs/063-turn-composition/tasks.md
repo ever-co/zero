@@ -32,3 +32,4 @@
 - [x] T023 Bind the three opt-in execution modes using the public service constructor. Check the installed input schema, foreground and background shapes, both package export maps and an engine-free default entry.
 - [ ] T024 Verify an isolated project build, a program that reads two approved tools, a suspended human decision, a denied call, cancellation and recovery on the selected durable worker before enabling it.
 - [x] T025 Check complete and partial program results, counter bounds, unknown outcomes and failure redaction against the public model-output shape. Keep application-specific data validation in the caller.
+- [ ] T026 Verify the shared program review, child reservation and completion cases on both native hosts. Preserve the optional service adapter's constructor contract.

@@ -42,3 +42,5 @@ The [catalog contract](./catalog.md) defines ranking, authorization, byte ceilin
 ## Optional isolated programs
 
 [Program review](./programs.md) covers an explicit execution mode and child budget (FR-026), reconciliation against a reviewed static inventory (FR-027), a separate service adapter (FR-028) and result validation (FR-029). Both native hosts retain the [scoped catalog](./catalog.md) when a program runtime is unavailable.
+
+[Native program review](./programs.md#fr-030-share-the-review-across-hosts) defines a fixed inventory, per-run child budget and completion checks in TypeScript and Rust (FR-030).

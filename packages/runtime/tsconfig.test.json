@@ -30,6 +30,7 @@
     "test/channel-reply.test.ts",
     "test/channel-seam-notes.test.ts",
     "test/optional-zero-cost.test.ts",
+    "test/programs.test.ts",
     "test/trust-boundary.test.ts",
     "test/auth-fail-closed.test.ts",
     "test/reply-output.test.ts",

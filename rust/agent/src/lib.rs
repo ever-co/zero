@@ -23,6 +23,8 @@ mod interaction;
 pub mod mounts;
 #[cfg(feature = "task-peer")]
 pub mod peer;
+#[cfg(feature = "catalog")]
+pub mod programs;
 mod provider;
 #[cfg(feature = "queues")]
 pub mod queues;

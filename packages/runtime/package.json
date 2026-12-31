@@ -22,6 +22,11 @@
     "./evaluations": {
       "types": "./dist/evaluations.d.ts",
       "default": "./dist/evaluations.js"
+    },
+    "./programs": {
+      "types": "./dist/programs.d.ts",
+      "import": "./dist/programs.js",
+      "default": "./dist/programs.js"
     }
   },
   "files": [
@@ -67,6 +72,11 @@
         "types": "./dist/evaluations.d.ts",
         "import": "./dist/evaluations.js",
         "default": "./dist/evaluations.js"
+      },
+      "./programs": {
+        "types": "./dist/programs.d.ts",
+        "import": "./dist/programs.js",
+        "default": "./dist/programs.js"
       }
     }
   }

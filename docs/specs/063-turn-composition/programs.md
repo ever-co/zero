@@ -55,3 +55,33 @@ Run the [program worker](../../../examples/agent-loopback/README.md#run-the-opti
 4. Cancel a different turn while it waits for input. Verify the turn is cancelled with no pending decision and no answer.
 
 Require the expected number of completed calls and a validated result. An error, a partial call or a missing provider result cannot be projected as a successful answer. Treat process restart and hosted deployment recovery as distinct checks.
+
+## FR-030. Share the review across hosts
+
+The tool review and completion rules are native application contracts. A host may select any execution engine, including a worker in another language. The application never evaluates program source. It sends a request only to an authorized engine that can enforce the reviewed inventory and budget. A host that dispatches the child calls itself can use a separate counter for each program run.
+
+Use `compileProgram` from `@ever-zero/runtime/programs` or `ProgramPolicy::compile` from `ever_zero_agent::programs` with the Rust `catalog` feature. The inputs are the same review object and independently supplied name array. Omit the array in either child-only mode. Bind these flat names to the host's own namespaced tools. A review names a fixed set of eligible operations. It cannot broaden a live grant.
+
+```ts
+const policy = compileProgram(review, inventory)
+const budget = policy.start()
+if (!policy.allows(name) || !await authorize(name, input)) throw new Error("Unavailable")
+if (isChild && !budget.takeChild()) throw new Error("Child budget exhausted")
+```
+
+```rust
+let policy = ProgramPolicy::compile(&review, Some(&inventory))?;
+let mut budget = policy.start();
+if !policy.allows(name) || !authorize(name, input) {
+    return Err(Unavailable);
+}
+if is_child && !budget.take_child() {
+    return Err(Unavailable);
+}
+```
+
+Keep a single budget with the run. Claim a slot after authorization and before dispatch. A failed dispatch still spends its slot. A resumed program needs the same remaining count. These in-process counters do not persist state or coordinate distributed workers. A durable provider must enforce its own equivalent limit across restarts.
+
+The portable receipt has a `result`, an outcome counter object named `calls`, an optional empty `notCompleted` array and no `error` field. The allowed outcomes are `completed`, `failed`, `rejected`, `interrupted` and `abandoned`. Only the first may be nonzero. Require an exact number of completed operations from 0 to 1,024. Use `completedValue` or `completed_value` before applying the application's result schema. The service adapter unwraps its own transport envelope first.
+
+Verify the same review, name and outcome fixtures on both hosts. Include empty inventories, invalid child limits, missing and additional tools, a changed grant, repeated names and partial output. Keep all service SDK imports outside the native hosts.
