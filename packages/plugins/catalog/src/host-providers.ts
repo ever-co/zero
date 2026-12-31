@@ -93,6 +93,8 @@ const providers: readonly HostProvider[] = Object.freeze([
     ts("runtime-native", "SessionEventSource"), rust("events::SessionEventSource")),
   entry("session/hooks", "Session event hooks", "host", "Bind a verified audience, a conditional record store and an idempotent handler.",
     ts("runtime-native", "bindSessionHook"), rust("events::SessionHook::poll")),
+  entry("session/service-follow-up", "Eve completion hook", "host", "Select an authenticated channel in the service project, a fixed message, a turn limit and a live grant to start another turn.",
+    ts("plugin-runtime-eve/hooks", "followUpHook")),
   entry("session/selection", "Private selection inputs", "local", "Bind private records and a deployment ID. Recheck tool access and load only read-only data.",
     ts("runtime-native", "createSelectionCache"), rust("selection::SelectionCache", "catalog")),
   contract("queue/custom", "Host job queue", "Authorize scoped publication and consumption independently. Persist receipts before acknowledging a delivery.",

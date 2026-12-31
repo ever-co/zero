@@ -6,9 +6,9 @@ import { expect, it } from "vitest";
 // These are ownership boundaries, not claims that an operator enabled every module.
 // Keep the application-facing contract in core independent of the selected service.
 const entries = {
-  adapter: ["client", "events"],
+  adapter: ["client", "events", "hooks"],
   project: [".", "client/errors", "sessions", "bundle", "local-dev", "server", "package.json",
-    "agents/auth", "skills", "instructions", "context", "connections", "hooks", "instrumentation",
+    "agents/auth", "skills", "instructions", "context", "connections", "instrumentation",
     "instrumentation/otel", "ai", "models", "models/anthropic", "models/openai"],
   tools: ["tools", ...["approval", "sleep", "no_reply", "agent", "ask_question", "bash", "read_file",
     "write_file", "edit_file", "web_fetch", "web_search", "glob", "grep", "workflow", "agent_router"]

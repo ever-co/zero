@@ -39,6 +39,8 @@
 - [x] T023 Admit a bounded, visibly automated [follow-up](./session-events.md#request-a-follow-up) through ordinary conversation policy in both native hosts. Test authorization, a competing message, two hooks, replay and clearing.
 - [x] T024 Lose a subscriber acknowledgement after reserving a follow-up. Exchange the pending turn and the original hook delivery across TypeScript and Rust. Confirm one approval and one settlement per turn.
 
+- [x] T025 Bind a [service completion hook](./session-events.md#use-a-service-callback) through an optional provider import. Test identity, cancellation, stale context, channel selection, denied access, permission failure and absolute bounds. Run a real local worker and inspect completed turns as two separate readers.
+
 ## Verification boundaries
 
 - T001 covers the shared conversational contract, [private file input](./conversation-input.md), session inspection and two runtime paths. Capability checks remain mandatory for optional controls.

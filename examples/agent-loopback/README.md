@@ -8,6 +8,8 @@ After installing workspace dependencies and building the framework, reserve port
 pnpm --filter @ever-zero-example/agent-loopback start
 ```
 
+A [completion hook](../../docs/specs/059-agent-operations/session-events.md#use-a-service-callback) grants only the synthetic checker one automatic index verification. The second fixture reader can send ordinary messages. The test reopens both sessions and checks their separate turn counts.
+
 The check builds its own service project, opens and resumes a conversation, reads an accepted delivery without resending the message, closes it and requests a separate structured plan. Temporary service output remains in this example's ignored build directories. Run one copy at a time.
 
 The [reading desk scenario](../../docs/specs/059-agent-operations/reading-desk.md) runs 17 requests once with the native runtime and once through the service. Run `cargo test --locked --manifest-path rust/examples/site-agent/Cargo.toml` from the repository root for the Rust implementation. Both hosts check public exports before and after the readers ask private questions.

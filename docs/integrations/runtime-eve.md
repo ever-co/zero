@@ -108,7 +108,15 @@ After installing workspace dependencies and building the framework, run `pnpm --
 
 With immediate run-data expiry a successful end request may retire the journal before the client observes the final event. The adapter treats `session_expired` after an admitted end as terminal. Recovery reads and failed control submissions still report errors.
 
+## Optional completion hook
+
+Use the [inline follow-up adapter](../specs/059-agent-operations/session-events.md#use-a-service-callback) in an authenticated provider project. The entry point `@ever-zero/plugin-runtime-eve/hooks` targets the public hooks API in 1.32.0. Other hosts can enforce the same turn limit with [native follow-ups](../specs/059-agent-operations/session-events.md#request-a-follow-up).
+
 ## Upgrade and verification
+
+A saved workflow can require the version that created it. Check unfinished sessions before retiring that deployment. Keep compatible workers available until work finishes when deployment routing supports it. A new process starting successfully does not confirm that an older workflow can replay.
+
+The adapter converts a `409 session_stranded` from the SDK to `SessionRecoveryRequiredError`. Keep the original receipt and phase. Stop automated redelivery and reconcile prior effects with the operator. A replacement conversation needs a new, authorized request. Do not copy pending answers, old grants or accepted operations into it. A channel address and an explicit session ID have different [provider recovery behavior](https://eve.dev/docs/concepts/execution-model-and-durability#stranded-sessions). A replacement session that identifies a predecessor is ineligible for automatic follow-ups in this adapter.
 
 1. Preserve the agent scope and route prefix. Back up workflow state and drain incompatible callbacks. Verify each integration against the chosen service release.
 2. Run `pnpm --filter @ever-zero/plugin-runtime-eve test` after building dependencies. The installed client uses a deterministic HTTP transport in the offline suite.

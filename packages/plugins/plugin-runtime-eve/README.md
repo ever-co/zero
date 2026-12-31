@@ -71,3 +71,7 @@ Use `@ever-zero/plugin-runtime-eve/embedded` with Eve 1.32 or later for an expli
 ## Private memory
 
 For an optional Eve [memory slot](https://eve.dev/docs/memory), install `@ever-zero/plugin-recall` in the same service. Import `scopedMemory` from `@ever-zero/plugin-runtime-eve/memory`. Each turn uses a current authenticated scope and a host-projected query. [Service bindings](../../../docs/specs/064-scoped-recall/providers.md#bind-a-service-slot) cover the read policy and optional completion and pre-compaction capture. No history is saved automatically by this adapter.
+
+## Optional follow-ups
+
+Use `followUpHook` from `@ever-zero/plugin-runtime-eve/hooks` with Eve 1.32.0 in a selected service project. Bind the authenticated channel, host permission check, fixed message and last permitted turn. The service owns admission. The [follow-up guide](../../../docs/specs/059-agent-operations/session-events.md#use-a-service-callback) covers when the callback skips a proposal and how TypeScript and Rust workers can instead use committed events.

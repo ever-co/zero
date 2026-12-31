@@ -136,3 +136,27 @@ let result = hook.poll(&source, &mut records, may_read_events, |event, key| {
 A successful call returns a normal reply, possibly waiting for input. A superseded or over-budget proposal yields `undefined` or `Ok(None)`. Acknowledging a skipped proposal is safe. Observe a previously admitted turn through the private session view. Do not expect a repeated proposal to return the prior answer. Monitor retries and stop polling on persistent failure.
 
 The label and message together must fit the normal input limit. The internal reservation hash covers byte `0xff`, ASCII `follow-up-v1:` and the lowercase delivery key. The prefix keeps this key separate from ordinary UTF-8 request keys. Use the exact completion event and key supplied together by a trusted handler. They correlate work across workers. They are neither an identity proof nor signed claims. Never accept these fields or write permission from browser input, model output or a remote tool.
+
+## Use a service callback
+
+**FR-018.** A service provider can request the same bounded follow-up in its own lifecycle. Keep provider imports in a separate adapter and bind the callback in the selected application. Forward only a fixed, host-reviewed message after an authenticated, successful root turn on an approved channel. Require a live host decision on the session, principal and turn. Reject missing or ambiguous identity, mixed participants, child or scheduled work, changed turns and invalid limits. Expose no prompt, reply, channel metadata or credentials to the decision. A denied or broken optional check must leave the completed answer intact.
+
+The service owns settlement and later admission. A proposal can be dropped, including when a person speaks first. Never substitute a separate message send after losing a proposal. This binding provides no durable subscription cursor. Choose a journaled worker for recoverable delivery.
+
+For the optional Eve provider use `0 integrations plan host/session/service-follow-up --host typescript`. Install the selected channel in the service project. In a file under `agent/hooks/`, pass the actual channel definition and an authorization function from the application.
+
+```ts
+import { followUpHook } from "@ever-zero/plugin-runtime-eve/hooks";
+import channel from "../channels/eve.js";
+import { mayVerifyIndex } from "../permissions.js";
+
+export default followUpHook({
+  channel, authenticator: "host", throughTurn: 2,
+  message: "Verify the index entries against the approved catalog.",
+  authorize: (request, signal) => mayVerifyIndex(request, signal),
+});
+```
+
+The check receives a session ID, user principal, one-based turn and optional issuer and subject. Bind the tenant and application in the host and verify the current user against that session. Never grant by a display name. The adapter limits the permission check to five seconds and ignores a late grant. Use a short read-only check that respects cancellation. Missing or changed initiators, other participants steering the turn and predecessor sessions are ineligible.
+
+Run `pnpm --filter @ever-zero-example/agent-loopback start` after building the workspace dependencies. This [local service check](../../integrations/runtime-eve.md#optional-completion-hook) runs one allowed and one denied reader with a deterministic model. Both readers can continue manually. Verify routing and permissions separately in each deployment.

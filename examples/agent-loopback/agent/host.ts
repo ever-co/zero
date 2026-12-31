@@ -11,7 +11,7 @@ export const host: AuthFn<Request> = (request) => {
   if (accepts(seed)) {
     return { attributes: {}, authenticator: "host", principalId: "probe", principalType: "service" };
   }
-  for (const principalId of ["reader", "guest", "alice", "bob"]) {
+  for (const principalId of ["reader", "guest", "alice", "bob", "checker", "viewer"]) {
     if (accepts(createHmac("sha256", seed).update(principalId).digest("base64url"))) {
       return { attributes: {}, authenticator: "host", principalId, principalType: "user" };
     }

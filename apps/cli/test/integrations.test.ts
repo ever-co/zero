@@ -100,7 +100,12 @@ it("checks provider inventory without activating unreviewed content or exposing 
 it("keeps all host plans separate from project installers and service setup", async () => {
   const launch = vi.fn(async () => 0);
   const items = listHostProviders();
-  expect(items).toHaveLength(71);
+  expect(items).toHaveLength(72);
+  expect(listHostProviders("session/service-follow-up")[0]?.bindings).toEqual([
+    { host: "typescript", module: "@ever-zero/plugin-runtime-eve/hooks", symbol: "followUpHook" },
+  ]);
+  expect(listHostProviders("session/service-follow-up", { host: "rust" })).toEqual([]);
+  expect(listHostProviders("session/service-follow-up", { local: true })).toEqual([]);
   expect(listHostProviders("session/journal", { local: true })[0]?.bindings).toMatchObject([
     { symbol: "journaledSqliteSessionStore" }, { symbol: "SqliteStore::open_journaled", feature: "sqlite" },
   ]);

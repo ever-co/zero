@@ -48,6 +48,33 @@ const runtime = createEveRuntime(ctx, {
   authorize: async actor => createHmac("sha256", token).update(actor.principal).digest("base64url"),
 });
 const handle = await runtime.boot(ctx);
+async function verifyFollowUp() {
+  const session = await runtime.sessions.openSession(handle);
+  try {
+    const controls = session.conversation!;
+    const accepted = await controls.send("Review the catalog", { idempotencyKey: "review" });
+    assert.equal(accepted.status, "completed");
+    const signal = AbortSignal.timeout(12_000);
+    const allowed = principal() === "checker";
+    for (;;) {
+      const current = await controls.inspect!(signal);
+      if (allowed && current.turns[1]?.status !== "completed") {
+        assert(current.turns.length <= 2);
+        signal.throwIfAborted();
+        await new Promise(resolve => setTimeout(resolve, 100));
+        continue;
+      }
+      assert.equal(current.turns.length, allowed ? 2 : 1);
+      if (allowed) assert.equal(current.turns[1]?.text, "Index verified.");
+      break;
+    }
+    const final = await controls.send("Finish", { idempotencyKey: "finish" });
+    assert.equal(final.status, "completed");
+    const resumed = await runtime.sessions.resumeSession(handle, session.id);
+    assert.equal((await resumed.conversation!.inspect!()).turns.length, allowed ? 3 : 2);
+  } finally { await runtime.sessions.closeSession(session); }
+}
+
 async function verifyPageLayout() {
   const { brief, layout } = JSON.parse(readFileSync(
     new URL("../../../packages/runtime/test/web/grounded-v1.json", import.meta.url), "utf8"));
@@ -302,6 +329,8 @@ async function verifyQuestion() {
 }
 
 try {
+  for (const actor of ["checker", "viewer"]) await reader.run(actor, verifyFollowUp);
+  console.log("Verified a single authorized follow-up and a second reader without the grant.");
   for (const actor of ["guest", "reader"] as const) {
     await reader.run(actor, () => verifyDelegation(actor));
   }
