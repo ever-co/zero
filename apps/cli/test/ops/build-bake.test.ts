@@ -73,6 +73,17 @@ describe("authored Markdown in a local build", () => {
     expect(html).toContain('data-route="/hours"');
     expect(html).not.toContain("/__ever/reload");
     expect(await read("")).toBe(html);
+    const { default: handler } = await import(pathToFileURL(result.bundle!.runtimeBundleRef).href);
+    for (const accept of ["application/json", "text/markdown"]) {
+      const request = (route: string): Promise<Response> =>
+        handler.fetch(new Request("http://ever.local" + route, { headers: { accept } }));
+      const home = await request("/");
+      const article = await request("/hours");
+      const body = await article.text();
+      expect(body).toContain("The reading room opens at noon.");
+      expect(home.headers.get("content-type")).toBe(article.headers.get("content-type"));
+      expect(await home.text()).toBe(body);
+    }
   });
 
   it("keeps an explicit home and escapes authored text without a model", async () => {

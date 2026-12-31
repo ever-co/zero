@@ -228,6 +228,8 @@ export async function runBuild(
     const html = pages.get(first.route);
     if (html !== undefined) {
       pages.set("/", html);
+      const audiences = baked.routeAudiences[first.route];
+      if (audiences) baked.routeAudiences["/"] = audiences;
       ranked.push({ ...first, route: "/" });
     }
   }

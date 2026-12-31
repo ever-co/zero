@@ -165,6 +165,8 @@ opening hours with `0 fact`, run `0 build` and start the generated server
 with `node ever.output/server/index.mjs`. The first page in the route plan
 also serves as the home page if it is plain Markdown and there is no index.
 The extra copy at `/` does not count as another authored route.
+It inherits the original page’s JSON and Markdown mappings when available,
+so a server that supports content negotiation can serve both URLs alike.
 
 This works offline with the default build and `--local-bake`. The Markdown
 renderer escapes raw HTML and leaves out the preview reload script. Pages
