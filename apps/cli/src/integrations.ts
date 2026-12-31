@@ -32,8 +32,8 @@ export function planIntegration(id: string, filter: HostFilter = {}) {
     case "web-template":
       return {
         item, provider: "assistant-ui", action: "scaffold" as const,
-        args: ["dlx", "create-assistant-ui@0.0.109", "-t", "eve", "my-app"],
-        next: "Run the pnpm arguments in a separate web workspace and configure the authenticated session endpoint.",
+        args: ["dlx", "create-assistant-ui@0.0.110", "-t", "eve", "my-app", "--use-pnpm", "--no-skills"],
+        next: "Run the pnpm arguments interactively in a separate web workspace. Verify my-app/package.json exists before configuring the authenticated session endpoint.",
       };
     case "source":
       return {

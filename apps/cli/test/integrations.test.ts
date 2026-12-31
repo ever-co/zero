@@ -23,6 +23,18 @@ it("dispatches every optional entry to a supported setup path", () => {
   expect(() => planIntegration("--overwrite")).toThrow();
 });
 
+it("plans the optional web starter without running setup or installing skills", async () => {
+  const id = "channel/assistant-ui";
+  const launch = vi.fn(async () => 0);
+  expect(planIntegration(id)).toMatchObject({
+    provider: "assistant-ui", action: "scaffold",
+    args: ["dlx", "create-assistant-ui@0.0.110", "-t", "eve", "my-app", "--use-pnpm", "--no-skills"],
+  });
+  expect(await installIntegration(id, "facts", "absent", launch))
+    .toMatchObject({ action: "scaffold", status: "operator-setup" });
+  expect(launch).not.toHaveBeenCalled();
+});
+
 it("requires a separate compatible project, preserves pending setup and never runs unknown inputs", async () => {
   const parent = await mkdtemp(join(tmpdir(), "zero-integration-"));
   const facts = join(parent, "facts");
