@@ -29,7 +29,7 @@
  * `ai`. The core's `StopCondition`/`PrepareStep`/`ToolDef` shapes stay vendor-free (@ever-zero/core).
  */
 
-import { dynamicTool, stepCountIs, hasToolCall, isLoopFinished, jsonSchema } from "ai";
+import { dynamicTool, stepCountIs, hasToolCall, isLoopFinished, jsonSchema, wrapLanguageModel } from "ai";
 import type {
   ToolSet as AiToolSet,
   FlexibleSchema,
@@ -48,6 +48,29 @@ import type {
   ToolDef,
 } from "./tokens.js";
 import { frameToolResultAsData } from "./safety.js";
+
+/** Only the tool selection gets the tool grammar. The answer still uses the original model and schema. */
+export function prepareSelectionStep(done: () => boolean): PrepareStepFunction<AiToolSet> {
+  return ({ model, stepNumber }) => {
+    if (done() || stepNumber > 0) return { toolChoice: "none", activeTools: [] };
+    if (typeof model === "string" || model.specificationVersion !== "v3") {
+      throw new Error("Separate tool selection requires a local v3 model");
+    }
+    return {
+      toolChoice: "required",
+      model: wrapLanguageModel({
+        model,
+        middleware: {
+          specificationVersion: "v3",
+          transformParams: async ({ params }) => {
+            const { responseFormat: _finalSchema, ...selection } = params;
+            return selection;
+          },
+        },
+      }),
+    };
+  };
+}
 
 /** Observable loop event the trace + stream consume (data-model §4). */
 export type LoopEvent =

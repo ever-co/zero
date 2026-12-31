@@ -40,7 +40,6 @@
 import * as http from "node:http";
 import { promises as fs } from "node:fs";
 import * as nodeFs from "node:fs";
-import * as crypto from "node:crypto";
 import * as path from "node:path";
 import type { AgentProvider, Output, StandardSchema, InstructionPreamble } from "@ever-zero/core";
 import {
@@ -61,9 +60,10 @@ import {
 } from "@ever-zero/runtime";
 import { planRoutes, type PlannedRoute } from "./ops/plan.js";
 import { buildDefaultSurfaces, type DefaultSurfaces, type SurfaceFetchHandler as FetchHandler } from "./ops/serve-surfaces.js";
-import { DiskTraceSink } from "./provenance.js";
+import { dataVersionOf, DiskTraceSink, renderSource } from "./provenance.js";
 import type { ChannelsRuntime } from "./channels-runtime.js";
 import type { OutputModeRenderHook } from "./render-targets.js";
+import { PAGE_STYLE, pageLayout } from "./console/page-layout.js";
 
 /** The conventional content roots an Ever Zero repo renders routes from (mirrors ops/plan CONTENT_DIRS). */
 const CONTENT_DIRS = ["content", "pages", "data"] as const;
@@ -124,6 +124,8 @@ export interface DevServer {
 
 /** Options for {@link startDevServer}. */
 export interface DevServerOptions {
+  /** Automatic console preview. An explicit /preview returns undefined and renders the whole site. */
+  readonly consolePages?: () => ReadonlySet<string> | undefined;
   /** The data repo root to render from. */
   readonly cwd: string;
   /** The resolved AgentProvider (offline provider when creds-free). REQUIRED — render needs a model seam. */
@@ -340,13 +342,15 @@ export function planNodeToHtml(node: PlanNodeLike): string {
 }
 
 /** Wrap a lowered body fragment in a minimal HTML document, injecting the live-reload client. */
-export function htmlDocument(route: string, bodyFragment: string, opts?: { liveReload?: boolean }): string {
+export function htmlDocument(route: string, bodyFragment: string, opts?: { liveReload?: boolean; pageTitle?: string }): string {
   const reloadScript = opts?.liveReload === false ? "" : LIVE_RELOAD_CLIENT;
   return (
     `<!doctype html>\n<html lang="en">\n<head>\n` +
     `<meta charset="utf-8">\n` +
     `<meta name="generator" content="ever-dev">\n` +
-    `<title>${escapeHtml(route)} — ever dev</title>\n` +
+    (opts?.pageTitle !== undefined
+      ? `<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${escapeHtml(opts.pageTitle)}</title>\n<style>${PAGE_STYLE}</style>\n`
+      : `<title>${escapeHtml(route)} — ever dev</title>\n`) +
     `</head>\n<body data-route="${escapeHtml(route)}">\n` +
     `<main id="ever-root">${bodyFragment}</main>\n` +
     reloadScript +
@@ -371,18 +375,13 @@ const LIVE_RELOAD_CLIENT =
  * the render would be a structural shell with no body (the BUG 2 root cause). When `dir` is absent
  * (a hand-built route, or a legacy caller), we fall back to `<cwd>/<source>` so behavior is unchanged.
  */
-async function readSource(cwd: string, source: string, dir?: string): Promise<string> {
+async function readSource(cwd: string, source: string, dir?: string): Promise<string | null> {
   const rel = dir ? path.join(dir, source) : source;
   try {
     return await fs.readFile(path.join(cwd, rel), "utf8");
   } catch {
-    return "";
+    return null;
   }
-}
-
-/** A content-hash data version over a route's grounding body (keys the trace + cache, §13.1). */
-function dataVersionOf(body: string): string {
-  return "sha256:" + crypto.createHash("sha256").update(body, "utf8").digest("hex").slice(0, 16);
 }
 
 /**
@@ -427,7 +426,9 @@ export async function renderRoute(
     outputMode?: OutputModeRenderHook | null;
   },
 ): Promise<RenderedRoute> {
-  const body = await readSource(cwd, route.source, route.dir);
+  const source = opts?.traceSink ? await renderSource(cwd, route.dir, route.source) : undefined;
+  const contents = await readSource(cwd, route.source, route.dir);
+  const body = contents ?? "";
   const output: Output = await agent.generate(
     { intent: { kind: "render-route", route: route.route, source: route.source, body } },
     {
@@ -463,7 +464,13 @@ export async function renderRoute(
       : `<p>${escapeHtml(`no plan rendered for ${route.route}`)}</p>`;
   }
   // Persist the render trace so `0 why` can explain this URL's provenance (best-effort, never throws).
-  if (opts?.traceSink) await opts.traceSink.write({ route: route.route, trace: traceForRoute(route, body) });
+  if (opts?.traceSink) {
+    await opts.traceSink.write({
+      route: route.route,
+      trace: traceForRoute(route, body),
+      ...(source && contents !== null ? { source } : {}),
+    });
+  }
   return {
     route: route.route,
     source: route.source,
@@ -524,7 +531,7 @@ const INSTANT_HOME_KIT_VERSION = "ever-dev";
  * scrub-safe label the offline floor grounds on); the index route is marked `nav` so a nav-less repo
  * still has a home. Empty input yields a single synthesized `/` route so the turn always has a home.
  */
-export function declaredSiteMapFromRoutes(planned: readonly PlannedRoute[]): DeclaredSiteMap {
+export function declaredSiteMapFromRoutes(planned: readonly (PlannedRoute | RenderedRoute)[]): DeclaredSiteMap {
   const declared: DeclaredRoute[] =
     planned.length > 0
       ? planned.map((r) => ({ path: r.route, intent: r.source || r.route, nav: r.route === "/" }))
@@ -723,10 +730,47 @@ export async function startDevServer(opts: DevServerOptions): Promise<DevServer>
   // The opt-in output-mode render hook (004/018); null ⇒ the built-in inert lowering (byte-identical).
   const outputMode = opts.outputMode ?? null;
   const renderOpts = { liveReload, traceSink, instructionPreamble, outputMode } as const;
+  // A teaching turn already paid for planning. Render only the pages that actually
+  // landed, without another model call or exposing unrelated data from the project.
+  const renderSite = async (): Promise<RenderedRoute[]> => {
+    const files = opts.consolePages?.();
+    if (!files) return renderAllRoutes(opts.cwd, opts.agent, renderOpts);
+    const pages = [];
+    for (const file of files) {
+      const match = /^content\/([a-z0-9-]+)\.md$/.exec(file);
+      if (!match) continue;
+      const source = file.slice("content/".length);
+      const route = match[1] === "index" ? "/" : "/" + match[1];
+      const dir = "content";
+      const folder = path.join(opts.cwd, dir);
+      try {
+        if (!(await fs.lstat(folder)).isDirectory() || !(await fs.lstat(path.join(folder, source))).isFile()) continue;
+        const markdown = await fs.readFile(path.join(folder, source), "utf8");
+        const title = /^# (.+)/.exec(markdown)?.[1]?.trim() || source;
+        pages.push({ route, source, dir, markdown, title });
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+      }
+    }
+    const links = pages.map(({ route, title }) => ({ route, title: escapeHtml(title) }));
+    return Promise.all(pages.map(async (page) => {
+      const { route, source, markdown, title } = page;
+      await traceSink.write({ route, trace: traceForRoute(page, markdown) });
+      const content = pageLayout(links, route, markdownToInertHtml(markdown));
+      return { route, source, markdown, html: htmlDocument(route, content, { liveReload, pageTitle: title }) };
+    }));
+  };
   let routes: RenderedRoute[];
   let epoch = 0;
 
-  const byRoute = (): Map<string, RenderedRoute> => new Map(routes.map((r) => [r.route, r]));
+  // The listening URL points at /. Keep a lookup alias to the chosen home when there is
+  // no index. The route list, render traces and background work keep their original paths.
+  const byRoute = (homePath = declaredSiteMapFromRoutes(routes).home.path): Map<string, RenderedRoute> => {
+    const map = new Map(routes.map((r) => [r.route, r]));
+    const home = map.get(homePath);
+    if (home && !map.has("/")) map.set("/", home);
+    return map;
+  };
   let routeMap = new Map<string, RenderedRoute>();
 
   // The 030 instant-home tail (enqueued after HOME resolved) — populated only on the opt-in `instantHome`
@@ -751,7 +795,7 @@ export async function startDevServer(opts: DevServerOptions): Promise<DevServer>
       if (r.path === siteMap.home.path) continue;
       routes.push(skeletonRoute(r.path, { liveReload }));
     }
-    routeMap = byRoute();
+    routeMap = byRoute(siteMap.home.path);
 
     // Render ONE planned route (by path) and splice it into the live route map, bumping the reload epoch
     // so an open skeleton page refreshes into the live route. The declared-but-unscanned home falls back
@@ -768,7 +812,8 @@ export async function startDevServer(opts: DevServerOptions): Promise<DevServer>
             markdown: "",
           };
       routes = [...routes.filter((r) => r.route !== path), rendered];
-      routeMap = byRoute();
+      // The order of completed tail renders must not change the preview home.
+      routeMap = byRoute(siteMap.home.path);
       epoch += 1;
       void intent;
       return rendered;
@@ -834,7 +879,7 @@ export async function startDevServer(opts: DevServerOptions): Promise<DevServer>
       });
   } else {
     // DEFAULT (byte-identical to before): render EVERY route up-front (the whole-site render).
-    routes = await renderAllRoutes(opts.cwd, opts.agent, renderOpts);
+    routes = await renderSite();
     routeMap = byRoute();
   }
 
@@ -842,9 +887,8 @@ export async function startDevServer(opts: DevServerOptions): Promise<DevServer>
   // the caller injected its own or passed `null` to keep the historical HTML-only behavior. An empty
   // repo yields an empty surface map, so the default `Accept: text/html` path stays byte-unchanged.
   const autoSurfaces = opts.surfaces === undefined;
-  let surfaces: DefaultSurfaces | null = autoSurfaces
-    ? await buildDefaultSurfaces(opts.cwd)
-    : (opts.surfaces ?? null);
+  const defaultSurfaces = async () => opts.consolePages?.() ? null : buildDefaultSurfaces(opts.cwd);
+  let surfaces: DefaultSurfaces | null = autoSurfaces ? await defaultSurfaces() : (opts.surfaces ?? null);
 
   const server = http.createServer((req, res) => {
     const rawUrl = req.url ?? "/";
@@ -869,7 +913,7 @@ export async function startDevServer(opts: DevServerOptions): Promise<DevServer>
     const mdBaseRoute = hasMdSuffix ? normalized.slice(0, -3) || "/" : normalized;
     const acceptsMarkdown = wantsMarkdown(headerValue(req, "accept"));
     if (hasMdSuffix || acceptsMarkdown) {
-      const mdRoute = routeMap.get(mdBaseRoute) ?? routeMap.get(mdBaseRoute === "/" ? "/" : mdBaseRoute);
+      const mdRoute = routeMap.get(mdBaseRoute);
       if (mdRoute && mdRoute.markdown.length > 0) {
         res.writeHead(200, { "content-type": "text/markdown; charset=utf-8", "cache-control": "no-store" });
         res.end(mdRoute.markdown);
@@ -896,7 +940,7 @@ export async function startDevServer(opts: DevServerOptions): Promise<DevServer>
       }
     }
 
-    const match = routeMap.get(normalized) ?? routeMap.get(url) ?? (normalized === "/" ? undefined : undefined);
+    const match = routeMap.get(normalized) ?? routeMap.get(url);
     if (match) {
       // (b) An existing HTML route — but if the Accept header prefers an agent audience, serve the
       //     SAME grounded fact through the matching agent surface (content negotiation, P7). The
@@ -957,11 +1001,11 @@ export async function startDevServer(opts: DevServerOptions): Promise<DevServer>
   const url = `http://${host === "0.0.0.0" ? "localhost" : host}:${port}`;
 
   const rerender = async (): Promise<number> => {
-    routes = await renderAllRoutes(opts.cwd, opts.agent, { liveReload, traceSink, instructionPreamble, outputMode });
+    routes = await renderSite();
     routeMap = byRoute();
     // Rebuild the auto-derived bi-modal surfaces too, so a newly added collection/page is reflected on
     // the agent surfaces after a live-reload (an injected or disabled `surfaces` is left untouched).
-    if (autoSurfaces) surfaces = await buildDefaultSurfaces(opts.cwd);
+    if (autoSurfaces) surfaces = await defaultSurfaces();
     epoch += 1;
     return epoch;
   };
@@ -977,7 +1021,8 @@ export async function startDevServer(opts: DevServerOptions): Promise<DevServer>
         const w = nodeFs.watch(abs, { recursive: true }, () => {
           if (debounce) clearTimeout(debounce);
           debounce = setTimeout(() => {
-            void rerender();
+            // A transient read or renderer failure must not terminate the live console.
+            void rerender().catch(() => {});
           }, 50);
         });
         watchers.push(w);

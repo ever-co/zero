@@ -20,8 +20,10 @@ import React from "react";
 import { render, type RenderOptions, type Instance } from "ink";
 import * as nodeFs from "node:fs";
 import * as path from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import type { AgentProvider } from "@ever-zero/core";
 import { App, type PendingConfirm } from "./app.js";
+import { pageDiff } from "./create-page.js";
 import { newSession, SessionStore } from "./session.js";
 import { AllowRuleStore } from "./allow-rule-store.js";
 import { createSlashRegistry, runSlash, type SlashRegistry } from "./slash-registry.js";
@@ -59,7 +61,7 @@ import type {
   UndoResult,
 } from "./contracts.js";
 import { FiveModeGate } from "./permission/modes.js";
-import { explainUrl } from "../provenance.js";
+import { explainRender } from "./explain-render.js";
 import type { ConsoleHook, McpPromptCommand } from "./contracts-v2.js";
 import type { StopCondition } from "@ever-zero/core";
 
@@ -181,7 +183,7 @@ export interface ConsoleHandle {
   submit(input: UserInput, opts?: SubmitOptions): Promise<TurnResult>;
   /**
    * Route a RAW typed line (what a keystroke buffer produces) through the registry: a `/name args`
-   * line parses to a slash `UserInput`, anything else is a free-text prompt. This is exactly what the
+   * line runs the command or displays guidance. Other lines are free-text prompts. This is what the
    * Ink input line calls on Enter; exposed so a test can assert a typed line routes to `submit`.
    */
   submitLine(line: string, opts?: SubmitOptions): Promise<TurnResult>;
@@ -243,7 +245,7 @@ export interface ConsoleHandle {
 export function launchConsole(opts: LaunchOptions): ConsoleHandle {
   const session = newSession(opts.repoRoot, opts.branch ?? "main");
   const slash = createSlashRegistry();
-  const tools = new ToolHost();
+  const tools = new ToolHost({ prepareEdit });
   const store = new SessionStore(opts.repoRoot);
   // FR-008: SEED the gate + the session with the PER-REPO allow-rules the operator standing-approved in
   // a PRIOR session (loaded by the caller from `.ever/allow-rules.json` via {@link AllowRuleStore}). A
@@ -301,8 +303,8 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
             ? // Newline-separated so the hint reads as a tidy list (Ink renders `\n` as line breaks),
               // not one wall of text. Surfaces the zero-config local path (the auto-detect offer) first.
               "Running OFFLINE — deterministic echo, no model. Replies are placeholders.\n" +
-              "Have a local model already? Restart `0` and it will offer to use a running Ollama/vLLM/LM Studio,\n" +
-              "or an installed Claude Code / Codex CLI — no API key needed.\n" +
+              "If you forced offline mode, unset EVER_AGENT_OFFLINE before restarting `0`.\n" +
+              "If no provider or model is configured, `0` can offer to connect a local server or CLI.\n" +
               "Otherwise, to connect a hosted model:\n" +
               "  1) `0 add openrouter`\n" +
               "  2) set OPENROUTER_API_KEY in your environment\n" +
@@ -342,12 +344,7 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
   let footerSnapshot: FooterState = initialFooterState;
   let pendingSnapshot: PendingConfirm | null = null;
 
-  // The reviewable DATA edits this session has produced — what a parsed `/diff`·`/undo`·`/review`
-  // slash reads (read-only). An approved prompt-mode write records the edit it granted here, so the
-  // inspect slashes report REAL session edits, not a placeholder (the "review the page, not the patch"
-  // surface, §70.2). Newest last. Each entry also carries the PRE-IMAGE bytes captured at approval time
-  // (the file's content before the write) so a real `/undo` can restore them — `null` when the edit
-  // CREATED the file (undo then deletes it). CR-7.
+  // Only edits that the tool successfully applied belong in /diff, /review and /undo.
   interface AppliedEdit {
     readonly edit: RepoEdit;
     /** Absolute path of the touched data file (resolved from `edit.path` under the repo root). */
@@ -364,6 +361,10 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
   // The lazily-started local dev server backing `/preview` (CR-1/CR-2). Kept on a closure var so a
   // second `/preview` reuses the running instance (double-start guard) and `unmount` can close it.
   let devServer: DevServer | null = null;
+  const createdPages = new Set<string>();
+  let newPagesOnly = false;
+  let closed = false;
+  const activeTurns = new Set<ToolContext>();
 
   // The real rewind planes + checkpoint store (CR-3). The DEFAULT data plane snapshots the working tree
   // SYNCHRONOUSLY at turn start (via `WorkingTreeSnapshotStore`) so it captures the exact pre-turn bytes
@@ -386,7 +387,8 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
   let lastCheckpointId: string | null = null;
   let captureSeq = 0;
 
-  const toolCtxFor = (): ToolContext => ({
+  const toolCtxFor = (input: UserInput): ToolContext => ({
+    ...(input.kind === "prompt" ? { isPromptExcerpt: (copy: string) => input.text.includes(copy) } : {}),
     sessionId: session.id,
     mode: session.mode,
     repoRoot: session.repo.root,
@@ -464,26 +466,21 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
 
   const instance: Instance = render(React.createElement(ConsoleRoot), opts.render);
 
-  /** Convert a typed line into the structured `UserInput` the turn loop runs (slash vs free text). */
-  function parseLine(line: string): UserInput {
-    const trimmed = line.trim();
-    if (trimmed.startsWith("/")) {
-      const parsed = slash.parse(trimmed);
-      if (parsed.ok) return { kind: "slash", name: parsed.name, args: parsed.args };
-      // A malformed slash line is surfaced as a prompt carrying the registry's guidance — it never
-      // silently vanishes (slash-command.ts: reject with guidance, never fall through silently).
-      return { kind: "prompt", text: trimmed };
-    }
-    return { kind: "prompt", text: trimmed };
+  /** Show a command error locally, without echoing arguments or starting an agent turn. */
+  function slashGuidance(reason: string): TurnResult {
+    const at = new Date().toISOString();
+    const entries: TranscriptEntry[] = [{ turnId: `slash-${Date.now()}`, role: "system", content: reason, at }];
+    pushEntries([{ role: "system", content: reason }]);
+    return { text: reason, entries, finalReached: false };
   }
 
-  /** Append a turn's transcript entries into the live render-state container (re-renders). */
-  function appendTurn(result: TurnResult): void {
-    const mapped = result.entries.map((entry: TranscriptEntry) => ({
-      role: entry.role,
-      content: entry.content,
-    }));
-    if (mapped.length > 0) pushEntries(mapped);
+  /** Show the changing end of the plan in the existing live step. Keep the footer in view. */
+  function showLiveStep(text: string): void {
+    const line = stripVTControlCharacters(text).replace(/[\p{Cc}\s]+/gu, " ").trim();
+    if (!line) return;
+    // Sample at most 320 UTF-16 units to keep the last 160 complete code points.
+    const tail = Array.from(line.slice(-320)).slice(-160).join("");
+    setLiveStep(tail.length < line.length ? "…" + tail : line);
   }
 
   /**
@@ -499,6 +496,8 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
     // (so it adds no timing change to the keystroke-driven render path) and serialized so overlapping
     // turns never interleave their commits. A later `/rewind` awaits the in-flight capture first.
     beginCheckpoint();
+    const toolCtx = toolCtxFor(input);
+    activeTurns.add(toolCtx);
     setLiveStep("thinking…");
     setInputActive(false);
     try {
@@ -511,23 +510,18 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
       // `requestConfirm` path the handle exposes. Approving grants a standing allow-rule for the edit,
       // so the turn loop re-runs the cleared call and the tool actually runs (no programmatic-only UX).
       const result = await runTurn(opts.agent, session.id, input, {
+        onEntry: ({ role, content }) => pushEntries([{ role, content }]),
+        onLiveStep: showLiveStep,
         host: tools,
-        toolCtx: toolCtxFor(),
+        toolCtx,
         confirmGate: async ({ tool, edit }) => {
-          // Capture the file's PRE-IMAGE bytes BEFORE the approved write re-runs (CR-7), so a later
-          // `/undo` can restore exactly what was there (or delete a file this write creates). Read it
-          // now — the turn loop re-runs the gated tool (the actual write) only AFTER this resolves true.
-          const preImage = readPreImageSync(edit.path);
-          const approved = await requestConfirm(`${edit.path} (${edit.target})`, grantFor(tool, edit));
-          // An APPROVED write is a real session edit — record it (with its pre-image) so
-          // `/diff`·`/undo`·`/review` read it and `/undo` can really revert it (CR-7).
-          if (approved) editsLog.push({ edit, absPath: path.join(session.repo.root, edit.path), preImage });
-          return approved;
+          const description = tool === "create-page"
+            ? `${edit.path} (content, start local preview)\n${edit.diff.trimEnd()}`
+            : `${edit.path} (${edit.target})`;
+          return requestConfirm(description, grantFor(tool, edit));
         },
         ...(submitOpts.stopWhen !== undefined ? { stopWhen: submitOpts.stopWhen } : {}),
       });
-      // Append the produced entries to the live transcript so the Ink tree re-renders (FR-003).
-      appendTurn(result);
       // Accumulate the turn's REAL token/cost usage so the footer's spend updates per turn (NFR-007).
       // `result.usage.totalTokens` is the adapter's reported count (provider-ai-sdk `usage.totalTokens`,
       // agent.ts `#finish`) when present, else a deterministic token estimate over the projected text —
@@ -543,7 +537,8 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
       return result;
     } finally {
       setLiveStep(null);
-      setInputActive(true);
+      activeTurns.delete(toolCtx);
+      setInputActive(activeTurns.size === 0);
     }
   }
 
@@ -554,14 +549,22 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
    * teach/direct/operate) or the live read seam (for inspect) through {@link slashDispatch}; either way
    * `submit` returns a `TurnResult` and appends the outcome to the transcript so the surface re-renders.
    */
-  async function submit(input: UserInput, submitOpts: SubmitOptions = {}): Promise<TurnResult> {
+  async function submit(input: UserInput | string, submitOpts: SubmitOptions = {}): Promise<TurnResult> {
     if (opts.agent === null && submitOpts.throwWhenNoAgent === true) {
       // Opt-in historical behavior: a caller that prefers a hard error over a degraded turn.
       throw new Error(NO_AGENT_NOTICE);
     }
-    // A slash that resolves to a registered command runs THROUGH its `run` handler (real dispatch).
-    if (input.kind === "slash" && slash.has(input.name)) {
-      return dispatchSlash(input, submitOpts);
+    if (typeof input === "string") {
+      const line = input.trim();
+      if (line.startsWith("/")) return dispatchSlash(line);
+      return runAgentTurn({ kind: "prompt", text: line }, submitOpts);
+    }
+    if (input.kind === "slash") {
+      // A structured name must not be reinterpreted as a different command plus arguments.
+      if (/\s/.test(input.name)) {
+        return slashGuidance("invalid command name — run /help to list commands");
+      }
+      return dispatchSlash(`/${input.name}${input.args ? ` ${input.args}` : ""}`);
     }
     return runAgentTurn(input, submitOpts);
   }
@@ -573,8 +576,7 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
    * {@link InspectionResult} we render as a user+system pair in the transcript (read-only). The
    * returned `TurnResult` mirrors the public shape so the keystroke loop and a test see the same.
    */
-  async function dispatchSlash(input: UserInput & { kind: "slash" }, submitOpts: SubmitOptions): Promise<TurnResult> {
-    const line = `/${input.name}${input.args ? ` ${input.args}` : ""}`;
+  async function dispatchSlash(line: string): Promise<TurnResult> {
     // An OPERATE SEAM (`/preview`·`/deploy`·`/rewind`, CR-1/CR-2/CR-3) can throw a real operational
     // error (an unknown checkpoint, a no-target deploy, a no-agent preview). Surface it HONESTLY as a
     // user+system transcript pair rather than rejecting the whole submit — the console keeps running
@@ -592,13 +594,7 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
       pushEntries(entries.map((e) => ({ role: e.role, content: e.content })));
       return { text: message, entries, finalReached: false };
     }
-    if (!run.ok) {
-      // Shouldn't happen (we checked has()), but surface the guidance honestly rather than crash.
-      const at = new Date().toISOString();
-      const entries: TranscriptEntry[] = [{ turnId: `slash-${Date.now()}`, role: "system", content: run.reason, at }];
-      pushEntries(entries.map((e) => ({ role: e.role, content: e.content })));
-      return { text: run.reason, entries, finalReached: false };
-    }
+    if (!run.ok) return slashGuidance(run.reason);
     if ("status" in run.result) {
       const turn = run.result as Turn;
       // OPERATE SEAM (CR-1/CR-2/CR-3): a `/preview`·`/deploy`·`/rewind` Turn carries a structural
@@ -637,7 +633,6 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
     }
     // An InspectionResult (read-only): echo the user slash + render the inspection as a system line.
     const inspection = run.result as InspectionResult;
-    void submitOpts; // inspect reads ignore turn budget; kept for signature parity.
     const turnId = `slash-${Date.now()}`;
     const at = new Date().toISOString();
     const entries: TranscriptEntry[] = [
@@ -649,7 +644,7 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
   }
 
   async function submitLine(line: string, submitOpts: SubmitOptions = {}): Promise<TurnResult> {
-    return submit(parseLine(line), submitOpts);
+    return submit(line, submitOpts);
   }
 
   /**
@@ -687,23 +682,7 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
         at: "",
       })),
     pendingEdits: () => editsLog.map((e) => e.edit),
-    provenance: async (url: string): Promise<string> => {
-      // READ-ONLY provenance for `/why <url>` — the same on-disk trace read `0 why` performs (FR-015).
-      const prov = await explainUrl(session.repo.root, url);
-      if (!prov.found) {
-        // `explainUrl` returns `emptyProvenance` when not found, which ALWAYS sets `note` — so the
-        // `?? <fallback>` arm is defense-in-depth against a future not-found shape that omits the note.
-        /* v8 ignore next — defensive: emptyProvenance always sets `note`, so the `??` fallback is unreachable. */
-        return prov.note ?? `no render trace found for ${url} — render it first, then /why.`;
-      }
-      const facts = prov.facts.length > 0 ? prov.facts.join(", ") : "(none)";
-      const skills = prov.skills.length > 0 ? prov.skills.join(", ") : "(none)";
-      const sources = prov.dataSources.length > 0 ? prov.dataSources.join(", ") : "(none)";
-      return (
-        `why ${prov.url} — facts: ${facts} · skills: ${skills} · data: ${sources} · ` +
-        `data@${prov.triple.dataVersion ?? "?"} model@${prov.triple.modelVersion ?? "?"} kit@${prov.triple.kitVersion ?? "?"}`
-      );
-    },
+    provenance: (url: string) => explainRender(session.repo.root, url),
     usage: () => ({ tokens: footerSnapshot.tokens, costUsd: footerSnapshot.costUsd }),
     // `/preview` (CR-1/CR-2): lazily start the REAL local dev server (or the injected seam), surface
     // its URL in the footer, and return it. A second call reuses the running instance (double-start
@@ -757,6 +736,12 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
     undo: async (): Promise<UndoResult> => {
       const last = editsLog[editsLog.length - 1];
       if (last === undefined) return { status: "nothing" };
+      if (createdPages.has(last.edit.path)) {
+        const current = readPreImageSync(last.edit.path);
+        if (!current?.endsWith("\n") || pageDiff(last.edit.path, current) !== last.edit.diff) {
+          return { status: "refused", reason: "The page changed after creation." };
+        }
+      }
       // The INVERSE edit the gate evaluates: restoring `last.edit.path` to its pre-image is a write to
       // the SAME data target — so the active mode + allow-rules decide whether it may land, exactly as
       // for a forward write. A code-shaped path could never have been logged (the host rejects it), but
@@ -770,9 +755,7 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
       try {
         gate.assertNotCode(inverse);
         // The inverse targets `last.edit.path`, and a code-shaped edit can NEVER have been logged: the
-        // forward write went through `ToolHost.guard`, whose `assertNotCode` THROWS on a code path before
-        // the confirm gate (the only place `editsLog.push` runs) is ever reached. So this re-assertion is
-        // pure defense-in-depth (Principle 1) — no real input can make `assertNotCode(inverse)` throw here.
+        // host validates the actual edit before recording it.
         /* v8 ignore next 3 — defensive: a code-shaped edit can never reach editsLog (host.guard rejects it first). */
       } catch (err) {
         return { status: "refused", reason: (err as Error).message };
@@ -793,6 +776,10 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
         await nodeFs.promises.writeFile(last.absPath, last.preImage, "utf8");
       }
       editsLog.pop();
+      if (createdPages.delete(last.edit.path) && newPagesOnly && devServer) {
+        await devServer.rerender();
+        setFooterState({ ...footerSnapshot, previewUrl: null });
+      }
       return { status: "reverted", edit: last.edit };
     },
   };
@@ -844,17 +831,34 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
     }
   }
 
-  /**
-   * Read the current bytes of a data file (resolved under the repo root) BEFORE an approved write
-   * re-runs (CR-7), so a later `/undo` can restore them. Returns `null` when the file does not exist
-   * yet (the write CREATES it — undo then deletes it). Best-effort + synchronous so it adds no async
-   * hop to the confirm path; an unreadable file is treated as absent (undo deletes).
-   */
+  // Snapshot before the write, but only record an edit the host reports as applied.
+  function prepareEdit(tool: ConsoleTool, proposed: RepoEdit, ctx: ToolContext) {
+    // The host also accepts independent calls, even while the console is waiting for a turn.
+    if (closed || !activeTurns.has(ctx)) return undefined;
+    const newPage = tool.source === "builtin" && tool.name === "create-page";
+    const preImage = newPage ? null : readPreImageSync(proposed.path);
+    return async (edit: RepoEdit): Promise<void> => {
+      editsLog.push({ edit, absPath: path.join(session.repo.root, edit.path), preImage });
+      if (!newPage || closed) return;
+      createdPages.add(edit.path);
+      try {
+        const url = await startPreview(true);
+        const slug = edit.path.slice("content/".length, -".md".length);
+        const target = devServer && slug !== "index" ? url + "/" + slug : url;
+        if (!closed) setFooterState(withPreviewUrl(footerSnapshot, target));
+      } catch {
+        // The write succeeded. Retrying it would now conflict with the created page.
+        if (!closed) pushEntries([{ role: "system", content: "Page saved. Run /preview to retry the preview." }]);
+      }
+    };
+  }
+
   function readPreImageSync(relPath: string): string | null {
     try {
       return nodeFs.readFileSync(path.join(session.repo.root, relPath), "utf8");
-    } catch {
-      return null;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+      throw error;
     }
   }
 
@@ -864,13 +868,35 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
    * the data repo + the resolved agent — the SAME seam `0 dev` drives. A second call returns the
    * already-running URL (double-start guard).
    */
-  async function startPreview(): Promise<string> {
+  async function startPreview(automatic = false): Promise<string> {
     if (opts.preview !== undefined) return (await opts.preview()).url;
-    if (devServer !== null) return devServer.url;
+    if (devServer !== null) {
+      // Reuse the port. An explicit /preview promotes the local pages to the regular site render.
+      if (newPagesOnly || automatic) {
+        const previous = newPagesOnly;
+        if (!automatic) newPagesOnly = false;
+        try {
+          await devServer.rerender();
+        } catch (error) {
+          newPagesOnly = previous;
+          throw error;
+        }
+      }
+      return devServer.url;
+    }
     if (opts.agent === null) {
       throw new Error(NO_AGENT_NOTICE);
     }
-    devServer = await startDevServer({ cwd: session.repo.root, agent: opts.agent, port: 0 });
+    newPagesOnly = automatic;
+    const server = await startDevServer({
+      cwd: session.repo.root, agent: opts.agent, port: 0,
+      consolePages: () => newPagesOnly ? createdPages : undefined,
+    });
+    if (closed) {
+      await server.close();
+      throw new Error("Console closed");
+    }
+    devServer = server;
     return devServer.url;
   }
 
@@ -881,6 +907,8 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
   // terminal is handed back. Idempotent + never throws. This is the ONLY exit path now that Ink's own
   // Ctrl-C handler is disabled (exitOnCtrlC:false).
   function exitConsole(): void {
+    closed = true;
+    resolveConfirm(false);
     if (devServer !== null) void devServer.close().catch(() => {});
     instance.unmount();
   }
@@ -923,12 +951,14 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
    * {@link ConsoleHandle.resolveConfirm}; the Ink `<Confirm/>` line reads y/n to drive it.
    */
   function requestConfirm(description: string, grant: AllowRule): Promise<boolean> {
+    if (closed) return Promise.resolve(false);
     return new Promise<boolean>((resolve) => {
       const pending: PendingConfirm = {
         description,
+        approvalHint: `y also allows future writes ${allowRuleStore ? "in this repo across sessions" : "in this session"}\nMatching pattern: ${grant.pattern}`,
         onDecide: (approved: boolean) => {
           setPending(null);
-          setInputActive(true);
+          setInputActive(activeTurns.size === 0);
           if (approved) {
             const rules = [...tools.getAllowRules(), grant];
             tools.setAllowRules(rules);
@@ -973,12 +1003,7 @@ export function launchConsole(opts: LaunchOptions): ConsoleHandle {
     pendingConfirm: () => pendingSnapshot,
     resolveConfirm,
     requestConfirm,
-    unmount: () => {
-      // Close the lazily-started `/preview` dev server (CR-1) so a launch never leaks a bound port on
-      // teardown; best-effort (idempotent close, never throws on an already-closed server).
-      if (devServer !== null) void devServer.close().catch(() => {});
-      instance.unmount();
-    },
+    unmount: exitConsole,
   };
 }
 

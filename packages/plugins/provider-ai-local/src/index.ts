@@ -24,6 +24,7 @@ import type { ProviderRegistration, PluginContext } from "@ever-zero/plugin";
 import {
   AgentProviderRef,
   MaybeOfflineAgent,
+  modelFieldToString,
   resolveCustomGateway,
   type MaybeOfflineDeps,
   type AgentMode,
@@ -84,16 +85,30 @@ function denyingSecret(name: string): SecretHandle {
  * which POSTs the wrong wire shape at the local base URL, so every real local call would fail
  * `gateway-exhausted`. Selecting the OpenAI-compatible client (`createOpenAICompatible`) sends the
  * request in the shape the local server actually speaks; the model slug (e.g. `ollama/llama3.1`) is
- * forwarded verbatim as the request `model` field.
+ * forwarded verbatim by default. Some servers accept only the exact configured name.
  */
-export function localGatewayFactory(baseURL: string): (config: AgentConfig, apiKey?: string) => ResolvedGateway {
-  return (config, apiKey) =>
-    resolveCustomGateway(config, {
+export function localGatewayFactory(baseURL: string): (
+  config: AgentConfig & Pick<LocalAgentConfig, "modelIdFormat">,
+  apiKey?: string,
+) => ResolvedGateway {
+  return (config, apiKey) => {
+    const gateway = resolveCustomGateway(config, {
       baseURL,
       protocol: "openai-compatible",
       name: "local",
       ...(apiKey !== undefined ? { apiKey } : {}),
     });
+    if (config.modelIdFormat !== "name") return gateway;
+
+    // Keep the chain qualified for failover and reporting. Map only configured IDs so
+    // that names containing slashes survive and independent step overrides pass through.
+    const names = new Map<string, string>();
+    for (const field of [config.model, ...(config.routing?.fallbacks ?? [])]) {
+      const id = modelFieldToString(field);
+      if (!names.has(id)) names.set(id, field.name);
+    }
+    return { ...gateway, model: (id) => gateway.model(names.get(id) ?? id) };
+  };
 }
 
 /**
@@ -123,6 +138,9 @@ export function localDepsFromContext(ctx: LocalAgentBootContext): MaybeOfflineDe
     config,
     secret,
     gatewayFactory: localGatewayFactory(config.baseURL),
+    ...(typeof process !== "undefined" && process.env?.EVER_LOCAL_AI_TOOL_MODE === "separate"
+      ? { separateToolSelection: true }
+      : {}),
     mode: resolveLocalMode(ctx),
     ...(startSpan ? { startSpan } : {}),
     ...(ctx.gate ? { gate: ctx.gate } : {}),
@@ -143,7 +161,7 @@ export const agentProvider: ProviderRegistration = {
 
 /**
  * The plugin value the kernel discovers + loads. `provides` the AgentProvider token; the manifest
- * `needs` (loopback network host only, NO secrets) is declared in package.json `ever`.
+ * `needs` (loopback hosts and one optional named credential) is declared in package.json `ever`.
  */
 export const plugin = definePlugin({
   name: PLUGIN_NAME,

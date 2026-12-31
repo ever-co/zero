@@ -78,6 +78,15 @@ export async function installPluginPackage(
   const doc = await readEverYml(cwd);
   const next = withPlugin(doc, pkg);
   await writeEverYml(cwd, next);
+  const outcome = await installResolvedPlugin(cwd, pkg);
+  return { ...outcome, plugins: pluginsListOf(next) };
+}
+
+/** Install without changing ever.yml. Startup offers only select a provider after installation. */
+export async function installResolvedPlugin(
+  cwd: string,
+  pkg: string,
+): Promise<Omit<PluginInstallOutcome, "plugins">> {
   // Root the install at THIS project so the package lands in `cwd/node_modules` where the kernel
   // discovers it — never silently into an ancestor's node_modules (which the kernel never scans).
   const manifestCreated = await ensureLocalInstallRoot(cwd);
@@ -85,6 +94,5 @@ export async function installPluginPackage(
   const install = await runPackageManager(cwd, pm, "install", pkg, undefined, {
     captureStderr: true,
   });
-  // Report the installed list through the ONE reader (053: `plugins:` may be the map form).
-  return { package: pkg, plugins: pluginsListOf(next), install, ok: install.status !== "failed", manifestCreated };
+  return { package: pkg, install, ok: install.status !== "failed", manifestCreated };
 }

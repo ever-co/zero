@@ -87,7 +87,15 @@ export function projectPartialText(patch: unknown): string {
   const p = patch as Record<string, unknown>;
 
   if ("partialPlan" in p) {
-    return collectPlanText(p["partialPlan"]).join("\n");
+    // Providers send either the node itself or an Output containing it. In the
+    // latter case only the plan carries copy. Ignore the schema and metadata.
+    const snapshot = p["partialPlan"];
+    if (snapshot !== null && typeof snapshot === "object" && "plan" in snapshot && !("type" in snapshot)) {
+      const { plan } = snapshot;
+      if (plan === null || typeof plan !== "object" || Array.isArray(plan)) return "";
+      return collectPlanText(plan).join("\n");
+    }
+    return collectPlanText(snapshot).join("\n");
   }
   if ("toolCall" in p && p["toolCall"] !== null && typeof p["toolCall"] === "object") {
     const call = p["toolCall"] as { tool?: unknown; args?: unknown };

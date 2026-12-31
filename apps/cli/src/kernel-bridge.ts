@@ -63,7 +63,8 @@ import { genericPluginOptionsFromEverYml } from "./config/plugin-options.js";
 import { flueSelectionFromEverYml } from "./config/runtime.js";
 import { resolveWithProfile } from "./console/profiles/resolve.js";
 import type { Profile } from "./console/contracts-v2.js";
-import { makeOfflineAgent } from "./offline-agent.js";
+import { makeOfflineAgent, OfflineAgent } from "./offline-agent.js";
+import { localAgentForBoot } from "./config/local-agent.js";
 
 /** The sockets a command resolves through the kernel (cli-command.ts §43-52). */
 export interface CommandContext {
@@ -573,12 +574,14 @@ async function bootKernel(
     ...flue.selection.secrets,
   };
   delete mergedSecretRefs["provider"];
+  const localAgent = localAgentForBoot(config);
   const baseSelection = {
     ...projected.selection,
     extensions,
     providers: {
       ...projected.selection.providers,
       ...flue.selection.providers,
+      ...(localAgent ? { agent: localAgent.provider } : {}),
       ...(secretsProviderSelection !== undefined ? { secrets: secretsProviderSelection } : {}),
       // 055: the OPTIONAL top-level `runner:` durable-backend selection — the `providers.runner`
       // LAYER (resolve-durable's RUNNER_SELECTION_LAYER). ABSENT ⇒ no layer ⇒ the kernel binds the
@@ -665,7 +668,7 @@ async function bootKernel(
   if (hostedSecrets.bundled !== undefined && !discovered.some((d) => d.name === EVER_ONE_SECRETS_PACKAGE)) {
     discovered.push(hostedSecrets.bundled);
   }
-  const resolved = await kernel.boot(discovered);
+  const resolved = await kernel.boot(localAgent ? discovered.map(localAgent.bind) : discovered);
   // Surface the 047 SEC disclosure present/missing findings computed by the opt-in framework wiring so
   // `0 compliance show` can REPORT them at boot (FR-007). Empty when SEC is not selected (additive).
   return { resolved, disclosureFindings: governanceWiring?.disclosureFindings ?? [] };
@@ -1198,10 +1201,9 @@ export async function makeContext(opts: BootOptions): Promise<CommandContext> {
   // zero-config checkout, or a boot that bound no agent plugin), bind the deterministic creds-free
   // floor so `ctx.agent` is NEVER null inside an Ever Zero repo. This is what makes the entire teaching family
   // (fact/correct/forget, prefer/always/never/tone, learn, loop, replay, migrate, review, connect) work
-  // OUT OF BOX with no model configured. A real provider, when one IS bound, is used UNCHANGED — the
-  // floor is reached ONLY when nothing else resolved (strictly additive).
-  const agentOffline = agent === null;
-  if (agentOffline) agent = makeOfflineAgent();
+  // OUT OF BOX with no model configured. An explicitly offline local provider can bind this same floor.
+  const agentOffline = agent === null || agent instanceof OfflineAgent;
+  if (agent === null) agent = makeOfflineAgent();
 
   // 045 FR-004: recognize an OPT-IN compatibility repo on boot (gated on the `extensions:` selection)
   // and fold its recognized concept locations into the live consumers — its instruction SOURCES flow

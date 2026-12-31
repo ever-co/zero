@@ -14,7 +14,7 @@ import { mkdtemp, mkdir, writeFile, readFile, readdir, stat, rm } from "node:fs/
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { createHash } from "node:crypto";
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 import { runScaffolder } from "../src/scaffolder.js";
 import { initInPlace } from "../src/onramp/index.js";
@@ -67,6 +67,56 @@ beforeEach(async () => {
 
 afterEach(async () => {
   await rm(workdir, { recursive: true, force: true });
+});
+
+describe("create-only onboarding (FR-033)", () => {
+  it("reports an existing seed file before creating Git metadata or project files", async () => {
+    const git = fakeGit();
+    const init = vi.spyOn(git, "init");
+    await mkdir(join(workdir, "about"));
+    const existing = join(workdir, "about", "index.md");
+    await writeFile(existing, "# Our story");
+
+    await expect(runScaffolder({
+      inputs: {
+        name: "acme", seed: { kind: "prompt", intent: "New story" },
+        gitHost: "generic", modelServing: "hosted",
+      },
+      targetDir: workdir,
+      git,
+    })).rejects.toThrow(/Refusing to overwrite.*about[\\/]index\.md/i);
+
+    expect(init).not.toHaveBeenCalled();
+    expect(git.commits).toHaveLength(0);
+    expect(await listFiles(workdir)).toEqual(["about/index.md"]);
+    expect(await readFile(existing, "utf8")).toBe("# Our story");
+  });
+
+  it.each([".ever", ".ever/state.json", ".ever/kit"])(
+    "leaves the app untouched when %s blocks in-place init",
+    async (path) => {
+      const git = fakeGit();
+      const init = vi.spyOn(git, "init");
+      if (path !== ".ever") await mkdir(join(workdir, ".ever"));
+      await writeFile(join(workdir, path), "keep");
+
+      await expect(initInPlace(workdir, { git })).rejects.toThrow(/\.ever/);
+      expect(init).not.toHaveBeenCalled();
+      expect(git.commits).toHaveLength(0);
+      expect(await listFiles(workdir)).toEqual([path]);
+      expect(await readFile(join(workdir, path), "utf8")).toBe("keep");
+    },
+  );
+
+  it("preserves a file created between the plan check and the write", async () => {
+    const git = fakeGit();
+    const config = join(workdir, "ever.yml");
+    git.init = async () => { await writeFile(config, "already created"); };
+
+    await expect(initInPlace(workdir, { git })).rejects.toThrow(/ever\.yml/);
+    expect(await readFile(config, "utf8")).toBe("already created");
+    expect(git.commits).toHaveLength(0);
+  });
 });
 
 describe("scaffold (npx create-ever-zero)", () => {

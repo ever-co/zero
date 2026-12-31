@@ -28,6 +28,8 @@ const e = React.createElement;
 export interface PendingConfirm {
   /** human-readable description of the write awaiting approval (path + target). */
   readonly description: string;
+  /** Scope of the rule granted by approval, if any. */
+  readonly approvalHint?: string;
   /** called with the user's decision once they press y / n. */
   readonly onDecide: (approved: boolean) => void;
 }
@@ -125,18 +127,15 @@ function Footer(props: { footer: FooterState }): React.ReactElement {
 /**
  * The interactive input line (FR-003): a controlled buffer edited by `useInput`. On Enter the
  * buffered line is handed to `onSubmit` and the buffer is cleared; Backspace/Delete erases the last
- * char; any printable input is appended. The handler is INACTIVE while a confirm is pending or while
- * `active` is false, so a streaming turn / a pending y-n prompt does not also capture free text.
- *
- * This is the keyboard read the audit found missing: every keystroke routes HERE, and a completed
- * line routes to `onSubmit` (the launch wraps that to `handle.submit`).
+ * char. Keep one raw-mode reader for the life of the console. Detaching it between turns can
+ * queue keystrokes for the next prompt and leave a Windows terminal waiting for Enter on exit.
  */
-function Prompt(props: {
-  onSubmit: (line: string) => void;
-  active: boolean;
-  onExit?: () => void;
-}): React.ReactElement {
+function Prompt(props: Pick<AppProps, "onSubmit" | "inputActive" | "onExit" | "pendingConfirm">): React.ReactElement {
   const [buffer, setBuffer] = React.useState("");
+  const pending = props.pendingConfirm;
+  React.useEffect(() => {
+    if (pending) setBuffer("");
+  }, [pending]);
   // Reading keystrokes needs raw mode, which requires a TTY. When stdin is not a
   // TTY (piped input, a CI runner, a non-interactive embed), Ink's `useInput`
   // would throw "Raw mode is not supported on the current process.stdin". Gating
@@ -147,6 +146,11 @@ function Prompt(props: {
 
   useInput(
     (input, key) => {
+      if (pending) {
+        if (input === "y" || input === "Y") pending.onDecide(true);
+        else if (input === "n" || input === "N" || key.escape) pending.onDecide(false);
+        return;
+      }
       // Ctrl-C / Ctrl-D END the session. Ink's own Ctrl-C handler is disabled (exitOnCtrlC:false) so it
       // never fights us for raw mode, which left NO exit at all; this restores it explicitly. Empty Enter
       // does NOT exit — only the chord. (`/quit` and `/exit` typed lines exit via the submit path.)
@@ -154,6 +158,7 @@ function Prompt(props: {
         props.onExit?.();
         return;
       }
+      if (props.inputActive === false || !props.onSubmit) return;
       if (key.return) {
         const line = buffer;
         setBuffer("");
@@ -170,44 +175,21 @@ function Prompt(props: {
         setBuffer((b) => b + input);
       }
     },
-    // STRICT boolean: Ink's `useInput` only skips `setRawMode` when `isActive === false`. `isRawModeSupported`
-    // can be `undefined` on a non-TTY stdin (Ink returns `stdin.isTTY`, which is `undefined` for a piped
-    // stream), and `props.active && undefined` is `undefined` (NOT `false`) — so without the `=== true`
-    // coercion Ink would still call `setRawMode(true)` and throw "Raw mode is not supported". Coercing to
-    // a real boolean is THE fix for the non-TTY bare-`0` crash (piped input / headless).
-    { isActive: props.active && isRawModeSupported === true },
+    // Ink requires an explicit false on piped input, where isRawModeSupported can be undefined.
+    { isActive: isRawModeSupported === true },
   );
 
+  if (pending) return e(Confirm, { pending });
   return e(Box, { marginTop: 1 }, e(Text, null, `› ${buffer}`));
 }
 
-/**
- * The prompt-mode confirm line (FR-006/-008): shows the pending write and reads a single y/n. `y`
- * approves, `n` (or Esc) denies; the decision resolves the gate's `confirm` so the actual write
- * either lands or is rejected. While shown, it OWNS the keyboard (the `<Prompt/>` line is inactive).
- */
+/** The prompt-mode confirm line (FR-006/-008). Prompt routes y/n and Escape to this decision. */
 function Confirm(props: { pending: PendingConfirm }): React.ReactElement {
-  // Same raw-mode guard as the input line: in a non-TTY context the y/n keystroke
-  // read is inactive (no crash); the programmatic `resolveConfirm` still decides.
-  const { isRawModeSupported } = useStdin();
-  useInput(
-    (input, key) => {
-      if (input === "y" || input === "Y") {
-        props.pending.onDecide(true);
-        return;
-      }
-      if (input === "n" || input === "N" || key.escape) {
-        props.pending.onDecide(false);
-      }
-    },
-    // STRICT boolean (same non-TTY fix as the input line): a non-TTY stdin makes `isRawModeSupported`
-    // `undefined`, and Ink only skips `setRawMode` on `isActive === false`, so coerce to a real boolean.
-    { isActive: isRawModeSupported === true },
-  );
   return e(
     Box,
-    { marginTop: 1 },
+    { marginTop: 1, flexDirection: "column" },
     e(Text, { color: "yellow" }, `Approve write? ${props.pending.description} [y/n] `),
+    props.pending.approvalHint && e(Text, null, props.pending.approvalHint),
   );
 }
 
@@ -219,17 +201,8 @@ export function App(props: AppProps): React.ReactElement {
     e(Footer, { key: "footer", footer: props.footer }),
   ];
 
-  // The confirm line OWNS the keyboard when a write is awaiting approval; otherwise the input line
-  // (when wired) reads free text / slash commands. Both are additive — omitting `onSubmit` keeps the
-  // historical static three-child tree the structural tests assert.
-  const confirming = props.pendingConfirm != null;
-  if (confirming) {
-    children.push(e(Confirm, { key: "confirm", pending: props.pendingConfirm as PendingConfirm }));
-  } else if (props.onSubmit) {
-    const active = props.inputActive ?? true;
-    children.push(
-      e(Prompt, { key: "prompt", onSubmit: props.onSubmit, active, onExit: props.onExit }),
-    );
+  if (props.pendingConfirm || props.onSubmit) {
+    children.push(e(Prompt, { ...props, key: "prompt" }));
   }
 
   return e(Box, { flexDirection: "column" }, ...children);

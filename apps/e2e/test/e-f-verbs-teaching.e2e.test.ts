@@ -13,7 +13,7 @@
  * CREDS-FREE BY DESIGN (shared harness `_spawn-zero.ts`): the deterministic offline AgentProvider floor
  * (`EVER_AGENT_OFFLINE=1`) IS a resolved agent, so the teaching + autonomous verbs run for REAL with no
  * model + no network (Principle 4). The long-running verbs are exercised in a BOUNDED form: `watch
- * --once`, `workflow --dry-run`, and `loop` with a required `--eval-bar` + a tool-call ceiling — never
+ * --once`, a two-step local workflow, and `loop` with a required `--eval-bar` + a tool-call ceiling — never
  * an unbounded process that could hang CI.
  *
  * Coverage (this file): fact · correct · forget · prefer · always · never · tone · memory · goal ·
@@ -343,6 +343,25 @@ describe("E-F-VERBS-TEACHING · teaching / data / autonomous verbs (spawned `0` 
       expect(output["regenerating"]).toBe(true);
     },
     SPAWN_BUDGET_MS,
+  );
+
+  it(
+    "runs a real workflow through the built CLI with source workspace dependencies",
+    async () => {
+      const wfDir = path.join(repo, ".ever", "workflows");
+      await fs.mkdir(wfDir, { recursive: true });
+      await fs.writeFile(path.join(wfDir, "local.yml"), "# read-only\nwhy /\n--version\n", "utf8");
+      // The parent and both sequential children each boot the CLI in this external data repo.
+      const run = await runZero(["workflow", "local"], repo, 3 * SPAWN_BUDGET_MS - 5_000);
+      assertHonest(run, "workflow local");
+      expect(run.code).toBe(0);
+      expect(run.stderr).not.toContain("MODULE_NOT_FOUND");
+      expect(lastJson(run.stdout).output["results"]).toEqual([
+        { step: "why /", exitCode: 0, ok: true },
+        { step: "--version", exitCode: 0, ok: true },
+      ]);
+    },
+    3 * SPAWN_BUDGET_MS,
   );
 
   it(

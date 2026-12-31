@@ -3,11 +3,12 @@
  *
  * The console drives the RESOLVED AgentProvider only (Principle 2/8) — never generation itself.
  * One turn: prompt → stream deltas → terminate on the single `final`, producing append-only
- * transcript entries. Driven entirely by an in-test fake agent — no real model.
+ * transcript entries. Uses local agents without a model.
  */
 
 import { describe, expect, it } from "vitest";
 import { runTurn } from "../src/console/turn-loop.js";
+import { makeOfflineAgent } from "../src/offline-agent.js";
 import { makeFakeAgent, makeNoFinalAgent } from "./fakes.js";
 import type { UserInput } from "../src/console/contracts.js";
 
@@ -58,6 +59,22 @@ describe("runTurn — drives the resolved AgentProvider.stream (FR-002)", () => 
     // transcript user line uses the `/name args` form; the streamed prompt uses `name args`.
     expect(result.entries[0]!.content).toBe("/fact x is y");
     expect(agent.streamCalls).toEqual(["fact x is y"]);
+  });
+
+  it("keeps readable text if a wrapped plan stream stops before the final", async () => {
+    const offline = makeOfflineAgent();
+    const result = await runTurn({
+      generate: offline.generate.bind(offline),
+      async *stream(prompt, opts) {
+        for await (const event of offline.stream(prompt, opts)) {
+          if (event.kind === "final") return;
+          yield event;
+        }
+      },
+    }, "sess-1", { kind: "prompt", text: "Nearby Trails" });
+    expect(result.finalReached).toBe(false);
+    expect(result.text).toBe("Nearby Trails");
+    expect(result.entries.at(-1)).toMatchObject({ role: "agent", content: result.text });
   });
 
   it("reports finalReached=false when the stream ends without a `final` (aborted-style)", async () => {

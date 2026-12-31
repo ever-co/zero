@@ -1,7 +1,7 @@
 /**
  * @ever-zero/provider-ai-local — the OSS-default, creds-free local inference provider.
  *
- * All tests are CREDS-FREE and OFFLINE (no local server, no network): we assert the plugin shape,
+ * Tests require no credentials or external network. Loopback fixtures check HTTP requests,
  * the local config defaults, the mode selection (local-when-configured else creds-free offline), the
  * zero-cost span guarantee, and that the provider renders a schema-valid Output with NO credentials.
  */
@@ -50,6 +50,15 @@ function recordingSpan() {
   };
   return span;
 }
+
+describe("operator selection of separate tool steps", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  it.each([undefined, "auto", "separate"])("reads %s only from the host", (value) => {
+    vi.stubEnv("EVER_LOCAL_AI_TOOL_MODE", value);
+    const deps = localDepsFromContext({ agent: { local: { enabled: true, toolMode: "separate" } } });
+    expect(deps.separateToolSelection).toBe(value === "separate" ? true : undefined);
+  });
+});
 
 describe("plugin shape", () => {
   it("provides the AgentProviderRef token (one winner per environment, §32)", () => {
@@ -227,6 +236,87 @@ describe("deps wiring", () => {
     expect(model).toBeDefined();
     expect(typeof model).toBe("object");
     expect(gw.chain).toEqual(["ollama/llama3.1"]);
+  });
+});
+
+describe("model IDs sent to a local server", () => {
+  function gateway(local: Record<string, unknown>) {
+    const deps = localDepsFromContext({
+      agent: {
+        model: { vendor: "local", name: "model.one" },
+        routing: { fallbacks: [{ vendor: "other", name: "group/model.two:4b" }] },
+        local: { baseURL: "http://127.0.0.1:8080/v1", ...local },
+      },
+    });
+    return deps.gatewayFactory!(deps.config, undefined);
+  }
+
+  it("uses the configured names for primary and fallback requests while keeping the route IDs", () => {
+    const gw = gateway({ modelIdFormat: "name" });
+    expect(gw.chain).toEqual(["local/model.one", "other/group/model.two:4b"]);
+    expect(gw.model(gw.chain[0]!)).toMatchObject({ modelId: "model.one" });
+    expect(gw.model(gw.chain[1]!)).toMatchObject({ modelId: "group/model.two:4b" });
+    expect(gw.model("step/override")).toMatchObject({ modelId: "step/override" });
+  });
+
+  it("keeps qualified IDs by default and when explicitly requested", () => {
+    for (const local of [{}, { modelIdFormat: "vendor/name" }]) {
+      const gw = gateway(local);
+      for (const id of gw.chain) expect(gw.model(id)).toMatchObject({ modelId: id });
+    }
+  });
+
+  it("sends the advertised ID over HTTP and keeps the vendor in the trace", async () => {
+    const calls: unknown[] = [];
+    const server = createServer(async (req, res) => {
+      req.setEncoding("utf8");
+      let raw = "";
+      for await (const chunk of req) raw += chunk;
+      calls.push({ path: req.url, model: JSON.parse(raw).model });
+      const content = JSON.stringify({ type: "page", title: "Garden walks" });
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({
+        id: "local", model: "model.one", object: "chat.completion", created: 1,
+        choices: [{ index: 0, message: { role: "assistant", content }, finish_reason: "stop" }],
+      }));
+    });
+    await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
+    try {
+      const { port } = server.address() as AddressInfo;
+      const span = recordingSpan();
+      const create = agentProvider.impl as (ctx: LocalAgentBootContext) => {
+        generate(prompt: string, options: unknown): Promise<unknown>;
+      };
+      const agent = create({
+        agent: {
+          model: { vendor: "local", name: "model.one" },
+          local: { baseURL: `http://127.0.0.1:${port}/v1`, modelIdFormat: "name" },
+        },
+        startSpan: () => span as unknown as SpanSink,
+      });
+      await agent.generate("Render Garden walks", { providerOptions: { outputSchema: planSchema } });
+      expect(calls).toEqual([{ path: "/v1/chat/completions", model: "model.one" }]);
+      expect(span.attrs).toMatchObject({ "gateway.provider": "local", "gateway.model": "model.one", "cost.usd": 0 });
+    } finally {
+      await new Promise<void>((closed) => server.close(() => closed()));
+    }
+  });
+
+  it("rejects unknown formats without echoing the supplied value", () => {
+    for (const modelIdFormat of ["bare", "", false, null]) {
+      expect(() => gateway({ modelIdFormat })).toThrow(
+        /^agent\.local\.modelIdFormat must be "vendor\/name" or "name"\.$/,
+      );
+    }
+  });
+
+  it("does not enable local inference just by selecting an ID format", () => {
+    vi.stubEnv(LOCAL_BASE_URL_ENV, "");
+    try {
+      expect(localServerConfigured({ local: { modelIdFormat: "name" } })).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });
 

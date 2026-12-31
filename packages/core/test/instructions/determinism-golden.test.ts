@@ -74,6 +74,24 @@ const GOLDEN_TEXT = [
 ].join("\n\n");
 
 describe("T028 · the assembled instruction preamble is byte-deterministic against a golden", () => {
+  it("uses the same text and content hash for LF, CRLF and mixed line endings", async () => {
+    const inputs = fullInputs();
+    const assemble = (newline: string) => assembleInstructionLayer({
+      ...inputs,
+      files: [fixtureFile("identity", "soul.md", { body: `# Identity${newline}A  \nB` })],
+      agentSections: inputs.agentSections.map((section) => ({
+        ...section,
+        body: `Be precise.${newline}Cite sources.`,
+      })),
+      sink: { ...SINK, loadBody: loadBodyFromText(`# Instructions${newline}Keep answers brief.`) },
+    });
+
+    const lf = await assemble("\n");
+    expect(lf.text).toBe("# Identity\nA  \nB\n\nBe precise.\nCite sources.\n\n# Instructions\nKeep answers brief.");
+    expect(await assemble("\r\n")).toEqual(lf);
+    expect(await assemble("\r")).toEqual(lf);
+  });
+
   it("the full fixture set folds into the EXACT golden text in fixed slot order", async () => {
     const pre = await assembleInstructionLayer(fullInputs());
     expect(pre.text).toBe(GOLDEN_TEXT);

@@ -23,6 +23,8 @@ Principles 1, 4, 5, 7, 11.
   - `/llms-full.txt` (full): the concise set plus per-item entries with their `agent-markdown`
     bodies inlined, so a reading agent ingests the site in one fetch.
   Ordering is deterministic — declared nav `order`, ties broken on `route` (NFR-005).
+  Markdown from Windows checkouts uses LF in the index, so CRLF and LF versions of
+  the same source produce identical output. The grounding check still applies.
 - **Renderers** — `renderLlmsTxt` (opt-in `## Collections` / `## Content` sectioning) and
   `renderLlmsFullTxt`, both pure functions of repo facts.
 - **The Fetch handler** — `buildLlmsTxtHandler(dataSchema, content?, options?)` serves both

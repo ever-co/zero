@@ -174,6 +174,7 @@ export {
   GUIDANCE_PATH,
 } from "./console/console-surface.js";
 export type { ConsoleSurface, ConsoleSurfaceContext } from "./console/console-surface.js";
+export { createPageTool } from "./console/create-page.js";
 
 // --- v2 ops verbs: the immutable-render layer + DeployTarget delegation (034-cli-ops-verbs) ---
 export type {

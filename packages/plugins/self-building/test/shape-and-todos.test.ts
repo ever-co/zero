@@ -421,7 +421,8 @@ describe('M1 propose: semantic near-duplicate merge beyond exact-URL — REALIZE
 
 // --------------------------------------------------------------- M2 · reviewed-PR manifest writer
 
-describe('M2 commit: reviewed-PR opens a PR via the git data-plane; autonomous commits to branch — REALIZED', () => {
+// Both cases exercise a real Git origin. Use the same timeout as the Git provider tests.
+describe('M2 commit: reviewed-PR opens a PR via the git data-plane; autonomous commits to branch — REALIZED', { timeout: 30_000 }, () => {
   const dirs: string[] = [];
   afterEach(async () => {
     while (dirs.length) await rm(dirs.pop()!, { recursive: true, force: true });

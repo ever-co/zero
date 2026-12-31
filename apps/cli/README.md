@@ -8,6 +8,24 @@
 > see `scripts/oclif-manifest.mjs`), so `0` starts without importing every command module: `0 --version`
 > took 1.7-2.8 s instead of 6-7 s. A development build has no manifest, so new commands appear at once.
 
+Run `0` from an empty folder in an interactive terminal to start guided setup.
+In PowerShell use `zero`. From a source checkout, run `node` with the absolute
+path to `scripts/zero.mjs` while in the empty folder. The prompts collect your
+choices and create a local Git commit in that folder. Ctrl-C during the prompts
+cancels setup before any files are written.
+
+With redirected input or output, or when `CI` is set, the empty-folder command
+prints JSON and leaves the folder unchanged. Run `0 init` for in-place setup
+without prompts. A content-only folder still gets a read-only hint.
+
+In an existing Next.js or Astro app, run `0` (`zero` in PowerShell) in a terminal.
+Choose **a** to add `.ever/` and `ever.yml` in one commit, creating a local Git
+repository if needed. **b** shows how to start a source migration with a separate
+destination. **c** points to `0 shadow --help` for traffic observation from an
+initialized repo. Neither choice starts a migration or contacts an origin.
+Press Enter or Ctrl-C to cancel. In CI or with redirected input or output, you
+get the three choices as JSON and the app stays untouched.
+
 The `0` binary: conventional verbs (oclif) + the teaching commands + the Ink agentic console. It
 carries **no model vendor** — every teaching/loop/why intent reaches the model through the resolved
 `AgentProvider` the kernel hands the runtime (Constitution Principle 8). Nothing here writes code to
@@ -22,6 +40,10 @@ type `ever zero …` or `ever 0 …`.
 
 In PowerShell a bare `0` is a number, so `0 build` is a syntax error there: type `zero build` or
 `ever 0 build`.
+
+With a tool-capable provider, try the [page tool](../../docs/specs/006-cli-console/quickstart.md#try-the-page-tool)
+in the interactive console. For a new home page, check that the proposed
+path is `content/index.md` before approving the write.
 
 ## Runs with no model key (offline provider) — IMPLEMENTED
 
@@ -43,6 +65,33 @@ it with `mode: "auto" | "online" | "offline"` or the `EVER_AGENT_OFFLINE` env (`
 **degrades gracefully** (a non-crashing `TurnResult` carrying the "no model resolved" notice,
 `degraded: true`) rather than crashing (Principle 8); a caller may opt back into the hard throw with
 `submit(..., { throwWhenNoAgent: true })`.
+
+### Select a local model for CLI commands
+
+Install the local provider in the project. Its selection survives a new CLI
+process, including when another model provider is installed. Use the model
+ID that the server lists at `GET /v1/models`.
+
+```yaml
+plugins: ["@ever-zero/provider-ai-local"]
+agent:
+  provider: provider-ai-local
+  model: { vendor: local, name: model.one }
+  local:
+    baseURL: http://127.0.0.1:8080/v1
+```
+
+With a local provider that supports exact IDs, put `modelIdFormat: name`
+under `agent.local` if the server advertises `model.one` instead of
+`local/model.one`. A profile can override these settings. Only loopback
+hosts allowed by the plugin are eligible. `EVER_AGENT_OFFLINE=1` keeps the
+CLI offline even when a server is configured.
+
+For a server requiring a key, set `agent.secretRef` to the **name**
+`LOCAL_AI_API_KEY` and provision it in the secrets backend. Set
+`EVER_LOCAL_AI_BASE_URL` in the launching environment to the same loopback
+URL. Without a matching URL the CLI stays offline. Omit `secretRef` for a
+server that accepts requests without credentials.
 
 ## Startup self-update offer — IMPLEMENTED
 
@@ -102,6 +151,13 @@ Every CI ops verb is **deterministic**: exit code, machine-readable output (one 
 `--json` is accepted wherever Vercel offers it), never a prompt (§70.3). `apps/cli` depends on the
 `DeployTargetOps` **interface** only — the resolved provider holds the host-specific
 re-point/stream/domain calls (Principle 8).
+
+### Opening the preview
+
+Open the `previewUrl` from `0 dev` in your browser. If your first page is
+`content/hours.md`, the preview serves it at both `/` and `/hours`. An explicit
+`content/index.md` takes precedence at `/`. The preview uses the same home
+selection with `--no-instant-home`. Other unknown paths still return 404.
 
 ### Bi-modal by default — "one source, every audience" (P7)
 

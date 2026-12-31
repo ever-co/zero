@@ -134,6 +134,8 @@ async function concurrentlyAdvanceRemote(
 
 describe.skipIf(!HAVE_BACKEND)(
   'GitHub DataPlane concurrency policy against a REAL bare remote (research.md D9)',
+  // Each test starts several real Git processes, as in the generic provider suite.
+  { timeout: 30_000 },
   () => {
     let root: string;
     let server: Server;
