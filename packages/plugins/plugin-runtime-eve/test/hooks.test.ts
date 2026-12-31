@@ -1,7 +1,7 @@
 /** 059 FR-018. The service owns later admission. Only a fixed message may be proposed. */
 import { expect, it, vi } from "vitest";
 import type { HookContext, HookEvent } from "eve/hooks";
-import { followUpHook, type FollowUpOptions } from "../src/hooks.js";
+import { followUpHook, sessionDataHook, type FollowUpOptions } from "../src/hooks.js";
 
 const owner = {
   authenticator: "host", principalId: "reader", principalType: "user", issuer: "library",
@@ -97,4 +97,30 @@ it("abandons a stalled decision and ignores a late permission", async () => {
     await Promise.resolve();
     expect(propose).not.toHaveBeenCalled();
   } finally { vi.useRealTimers(); }
+});
+
+it("publishes only a schema-approved, detached value to the chosen turn", async () => {
+  const emitData = vi.fn();
+  const report = { count: 2 };
+  const publish = { ...options, kind: "report", scope: "turn" as const, id: "index",
+    project: () => report, validate: (value: unknown) => {
+      Object.assign(value as object, { count: 0 });
+      return true;
+    } };
+  const invoke = async (change: Partial<Parameters<typeof sessionDataHook>[0]> = {}, patch = {}) =>
+    sessionDataHook({ ...publish, ...change }).events["turn.settled"]!(event, {
+      ...context, ...patch, emitData,
+    } as unknown as HookContext<"turn.settled">);
+  await invoke();
+  report.count = 8;
+  expect(emitData).toHaveBeenCalledExactlyOnceWith("report", { count: 2 }, { scope: "turn", id: "index" });
+  emitData.mockClear();
+  await invoke({}, { session: { ...session, auth: { ...session.auth, steeredBy: [owner] } } });
+  await invoke({ authorize: () => false });
+  await invoke({ validate: () => false });
+  await invoke({ project: () => undefined });
+  await invoke({ project: () => "x".repeat(8192) });
+  await invoke({ project: () => { throw new Error("private diagnostic"); } });
+  expect(emitData).not.toHaveBeenCalled();
+  expect(() => sessionDataHook({ ...publish, kind: "../reports" })).toThrow("Invalid");
 });

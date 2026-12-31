@@ -75,6 +75,8 @@ import {
 } from "./service/supervise.js";
 import { createAttachedService } from "./service/attach.js";
 import type { EveClientApi, EveClientOptions, EveSession } from "./service/eve-client.js";
+import type { ApplicationDataPolicy, ApplicationDataReader } from "@ever-zero/core";
+import { serviceDataReader } from "./service/application-data.js";
 import { callerClient, checkServiceOrigin, type EveCallerAuth } from "./service/caller.js";
 import { loadEveClient } from "./service/eve-client.js";
 
@@ -415,7 +417,7 @@ export class EveRuntimeProvider implements EveRuntime {
       return this.toSession(eveSession);
     },
     closeSession: async (session): Promise<void> => {
-      const current = this.opened.get(session);
+      const current = this.opened.get(session)?.handle;
       if (!current) return;
       await current.end?.();
       this.opened.delete(session);
@@ -524,8 +526,15 @@ export class EveRuntimeProvider implements EveRuntime {
     return this.client;
   }
 
-  /** Build a 035 `Session` whose per-turn facet is the request facet scoped to the running client. */
-  private readonly opened = new WeakMap<Session, EveSession>();
+  private readonly opened = new WeakMap<Session, { handle: EveSession; client: EveClientApi }>();
+
+  /** Read an approved data kind from a caller-bound session. No broad service credential fallback. */
+  applicationData(session: Session, policy: ApplicationDataPolicy, signal?: AbortSignal): ApplicationDataReader {
+    const opened = this.opened.get(session);
+    if (!opened?.handle.owner || !opened.handle.dataItems) throw new Error("Caller-bound session required");
+    return serviceDataReader(opened.handle, policy,
+      () => this.client === opened.client && this.opened.get(session) === opened, signal);
+  }
 
   private toSession(handle: EveSession): Session {
     const client = this.requireClient();
@@ -571,7 +580,7 @@ export class EveRuntimeProvider implements EveRuntime {
         ...(controls.prewarm && { prewarm: async () => { check(); await controls.prewarm!(); } }),
       } } : {}),
     };
-    this.opened.set(session, handle);
+    this.opened.set(session, { handle, client });
     return session;
   }
 }

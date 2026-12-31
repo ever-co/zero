@@ -5,6 +5,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { asData, recapPolicy, measureContext, withHistory, type ContextInput, type HistoryRecap } from "./history.js";
 import { amend, containsReceipt, findEdit, revisable, type NativeSteering } from "./steering.js";
+import { bindSessionData, type SessionData, type SessionDataOptions } from "./session-data.js";
 import { prepareFollowUp, type FollowUp } from "./session-hooks.js";
 import { createCallbackGate } from "./maintenance.js";
 import { composeTurn, type NativeComposition } from "./composition.js";
@@ -57,6 +58,8 @@ export interface NativeSessionOptions {
 }
 
 export interface NativeConversation extends ConversationControls {
+  /** Bind private application values to a current session or one retained opening receipt. */
+  data(options: SessionDataOptions): SessionData;
   /** Cursor counts settled turns. Pending work remains observable for cancellation. */
   transcript(after?: number): {
     readonly cursor: number;
@@ -517,6 +520,15 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
     }
 
     const conversation: NativeConversation = {
+      data(options) {
+        return bindSessionData({
+          scope: caller, sessionId: id,
+          available(turnId) {
+            const row = snapshot();
+            return !row.ended && (turnId === undefined || row.turns.some(t => !t.forgotten && t.receipt === turnId));
+          },
+        }, options, gate);
+      },
       behavior: Object.freeze({
         queue: "local", steer: !!editor, defaultPolicy: "queue", detach: true,
         interrupt: "turn", withdrawal: interactions ? "interaction" : false,

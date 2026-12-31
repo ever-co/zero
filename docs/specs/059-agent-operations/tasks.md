@@ -41,6 +41,12 @@
 
 - [x] T025 Bind a [service completion hook](./session-events.md#use-a-service-callback) through an optional provider import. Test identity, cancellation, stale context, channel selection, denied access, permission failure and absolute bounds. Run a real local worker and inspect completed turns as two separate readers.
 
+- [x] T026 Add [private application data](./application-data.md) with scoped authorization, schema validation and rechecks after storage calls. Test during live generation and after pruning.
+- [x] T027 Reconcile stable IDs, keep anonymous events, deduplicate a lost acknowledgement and reject stale edits. Test independent writers, malformed data, pagination and bounds in both native hosts.
+- [x] T028 Exchange updates on the same pending conversation and SQLite records across real Node and Rust processes. Verify that updates leave the conversation and lifecycle journal unchanged.
+
+- [x] T029 Expose one application reader across TypeScript providers. Use a public service callback and snapshot projection. Verify a real completion, replacement by ID, schema rejection, missing grants and reader isolation. Never promise provider-independent write receipts on an inline callback.
+
 ## Verification boundaries
 
 - T001 covers the shared conversational contract, [private file input](./conversation-input.md), session inspection and two runtime paths. Capability checks remain mandatory for optional controls.

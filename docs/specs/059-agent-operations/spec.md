@@ -20,6 +20,8 @@ An operator can stop a worker, resume outstanding work, inspect an audit record 
 
 See [committed session events](./session-events.md) for FR-014–018, the optional private journal, recoverable hook delivery and guarded follow-up turns on native and service hosts.
 
+See [private application data](./application-data.md) for FR-019–022, structured updates during a turn, recovery on either native host and an optional service projection.
+
 Experimental harness controls, workspace composition and dynamic context providers require explicit feature detection. No internal provider imports.
 
 [Private backup and restore](./maintenance.md) · [Telemetry and upgrades](./telemetry.md) · [Reading desk](./reading-desk.md) · [Native composition](../063-turn-composition/guide.md) · [Rust host](../062-rust-agent/usage.md) · [Caller identity](./caller-identity.md) · [Private session input](./conversation-input.md) · [Durable action receipts](./durable-ledger.md) · [Concurrency](./concurrency.md) · [Private progress](./progress.md) · [Reply recovery](./recovery.md) · [Conversation actions](./application.md) · [Delegation](../060-agent-delegation/spec.md)

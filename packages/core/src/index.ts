@@ -239,6 +239,12 @@ export {
   provided as runtimeCapabilityProvided,
 } from "./runtime/index.js";
 
+export {
+  applicationDataName, applicationValue, ApplicationDataError,
+  type ApplicationDataAccess, type ApplicationDataPolicy, type ApplicationDataReader,
+  type ApplicationDataItem, type ApplicationValue,
+} from "./runtime/application-data.js";
+
 // --- Materialization seam: the generation layer (037-generation-layer) ------------------------
 // The vendor-free KEYSTONE contract a code-shaped guest/export target materializes through:
 // `MaterializationProvider` (requiredArtifacts / materialize → `Untrusted<MaterializedArtifact[]>` /

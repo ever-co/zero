@@ -545,3 +545,88 @@ fn follow_up_retries_across_languages_keep_one_reservation_and_a_new_approval() 
         2
     );
 }
+
+#[cfg(feature = "session-data")]
+#[test]
+#[ignore = "requires Node, tsx and the built native package"]
+fn application_data_crosses_workers_without_moving_an_approval() {
+    use ever_zero_agent::data::{Receipt, SessionData, Target};
+    use serde_json::json;
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("shared.db");
+    run_node(&file, "data-start");
+    let scope = owner();
+    let runtime = Runtime::new(Agent, feed(&file))
+        .with_interactions("review", 120_000, Gate)
+        .unwrap();
+    let reader = feed(&file);
+    let mut records = subscriber(&file);
+    let pending = runtime.pending(&scope, SESSION).unwrap().unwrap();
+    let view = runtime.inspect(&scope, SESSION).unwrap();
+    let receipt = view.active_receipt.unwrap();
+    let mut feed = SessionData::bind(
+        &runtime,
+        Target {
+            scope: &scope,
+            session: SESSION,
+            kind: "report",
+            turn: Some(&receipt),
+        },
+        &mut records,
+        &|_, _| true,
+        &|v| v.is_object() || v.is_array(),
+    )
+    .unwrap();
+    assert_eq!(
+        feed.emit(
+            "attempt",
+            Some("index"),
+            Some(0),
+            json!({
+                "normalized": 0.0, "title": "進行中 📘", "ratio": 0.125
+            })
+        ),
+        Ok(Receipt {
+            sequence: 1,
+            replayed: true
+        })
+    );
+    assert_eq!(
+        feed.emit("note", None, None, json!(["note", 1.25, null]))
+            .unwrap()
+            .sequence,
+        2
+    );
+    assert_eq!(
+        feed.emit(
+            "finish",
+            Some("index"),
+            Some(1),
+            json!({ "ratio":1.0, "title":"Done" })
+        )
+        .unwrap()
+        .sequence,
+        3
+    );
+    run_node(&file, "data-check");
+    assert_eq!(
+        feed.latest(None).unwrap().unwrap().value,
+        json!({"verified":true})
+    );
+    let page = reader.read_events(&scope, SESSION, 0, 100).unwrap();
+    assert_eq!(page.tail, 3);
+    assert_eq!(
+        runtime.pending(&scope, SESSION).unwrap().unwrap().id,
+        pending.id
+    );
+    assert_eq!(
+        runtime
+            .respond(&scope, SESSION, &pending.id, Answer::Option("approve"))
+            .unwrap()
+            .status,
+        Status::Completed
+    );
+    assert_eq!(feed.read(0, 10).unwrap().tail, 4);
+    runtime.clear(&scope, SESSION).unwrap();
+    assert_eq!(feed.items(), Err(Error::Unavailable));
+}

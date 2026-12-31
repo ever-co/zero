@@ -23,7 +23,36 @@ try {
       validate: () => true,
     },
   });
-  if (mode === "open") {
+  if (mode === "data-start" || mode === "data-check") {
+    const { conversation } = mode === "data-start" ? await sessions.openSession(handle, sessionId)
+      : await sessions.resumeSession(handle, sessionId);
+    if (mode === "data-start") {
+      const waiting = await conversation.send("Check", { idempotencyKey: "review" });
+      assert.equal(waiting.status, "awaiting-input");
+    }
+    const turnId = conversation.transcript().activeTurnId;
+    assert(turnId);
+    const options = { records, turnId, kind: "report", authorize: () => true,
+      validate: value => value !== null && typeof value === "object" };
+    const feed = conversation.data(options);
+    if (mode === "data-start") {
+      await feed.emit({ key: "attempt", id: "index", expected: 0,
+        value: { title: "進行中 📘", ratio: 0.125, normalized: -0 } });
+      // Drop the reply. A worker in another language retries the original key.
+      process.exit(0);
+    }
+    const complete = { key: "finish", id: "index", expected: 1, value: { ratio: 1, title: "Done" } };
+    assert.deepEqual(await feed.emit(complete), { sequence: 3, replayed: true });
+    assert.deepEqual(await feed.items(), [
+      { sequence: 2, value: ["note", 1.25, null] },
+      { sequence: 3, id: "index", value: complete.value },
+    ]);
+    await assert.rejects(feed.emit({ ...complete, key: "late" }), { code: "conflict" });
+    assert.equal((await conversation.data({ ...options, turnId: undefined }).read()).tail, 0);
+    await feed.emit({ key: "receipt", value: { verified: true } });
+    assert.equal(source.readEvents(scope, sessionId).tail, 3);
+    assert.equal(conversation.transcript().activeTurnId, turnId);
+  } else if (mode === "open") {
     const session = await sessions.openSession(handle, sessionId);
     const question = await session.conversation.send("private message", { idempotencyKey: "first" });
     assert.equal(question.status, "awaiting-input");

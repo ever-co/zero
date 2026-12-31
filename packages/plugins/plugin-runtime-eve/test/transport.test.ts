@@ -9,7 +9,7 @@ import type { EveClientOptions } from "../src/index.js";
 const origin = "https://agent.example.org/proxy/eve/v1";
 const plan = { type: "article", props: { title: "Test" } };
 
-function scenario(outcome = "handled", value: unknown = { plan }) {
+function scenario(outcome = "handled", value: unknown = { plan }, extra: unknown[] = []) {
   const calls: { path: string; body: Record<string, unknown>; start: string | null }[] = [];
   let ended = false;
   let index = 0;
@@ -30,10 +30,12 @@ function scenario(outcome = "handled", value: unknown = { plan }) {
     if (ended && outcome.startsWith("expire:") && path.endsWith("/stream")) {
       return Response.json({ code: outcome.slice(7), error: "Journal retired" }, { status: 410 });
     }
-    if (!ended && outcome === "interactive" && stored && path.endsWith("/stream")) {
-      return new Response(stored, { headers: {
+    if (!ended && outcome === "interactive" && path.endsWith("/stream")) {
+      const commits = stored.trimEnd().split("\n").filter(Boolean);
+      const start = Number(url.searchParams.get("startIndex") ?? 0);
+      return new Response(commits.slice(start).map(line => line + "\n").join(""), { headers: {
         "content-type": "application/x-ndjson", "x-eve-session-id": "s1",
-        "x-eve-stream-version": "27", "x-eve-stream-tail-index": "2",
+        "x-eve-stream-version": "27", "x-eve-stream-tail-index": String(commits.length - 1),
       } });
     }
     if (outcome === "replay" && stored && body.idempotencyKey === "first") {
@@ -63,6 +65,7 @@ function scenario(outcome = "handled", value: unknown = { plan }) {
         ] } },
         { type: "interaction.opened", scope, data: { interactionId, subject: { turnId },
           request: { kind: "question", prompt: "Approve?", allowFreeform: true } } },
+        ...extra,
         { type: "turn.paused", data: { turnId, awaiting: [{ interactionId }] } },
       ] : [
         { type: "delivery.consumed", data: { deliveryId, turnId, parts: [] } },
@@ -83,7 +86,7 @@ function scenario(outcome = "handled", value: unknown = { plan }) {
       "x-eve-session-id": "s1",
       "x-eve-delivery-id": deliveryId,
       "x-eve-stream-version": "27",
-      "x-eve-stream-tail-index": String(Number(url.searchParams.get("startIndex") ?? 0) + 1),
+      "x-eve-stream-tail-index": String(Number(url.searchParams.get("startIndex") ?? 0) + (outcome === "interactive" ? 0 : 1)),
     } });
   };
   const ctx: RuntimeCtx = {
@@ -94,6 +97,48 @@ function scenario(outcome = "handled", value: unknown = { plan }) {
 }
 
 describe("installed service transport", () => {
+  it("reconciles by id within a single scope and checks for revocation after I/O", async () => {
+    const row = (value: string, scope?: object, kind = "report") =>
+      ({ type: "data.emitted", scope, data: { kind, id: "index", value } });
+    const turn = { turnId: "question-turn" };
+    const { ctx, transport } = scenario("interactive", null, [
+      row("old"), row("turn", turn), { type: "data.emitted", data: { kind: "report", value: null } },
+      row("new"), row("other", undefined, "private"), row("child", { changeId: "change" }),
+      row("task", { ...turn, taskId: "task" }),
+    ]);
+    const scope = { tenant: "t", principal: "owner", application: "site" };
+    let caller = scope;
+    let allowed = true, revoke = false;
+    const runtime = createEveRuntime(ctx, {
+      scope: () => caller, authorize: async () => "fixture",
+      async fetch(input, init) {
+        const response = await transport(input, init);
+        if (revoke) allowed = false;
+        return response;
+      },
+    });
+    const handle = await runtime.boot(ctx);
+    try {
+      const session = await runtime.sessions.openSession(handle);
+      await session.conversation!.send("Read");
+      const policy = { kind: "report", authorize: () => allowed, validate: () => true };
+      const feed = runtime.applicationData(session, policy);
+      expect(() => runtime.applicationData({ ...session }, policy)).toThrow("Caller-bound");
+      expect(await feed.items()).toEqual([{ value: null }, { id: "index", value: "new" }]);
+      expect(await feed.latest()).toEqual({ id: "index", value: "new" });
+      expect(await runtime.applicationData(session, { ...policy, ...turn }).latest("index"))
+        .toEqual({ id: "index", value: "turn" });
+      await expect(runtime.applicationData(session, { ...policy, turnId: "unknown" }).items())
+        .rejects.toMatchObject({ code: "unavailable" });
+      caller = { ...scope, principal: "stranger" };
+      await expect(feed.items()).rejects.toMatchObject({ code: "unavailable" });
+      caller = scope;
+      revoke = true;
+      await expect(feed.latest()).rejects.toMatchObject({ code: "unavailable" });
+      expect(allowed).toBe(false);
+    } finally { await runtime.teardown(handle); }
+  });
+
   it("isolates boot credentials, rotates callers and denies access before network dispatch", async () => {
     const { ctx, transport } = scenario();
     const scope = { tenant: "t", principal: "owner", application: "site" };

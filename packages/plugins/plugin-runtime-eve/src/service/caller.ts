@@ -82,7 +82,13 @@ export function callerClient(baseUrl: string, auth: EveCallerAuth, probe: EveCli
       const session = await client.createSession(id, signal);
       if (!sameOwner()) throw denied();
       sessionId = session.id;
-      return session;
+      return {
+        ...session,
+        owner() {
+          if (!sameOwner()) throw denied();
+          return scope;
+        },
+      };
     },
   };
 }

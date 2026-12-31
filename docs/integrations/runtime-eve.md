@@ -110,6 +110,8 @@ With immediate run-data expiry a successful end request may retire the journal b
 
 ## Optional completion hook
 
+Use `sessionDataHook` from `@ever-zero/plugin-runtime-eve/hooks` to publish a [reviewed report](../specs/059-agent-operations/application-data.md#show-progress-from-a-service) on a service timeline. Read it with `runtime.applicationData(session, policy)` through the caller-bound runtime. Native TypeScript and Rust hosts can share a separate conditional feed.
+
 Use the [inline follow-up adapter](../specs/059-agent-operations/session-events.md#use-a-service-callback) in an authenticated provider project. The entry point `@ever-zero/plugin-runtime-eve/hooks` targets the public hooks API in 1.32.0. Other hosts can enforce the same turn limit with [native follow-ups](../specs/059-agent-operations/session-events.md#request-a-follow-up).
 
 ## Upgrade and verification

@@ -357,6 +357,27 @@ export function adaptSession(session: SessionHandle, tenantId: string, replay?: 
     id: session.id,
     stream: (opts) => render(session, opts, tenantId),
     controls: controls(session, tenantId, replay),
+    async dataItems(kind, turnId, signal) {
+      const { events, view, ended, snapshot } = await observe(session, signal);
+      if (ended || (turnId !== undefined && !events.conversation(view).some(turn => turn.turnId === turnId))) {
+        throw new Error("Application data unavailable");
+      }
+      // Filter before reconciliation. A nested task can reuse a root item's ID,
+      // and the provider's general view can retain an item's first position.
+      const items = new Map<string | number, import("@ever-zero/core").ApplicationDataItem>();
+      for (const event of snapshot.events) {
+        if (event.type !== "data.emitted" || event.data.kind !== kind ||
+            event.scope?.turnId !== turnId || event.scope?.taskId !== undefined ||
+            event.scope?.changeId !== undefined) continue;
+        const { id, value } = event.data;
+        if (id !== undefined && typeof id !== "string") throw new Error("Invalid application ID");
+        const key = id === undefined ? items.size : id;
+        items.delete(key);
+        items.set(key, { ...(id !== undefined && { id }), value });
+        if (items.size > 128) throw new Error("Too many application items");
+      }
+      return [...items.values()];
+    },
     async planPage({ prompt, schema }, signal) {
       const receipt = await serviceCall("submission", () =>
         session.send(prompt, { signal, outputSchema: schema, turnPolicy: "queue" }));

@@ -100,7 +100,14 @@ it("checks provider inventory without activating unreviewed content or exposing 
 it("keeps all host plans separate from project installers and service setup", async () => {
   const launch = vi.fn(async () => 0);
   const items = listHostProviders();
-  expect(items).toHaveLength(72);
+  expect(items).toHaveLength(74);
+  expect(listHostProviders("session/data", { local: true })[0]?.bindings).toMatchObject([
+    { symbol: "bindSessionData" }, { symbol: "data::SessionData::bind", feature: "session-data" },
+  ]);
+  expect(listHostProviders("session/service-data")[0]?.bindings).toEqual([
+    { host: "typescript", module: "@ever-zero/plugin-runtime-eve/hooks", symbol: "sessionDataHook" },
+  ]);
+  expect(listHostProviders("session/service-data", { host: "rust" })).toEqual([]);
   expect(listHostProviders("session/service-follow-up")[0]?.bindings).toEqual([
     { host: "typescript", module: "@ever-zero/plugin-runtime-eve/hooks", symbol: "followUpHook" },
   ]);

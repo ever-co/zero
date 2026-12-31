@@ -72,6 +72,19 @@ async function verifyFollowUp() {
     assert.equal(final.status, "completed");
     const resumed = await runtime.sessions.resumeSession(handle, session.id);
     assert.equal((await resumed.conversation!.inspect!()).turns.length, allowed ? 3 : 2);
+    const policy: import("@ever-zero/core").ApplicationDataPolicy = {
+      kind: "report",
+      authorize: access => access.action === "read" && access.scope.principal === principal(),
+      validate: value => !!value && typeof value === "object" && "checked" in value && Number.isInteger(value.checked),
+    };
+    const data = runtime.applicationData(resumed, policy);
+    assert.deepEqual(await data.items(), allowed ? [{ id: "index", value: { checked: 3 } }] : []);
+    if (allowed) {
+      assert.deepEqual(await data.latest("index"), { id: "index", value: { checked: 3 } });
+      await assert.rejects(runtime.applicationData(resumed, { ...policy, validate: () => false }).items());
+      await reader.run("viewer", () => assert.rejects(data.items()));
+    }
+    await assert.rejects(runtime.applicationData(resumed, { ...policy, authorize: () => false }).items());
   } finally { await runtime.sessions.closeSession(session); }
 }
 
@@ -330,7 +343,7 @@ async function verifyQuestion() {
 
 try {
   for (const actor of ["checker", "viewer"]) await reader.run(actor, verifyFollowUp);
-  console.log("Verified a single authorized follow-up and a second reader without the grant.");
+  console.log("Verified a bounded follow-up, private application data and an isolated second reader.");
   for (const actor of ["guest", "reader"] as const) {
     await reader.run(actor, () => verifyDelegation(actor));
   }

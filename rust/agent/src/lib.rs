@@ -9,6 +9,8 @@ pub mod channel_documents;
 #[cfg(feature = "chat")]
 pub mod chat;
 pub mod controls;
+#[cfg(feature = "session-data")]
+pub mod data;
 pub mod evaluations;
 pub mod events;
 mod files;

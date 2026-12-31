@@ -230,6 +230,26 @@ pub struct Runtime<P, S> {
     recap: Option<crate::HistoryRecap>,
 }
 
+#[cfg(feature = "session-data")]
+impl<P: AgentProvider, S: SessionStore> crate::data::DataSource for Runtime<P, S> {
+    fn available(&self, scope: &Scope, session: &str, turn: Option<&str>) -> Result<bool, Error> {
+        let Some(row) = self.store.load(&scope.key(session)?)? else {
+            return Ok(false);
+        };
+        if let Some(deadline) = row.expires_at_ms
+            && deadline <= now_ms()?
+        {
+            return Ok(false);
+        }
+        Ok(!row.ended
+            && turn.is_none_or(|id| {
+                row.turns
+                    .iter()
+                    .any(|t| t.receipt == id && !matches!(t.state, State::Forgotten))
+            }))
+    }
+}
+
 impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
     pub fn new(provider: P, store: S) -> Self {
         Self {

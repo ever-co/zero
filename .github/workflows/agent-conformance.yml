@@ -40,6 +40,7 @@ on:
       - "docs/specs/059-agent-operations/receipt-check-v1.json"
       - "docs/specs/059-agent-operations/cadence-v1.json"
       - "docs/specs/059-agent-operations/session-events.md"
+      - "docs/specs/059-agent-operations/application-data.md"
       - "packages/plugins/runtime-native/**"
       - "packages/plugins/provider-ai-sdk/**"
       - "packages/core/src/agent/**"
@@ -111,6 +112,7 @@ on:
       - "docs/specs/059-agent-operations/receipt-check-v1.json"
       - "docs/specs/059-agent-operations/cadence-v1.json"
       - "docs/specs/059-agent-operations/session-events.md"
+      - "docs/specs/059-agent-operations/application-data.md"
       - "packages/plugins/runtime-native/**"
       - "packages/plugins/provider-ai-sdk/**"
       - "packages/core/src/agent/**"
@@ -169,6 +171,7 @@ jobs:
           cargo +stable run --locked --example offline
           cargo +stable run --locked --features recall --example preference
           cargo +stable test --locked --features catalog --test mounts
+          cargo +stable test --locked --features session-data --test session_data
           cargo +stable run --locked --features catalog --example catalog
       - name: Exercise public and private Rust routes
         working-directory: rust/examples/site-agent
@@ -206,7 +209,7 @@ jobs:
           pnpm --filter @ever-zero/runtime exec vitest run test/evaluations.test.ts test/action-form.test.ts test/uploads.test.ts
           cargo +stable test --locked --manifest-path rust/web/Cargo.toml --features conversation --test forms --test uploads --test conversation
           pnpm --filter @ever-zero-example/portable-app smoke
-          pnpm --filter @ever-zero/core exec vitest run test/context-window.test.ts test/receipt-check.test.ts
+          pnpm --filter @ever-zero/core exec vitest run test/context-window.test.ts test/receipt-check.test.ts test/application-data.test.ts
           pnpm --filter @ever-zero/runtime-native test
           cargo +stable test --locked --manifest-path rust/agent/Cargo.toml --features schedules --test schedules
           cargo +stable test --locked --manifest-path rust/agent/Cargo.toml --features sqlite-schedules --test schedules -- --include-ignored

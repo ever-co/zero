@@ -106,4 +106,6 @@ Enable `queues` for scoped job references and scheduled admission or `sqlite-que
 
 Use the `catalog` feature and [mounted tool policy](../../docs/specs/063-turn-composition/mounts.md) to reuse tool packages across collections while keeping local grants, budgets and private records separate.
 
+Enable `session-data` to store [application progress](../../docs/specs/059-agent-operations/application-data.md) outside model history. `data::SessionData::bind` works with memory or host records. Add `sqlite` to resume a TypeScript worker's writes in a shared file.
+
 For new sessions, `SqliteStore::open_journaled` adds [committed session events](../../docs/specs/059-agent-operations/session-events.md). Authorize reads independently. `events::SessionHook` can also poll a host event source and conditional records without the `sqlite` feature.

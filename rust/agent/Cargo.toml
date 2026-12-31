@@ -8,6 +8,7 @@ description = "Scoped text conversations and local agent providers for Ever Zero
 
 [features]
 default = []
+session-data = ["dep:serde_json", "serde_json/float_roundtrip"]
 catalog = ["dep:serde_json"]
 chat = ["catalog"]
 tokenizer = ["dep:tiktoken-rs"]
