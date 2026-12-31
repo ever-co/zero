@@ -28,6 +28,7 @@ import {
   type BakeSeamOptions,
   type BakedArtifact,
 } from "./bake-seam.js";
+import { registerBuild } from "./artifact.js";
 import { bakeSurfaceBodies } from "./serve-surfaces.js";
 
 /** The committed-traffic prebake phase outcome surfaced on the build result (FR-005/006). */
@@ -217,6 +218,7 @@ export async function runBuild(
       : await bakeArtifact(artifact, seamOpts);
 
   if (outcome.baked) {
+    if (!opts.outputDir && !opts.bakers) await registerBuild(cwd, env);
     return {
       ...baseWithPrebake,
       // The bundle's output root is the durable deliverable; surface it as the build's outputDir.

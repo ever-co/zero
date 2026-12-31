@@ -192,6 +192,27 @@ provider's and is marked `TODO(infra)` where the credentialed backend is not yet
 faked. The plan is assembled by `buildOpPlan` (`src/ops/plan.ts`); `0 pull`'s analog is
 `DeployOps.pullPlan` (the binding + env refs in scope).
 
+### Serve a prebuilt preview locally
+
+Use the same environment for both commands. The build defaults to
+`development` and deployment defaults to `preview`.
+
+```sh
+0 build --target preview
+0 deploy --target-type node --prebuilt
+```
+
+A successful build in the default output folder records the environment
+and a digest of `server/` and `public/` in `ever.output/manifest.json`.
+This works with the default baker and `--local-bake`. The Node target starts
+a checked copy of those files on loopback. Editing content after the build
+leaves this preview unchanged. Rebuild to serve an edit.
+
+A new build replaces the working bundle, including when you change
+environments. A missing render or changed output fails before the local
+server starts. Use trusted build output only, as the server entry runs
+locally. Hosted Git deployments still build from the selected ref.
+
 ## `0 add <name>` — catalog-resolved install (IMPLEMENTED)
 
 `0 add` resolves through **`@ever-zero/catalog`** and dispatches by **kind** (027-agentic-primitives §72.8):

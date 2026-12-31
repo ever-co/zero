@@ -15,6 +15,8 @@
  *   Rollback depth is still open (research.md).
  */
 
+import { randomUUID } from "node:crypto";
+import { BUILD_INTENT, localRender } from "./local-render.js";
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import type { Environment, ImmutableRender } from "./contracts.js";
@@ -47,7 +49,7 @@ interface RenderManifest {
 export const EVER_OUTPUT = "ever.output/" as const;
 
 /** Read the `ever.output/manifest.json` render index, or an empty index if absent. */
-async function readManifest(cwd: string): Promise<RenderManifest> {
+async function readManifest(cwd: string, strict = false): Promise<RenderManifest> {
   const p = path.join(cwd, "ever.output", "manifest.json");
   try {
     const raw = await fs.readFile(p, "utf8");
@@ -55,10 +57,23 @@ async function readManifest(cwd: string): Promise<RenderManifest> {
     if (parsed && typeof parsed === "object" && Array.isArray((parsed as RenderManifest).renders)) {
       return parsed as RenderManifest;
     }
-  } catch {
-    /* missing manifest → empty index. */
+    if (strict) throw new Error("Cannot update the malformed ever.output/manifest.json render index.");
+  } catch (error) {
+    if (strict && (error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
   }
   return { renders: [] };
+}
+
+/** One working bundle can be replaced. Leave every adapter-managed render and index field intact. */
+export async function registerBuild(cwd: string, env: Environment): Promise<void> {
+  const index = await readManifest(cwd, true);
+  const { id, commit, pinnedBy } = await localRender(cwd, env);
+  const renders = index.renders.filter((entry) => entry.pinnedBy?.intent !== BUILD_INTENT);
+  renders.push({ id, env, commit, pinnedBy });
+  const dest = path.join(cwd, EVER_OUTPUT, "manifest.json");
+  const temp = dest + "." + randomUUID();
+  await fs.writeFile(temp, JSON.stringify({ ...index, renders }) + "\n", { flag: "wx" });
+  await fs.rename(temp, dest);
 }
 
 /** Map a manifest entry to the immutable-render contract shape. */
