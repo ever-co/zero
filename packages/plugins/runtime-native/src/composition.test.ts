@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { sqliteRecords } from "./records.js";
 import { createSelectionCache } from "./selection.js";
+import { mountToolExtensions, toolMountPrefix, type ToolMount, type MountedToolContext } from "./mounts.js";
 import { describe, expect, it, vi } from "vitest";
 import { makeOutput, type GenOpts, type ToolSet } from "@ever-zero/core";
 import {
@@ -391,4 +392,107 @@ it("reuses inventory across turns while callbacks and authorization stay live", 
     expect(lookup).toHaveBeenCalledOnce();
     expect(executed.mock.calls).toEqual([[1], [2]]);
   } finally { db.close(); }
+});
+
+describe("reviewed extension mounts", () => {
+  const base: NativeComposition = { select: () => ({}), authorize: () => true };
+  const id = { name: "public", extension: "books", revision: "v1" };
+  const tool = (read: () => unknown) => {
+    const { tool, usage } = entry("ignored", read);
+    return { tool, usage };
+  };
+  const mount: ToolMount = { ...id, enabled: () => true, load: () => [tool(() => "one")] };
+  const ctx = { scope: owner, sessionId: "s", turnId: "t", signal: new AbortController().signal, message: "private" };
+
+  it("uses distinct instances without leaking conversation data and checks the active step", async () => {
+    const loads = vi.fn((instance: MountedToolContext) => [tool(() => instance.name)]);
+    const composition = mountToolExtensions({
+      ...base, maxOperations: 8,
+      planStep: (_, step) => ({ namespaces: step.step === 0 ? ["public", "staff"] : ["public"] }),
+    }, [{ ...mount, load: loads }, { ...mount, name: "staff", load: loads }]);
+    const { sessions, generate } = launch(composition, async (tools, opts) => {
+      const call = tools.catalog_call!.execute!;
+      const staff = { ...invocation, name: "staff.lookup" };
+      await opts.planStep!({ step: 0, toolSteps: 0, contextBytes: 123 });
+      expect(await call(staff)).toMatchObject({ ok: false });
+      expect(await tools.catalog_search!.execute!(topic)).toMatchObject({
+        data: [{ name: "public.lookup" }, { name: "staff.lookup" }],
+      });
+      expect(await call(staff)).toEqual({ ok: true, data: "staff" });
+      await opts.planStep!({ step: 1, toolSteps: 1, contextBytes: 123 });
+      expect(await call(staff)).toMatchObject({ ok: false });
+      expect(await call(invocation)).toEqual({ ok: true, data: "public" });
+    }, false, true);
+    const { conversation } = await sessions.openSession(handle);
+    const key = { idempotencyKey: "first" };
+    const result = await conversation.send("Lookup", key);
+    expect(result.status).toBe("completed");
+    expect(await conversation.send("Lookup", key)).toEqual(result);
+    expect(generate).toHaveBeenCalledOnce();
+    expect(loads).toHaveBeenCalledTimes(2);
+    const instances = loads.mock.calls.map(([instance]) => instance);
+    expect(new Set(instances.map(i => i.statePrefix)).size).toBe(2);
+    expect(Object.keys(instances[0]!).sort()).toEqual(["extension", "name", "revision", "signal", "statePrefix"]);
+    expect(instances.every(i => Object.isFrozen(i) && i.signal.aborted)).toBe(true);
+  });
+
+  it.each(["approval", "execution"])("withholds late results on revocation during %s", async phase => {
+    let allowed = true;
+    const execute = vi.fn(() => { allowed = false; return "private result"; });
+    const composition = mountToolExtensions({
+      ...base,
+      async authorize(_, grant) {
+        if (grant.kind === "invoke") {
+          expect(grant.input).toEqual({ code: 11 });
+          if (phase === "approval") allowed = false;
+        }
+        return true;
+      },
+    }, [{ ...mount, enabled: () => allowed, load: () => [tool(execute)] }]);
+    const { sessions } = launch(composition, async tools => {
+      expect(await tools.catalog_search!.execute!(topic)).toMatchObject({ data: [{ name: "public.lookup" }] });
+      expect(await tools.catalog_call!.execute!(invocation)).toEqual({ ok: false, error: "Tool unavailable" });
+      expect(await tools.catalog_search!.execute!(topic)).toEqual({ ok: true, data: [] });
+    });
+    const { conversation } = await sessions.openSession(handle);
+    expect((await conversation.send("Lookup")).status).toBe("completed");
+    expect(execute).toHaveBeenCalledTimes(phase === "approval" ? 0 : 1);
+  });
+
+  it("does not load hidden mounts and discards a late selection", async () => {
+    const hidden = vi.fn(() => []);
+    let active = true;
+    const policy = mountToolExtensions(base, [
+      { ...mount, enabled: () => active, load: () => { active = false; return [tool(() => "private")]; } },
+      { ...mount, name: "hidden", enabled: () => false, load: hidden },
+    ]);
+    expect(await policy.select(ctx)).toEqual({ catalog: [] });
+    expect(hidden).not.toHaveBeenCalled();
+  });
+
+  it("reserves each namespace and rejects a qualified or duplicated local declaration", async () => {
+    for (const invalid of [{ name: "a.b" }, { name: "" }, { revision: "" }, { extension: "Bad" },
+      { revision: "x".repeat(65) }]) {
+      expect(() => mountToolExtensions(base, [{ ...mount, ...invalid }])).toThrow();
+    }
+    expect(() => mountToolExtensions(base, [mount, mount])).toThrow();
+    const collision = { ...base, select: () => ({ catalog: [entry("public", () => "unused")] }) };
+    await expect(mountToolExtensions(collision, [{ ...mount, enabled: () => false }]).select(ctx)).rejects.toThrow();
+    const item = tool(() => "unused");
+    for (const tools of [[item, item], [{ ...item, tool: { ...item.tool, name: "other.read" } }]]) {
+      await expect(mountToolExtensions(base, [{ ...mount, load: () => tools }]).select(ctx)).rejects.toThrow();
+    }
+  });
+
+  it("separates state by scope, session, extension, revision and mount", () => {
+    const prefix = toolMountPrefix(ctx, id);
+    expect(prefix).toMatch(/^extension:v1:[0-9a-f]{64}:$/);
+    for (const field of ["tenant", "application", "principal"]) {
+      expect(toolMountPrefix({ ...ctx, scope: { ...owner, [field]: "other" } }, id)).not.toBe(prefix);
+    }
+    expect(toolMountPrefix({ ...ctx, sessionId: "other" }, id)).not.toBe(prefix);
+    for (const field of ["extension", "name", "revision"]) {
+      expect(toolMountPrefix(ctx, { ...id, [field]: "other" })).not.toBe(prefix);
+    }
+  });
 });

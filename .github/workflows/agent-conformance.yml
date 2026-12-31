@@ -166,6 +166,7 @@ jobs:
           cargo +stable test --locked --all-features
           cargo +stable run --locked --example offline
           cargo +stable run --locked --features recall --example preference
+          cargo +stable test --locked --features catalog --test mounts
           cargo +stable run --locked --features catalog --example catalog
       - name: Exercise public and private Rust routes
         working-directory: rust/examples/site-agent

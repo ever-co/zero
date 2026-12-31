@@ -103,3 +103,5 @@ Enable the optional `chat` feature for [chat completions](../../docs/specs/062-r
 ## Background queues
 
 Enable `queues` for scoped job references and scheduled admission or `sqlite-queues` for [a worker that shares jobs and receipts with TypeScript](../../docs/specs/061-portable-queues/mixed-workers.md). The host supplies current authorization for each operation. No timer or network client starts automatically.
+
+Use the `catalog` feature and [mounted tool policy](../../docs/specs/063-turn-composition/mounts.md) to reuse tool packages across collections while keeping local grants, budgets and private records separate.

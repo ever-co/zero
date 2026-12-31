@@ -23,3 +23,7 @@
 - [x] T016 Add [private selection inputs](./selection.md) to both native hosts. Test bounded data, isolation, races, failed loaders and revision changes.
 - [x] T017 Verify that fresh catalog grants and callbacks govern real turns on hits in both languages.
 - [x] T018 Exchange data and catalog snapshots in both directions across fresh SQLite workers.
+
+- [x] T019 Mount the same reviewed tool extension twice on the TypeScript and Rust hosts. Test qualified calls, namespace collisions, duplicate tools, invalid revisions and hidden mounts.
+- [x] T020 Cover revocation during selection, approval and execution, a step narrowing its namespaces and receipt replay. Suppress late results without replaying an effect.
+- [x] T021 Reopen a private state slot across processes using the same scope, session, mount and release. Verify isolation by caller, mount, package, revision and session.

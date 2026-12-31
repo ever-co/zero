@@ -88,7 +88,11 @@ it("checks provider inventory without activating unreviewed content or exposing 
 it("keeps all host plans separate from project installers and service setup", async () => {
   const launch = vi.fn(async () => 0);
   const items = listHostProviders();
-  expect(items).toHaveLength(67);
+  expect(items).toHaveLength(68);
+  expect(listHostProviders("tools/mounts", { local: true })[0]?.bindings).toEqual([
+    { host: "typescript", module: "@ever-zero/runtime-native", symbol: "mountToolExtensions" },
+    { host: "rust", module: "ever-zero-agent", feature: "catalog", symbol: "mounts::MountedPolicy::new" },
+  ]);
   expect(listHostProviders("queue/sqlite", { host: "rust", local: true })[0]?.bindings).toEqual([
     { host: "rust", module: "ever-zero-agent", feature: "sqlite-queues", symbol: "queues::SqliteQueue::new" },
   ]);

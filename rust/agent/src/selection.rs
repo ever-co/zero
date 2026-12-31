@@ -39,7 +39,7 @@ fn field(text: &str, max: usize) -> ResultOf<&str> {
     Ok(text)
 }
 
-fn digest(parts: &[&str]) -> ResultOf<String> {
+pub(crate) fn digest(parts: &[&str]) -> ResultOf<String> {
     let bytes = serde_json::to_vec(parts).map_err(|_| GenerationFailed)?;
     use std::fmt::Write;
     let mut result = String::with_capacity(64);

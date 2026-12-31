@@ -34,3 +34,7 @@ The [catalog contract](./catalog.md) defines ranking, authorization, byte ceilin
 ## Optional private selection inputs
 
 [Private selection inputs](./selection.md) cover scoped reads (FR-018), portable data (FR-019), conditional publication (FR-020), live catalog authority (FR-021) and cross-host reuse (FR-022).
+
+## Tool extensions
+
+[Reusable tool mounts](./mounts.md) define namespaced selection (FR-023), live authority (FR-024) and private, versioned state (FR-025). They use the existing native catalog. They cannot choose a model, install code, declare an extra grant or change the turn budget.

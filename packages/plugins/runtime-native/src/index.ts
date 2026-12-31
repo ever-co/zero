@@ -32,6 +32,9 @@ export {
 } from "./native-runtime.js";
 export type { NativeRuntimeContext } from "./native-runtime.js";
 export { createCallbackGate, type CallbackGate } from "./maintenance.js";
+export {
+  mountToolExtensions, toolMountPrefix, type MountedToolContext, type ToolMount, type ToolMountId,
+} from "./mounts.js";
 export { createSelectionCache, selectionPrefix, type SelectionKey, type SelectionRead } from "./selection.js";
 export { memorySessionStore, sqliteSessionStore, type SqliteSessionStore } from "./session-store.js";
 export type { Exchange, HistoryRecap, ContextInput } from "./history.js";

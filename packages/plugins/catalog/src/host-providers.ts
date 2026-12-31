@@ -74,6 +74,8 @@ const providers: readonly HostProvider[] = Object.freeze([
     ts("plugin-runtime-flue", "makeFlueRuntime")),
   entry("agent/embedded", "Embedded Eve runtime", "host", "Bring a browser-safe model or proxy, a storage namespace and a trusted tool list.",
     ts("plugin-runtime-eve/embedded", "embeddedAgent")),
+  entry("tools/mounts", "Reusable tool extensions", "local", "Choose distinct namespaces and versions. Bind current membership separately from the grant to call each tool.",
+    ts("runtime-native", "mountToolExtensions"), rust("mounts::MountedPolicy::new", "catalog")),
   entry("tools/catalog", "Scoped tool catalog", "local", "Bind reviewed tools and fresh grants. TypeScript uses composition. Rust requires a catalog binding.",
     ts("runtime-native", "makeNativeRuntime"), rust("catalog::CatalogAgent", "catalog")),
   entry("tokenizer/text", "Local text tokenizers", "local", "Choose o200k_base or cl100k_base. Install gpt-tokenizer for TypeScript.",

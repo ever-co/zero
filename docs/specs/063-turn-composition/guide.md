@@ -63,3 +63,5 @@ Call `catalog_search` with a keyword like `lookup` or the qualified name of a re
 ## Keep a session inventory
 
 When resolving a remote registry is expensive, [cache the read-only input](./selection.md) to selection in private storage. Both native hosts can reopen the same inventory and still require live grants before discovery and execution.
+
+To mount the same reviewed package under more than one namespace, use [tool extensions](./mounts.md). Each instance receives an independent state prefix and membership check. The host policy remains responsible for authorization of the exact call.

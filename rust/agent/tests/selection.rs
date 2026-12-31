@@ -201,6 +201,25 @@ fn reads_both_directions_across_worker_restarts() {
     };
     worker("write");
     let who = scope();
+    {
+        let mut records = store(&path);
+        let id = ever_zero_agent::mounts::ToolMountId {
+            name: "staff".into(),
+            extension: "books".into(),
+            revision: "v1".into(),
+        };
+        let key = id.state_prefix(&who, "s").unwrap() + "bookmark";
+        let record = records.get(&key).unwrap().unwrap();
+        assert_eq!(record.value, "chapter-1");
+        assert!(matches!(
+            records.put(Write {
+                key: &key,
+                value: "chapter-2",
+                expected: Some(&record.version),
+            }),
+            Ok(ever_zero_agent::records::Written::Updated(_))
+        ));
+    }
     let ctx = reader(&who);
     let cache = SelectionCache::new(store(&path), "blue").unwrap();
     let data = cache.read(ctx, BOOKS, fresh).unwrap();

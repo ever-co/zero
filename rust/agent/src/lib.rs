@@ -12,6 +12,8 @@ pub mod controls;
 pub mod evaluations;
 mod files;
 mod interaction;
+#[cfg(feature = "catalog")]
+pub mod mounts;
 mod provider;
 #[cfg(feature = "queues")]
 pub mod queues;

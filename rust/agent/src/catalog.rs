@@ -124,7 +124,7 @@ pub struct Driver<'a> {
     pub(crate) active: &'a dyn Fn() -> bool,
 }
 
-fn segment(s: &str) -> bool {
+pub(crate) fn segment(s: &str) -> bool {
     s.len() <= 31
         && s.as_bytes().first().is_some_and(u8::is_ascii_lowercase)
         && s.bytes()
