@@ -49,6 +49,30 @@ describe("durable queue", () => {
     expect(await other.poll(async () => "ack")).toBe("ack");
   });
 
+  it("keeps claims and publication out of a host transaction", async () => {
+    using db = new Database(":memory:");
+    const queue = sqliteQueue(db, grant);
+    db.exec("BEGIN");
+    await expect(queue.publish(job)).rejects.toThrow(/configuration/);
+    db.exec("COMMIT");
+    await queue.publish(job);
+    db.exec("BEGIN");
+    await expect(queue.poll(async () => "ack")).rejects.toThrow(/configuration/);
+    db.exec("COMMIT");
+    expect(await queue.poll(async () => "ack")).toBe("ack");
+  });
+
+  it("quarantines a stored operation whose key changed", async () => {
+    using db = new Database(":memory:");
+    const queue = sqliteQueue(db, grant);
+    await queue.publish(job);
+    db.exec("UPDATE zero_queue_jobs SET body = json_set(body, '$.job.key', 'other')");
+    const handle = vi.fn<JobHandler>(async () => "ack");
+    expect(await queue.poll(handle)).toBe("quarantined");
+    expect(handle).not.toHaveBeenCalled();
+    expect(db.prepare("SELECT reason FROM zero_queue_receipts").get()).toEqual({ reason: "malformed" });
+  });
+
   it("denies incomplete grants, arbitrary payloads, and revoked permissions", async () => {
     using db = new Database(":memory:");
     expect(() => sqliteQueue(db, { ...grant, scope: { ...grant.scope, tenant: " " } }))

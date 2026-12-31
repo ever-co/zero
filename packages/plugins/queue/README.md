@@ -71,3 +71,5 @@ The offline suite uses real in-memory and file-backed databases. See [spec 061](
 ## Scheduled delivery
 
 Use [scoped schedule delivery](../../../docs/specs/061-portable-queues/scheduled-providers.md) to bind a verified occurrence to a saved task or page and a queue with the same scope. The optional `/schedules` entry imports no hosted SDK.
+
+The local worker can also [exchange jobs with a Rust process](../../../docs/specs/061-portable-queues/mixed-workers.md). Keep the shared connection in autocommit mode. Both implementations reject attempts to settle expired leases or deliver a stored key under a different operation ID.

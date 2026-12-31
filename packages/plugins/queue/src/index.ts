@@ -65,7 +65,7 @@ export interface QueueTransport {
   send(partition: string, operationId: string, body: string): Promise<void>;
   receive(
     partition: string, retrySeconds: number,
-    deliver: (body: Uint8Array | string, id: string, attempt: number) => Promise<Settlement>,
+    deliver: (body: Uint8Array | string, id: string, attempt: number, storedOperation?: string) => Promise<Settlement>,
   ): Promise<PollResult>;
 }
 
@@ -96,7 +96,7 @@ function jobOf(value: unknown): QueueJob | undefined {
 
 function decode(body: Uint8Array | string, partition: string): QueueJob | "malformed" | "foreign" {
   try {
-    if (body.length > 4096) return "malformed";
+    if (body.length > 4096 || (typeof body === "string" && Buffer.byteLength(body) > 4096)) return "malformed";
     const text = typeof body === "string" ? body : new TextDecoder("utf-8", { fatal: true }).decode(body);
     const parsed: unknown = JSON.parse(text);
     if (!parsed || typeof parsed !== "object" || Object.keys(parsed).length !== 3 ||
@@ -142,9 +142,11 @@ export function createQueue(
     async poll(handle) {
       if (typeof handle !== "function") throw new QueueError("configuration");
       await authorize("consume");
-      return transport.receive(partition, retrySeconds, async (body, id, attempt) => {
+      return transport.receive(partition, retrySeconds, async (body, id, attempt, storedOperation) => {
         if (!id || !Number.isSafeInteger(attempt) || attempt < 1) throw new QueueError("transport");
-        const job = decode(body, partition);
+        const decoded = decode(body, partition);
+        const job = typeof decoded !== "string" && storedOperation !== undefined &&
+          operation(decoded.key) !== storedOperation ? "malformed" : decoded;
         const operationId = typeof job === "string" ? digest("poison", partition, id) : operation(job.key);
         return journal.once({ partition, operationId, attempt }, async () => {
           if (typeof job === "string") return { status: "quarantined", reason: job };

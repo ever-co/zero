@@ -13,6 +13,8 @@ pub mod evaluations;
 mod files;
 mod interaction;
 mod provider;
+#[cfg(feature = "queues")]
+pub mod queues;
 #[cfg(feature = "recall")]
 pub mod recall;
 mod receipt_check;

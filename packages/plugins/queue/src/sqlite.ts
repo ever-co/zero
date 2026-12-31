@@ -7,8 +7,13 @@ import {
 
 const LEASE_MS = 300_000;
 
+function autocommit(db: Database) {
+  if (db.isTransaction) throw new QueueError("configuration");
+}
+
 /** The host can share this journal across polling workers on one persistent machine. */
 export function sqliteJournal(db: Database): DeliveryJournal {
+  autocommit(db);
   db.exec(`
     CREATE TABLE IF NOT EXISTS zero_queue_receipts (
       partition TEXT NOT NULL, operation TEXT NOT NULL, attempt INTEGER NOT NULL,
@@ -33,6 +38,7 @@ export function sqliteJournal(db: Database): DeliveryJournal {
   `);
   return {
     async once({ partition, operationId, attempt }, apply) {
+      autocommit(db);
       const now = Date.now();
       const token = randomUUID();
       const claim = acquire.get(partition, operationId, attempt, token, now + LEASE_MS, now);
@@ -43,6 +49,7 @@ export function sqliteJournal(db: Database): DeliveryJournal {
         throw new QueueError("lease");
       }
       const result = await apply();
+      autocommit(db);
       const status = result.status === "retry" ? "pending" : result.status;
       const reason = result.status === "quarantined" ? result.reason : null;
       if (settle.run(status, reason, partition, operationId, token, Date.now()).changes !== 1) {
@@ -54,6 +61,7 @@ export function sqliteJournal(db: Database): DeliveryJournal {
 }
 
 function sqliteTransport(db: Database): QueueTransport {
+  autocommit(db);
   db.exec(`
     CREATE TABLE IF NOT EXISTS zero_queue_jobs (
       partition TEXT NOT NULL, operation TEXT NOT NULL, body TEXT NOT NULL,
@@ -74,7 +82,7 @@ function sqliteTransport(db: Database): QueueTransport {
       SELECT rowid FROM zero_queue_jobs
       WHERE partition = ? AND settled = 0 AND available <= ?
       ORDER BY available, rowid LIMIT 1
-    ) RETURNING operation, body, attempt
+    ) RETURNING operation, CASE WHEN length(CAST(body AS BLOB)) <= 4096 THEN body ELSE '' END AS body, attempt
   `);
   const settle = db.prepare(`
     UPDATE zero_queue_jobs SET settled = ?, available = ?, token = NULL
@@ -82,15 +90,18 @@ function sqliteTransport(db: Database): QueueTransport {
   `);
   return {
     async send(partition, operationId, body) {
+      autocommit(db);
       insert.run(partition, operationId, body, Date.now());
     },
     async receive(partition, retrySeconds, deliver) {
       const token = randomUUID();
+      autocommit(db);
       const now = Date.now();
       const row = claim.get(token, now + LEASE_MS, partition, now);
       if (!row) return "idle";
       const operation = String(row.operation);
-      const status = await deliver(String(row.body), operation, Number(row.attempt));
+      const status = await deliver(String(row.body), operation, Number(row.attempt), operation);
+      autocommit(db);
       const finished = Date.now();
       const retry = status === "retry";
       if (settle.run(retry ? 0 : 1, finished + retrySeconds * 1000, partition, operation, token, finished)

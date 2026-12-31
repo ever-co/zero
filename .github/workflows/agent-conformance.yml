@@ -224,6 +224,8 @@ jobs:
           pnpm --filter @ever-zero/queue test
           pnpm --filter @ever-zero/plugin-queue-vercel typecheck
           pnpm --filter @ever-zero/plugin-queue-vercel test
+          cargo +stable test --locked --manifest-path rust/agent/Cargo.toml --features queues --test queues
+          cargo +stable test --locked --manifest-path rust/agent/Cargo.toml --features sqlite-queues --test queues -- --include-ignored
           pnpm --filter @ever-zero/plugin-agent-delegation build
           pnpm --filter @ever-zero/plugin-agent-delegation typecheck
           pnpm --filter @ever-zero/plugin-agent-delegation test

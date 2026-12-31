@@ -99,3 +99,7 @@ Place `WindowedAgent` on each model route for [token-aware history selection](..
 ## Compatible model providers
 
 Enable the optional `chat` feature for [chat completions](../../docs/specs/062-rust-agent/chat.md). Bind one approved transport to each model. The adapter supports bounded text replies, local request measurement and the scoped catalog loop. Opt into [streaming](../../docs/specs/062-rust-agent/chat-stream.md) with `ChatCompletions::streaming` for live previews. Select the latest answer or a pending prompt from a [private snapshot](../../docs/specs/059-agent-operations/views.md) with `Runtime::view`. To [check receipt continuity](../../docs/specs/059-agent-operations/receipt-check.md) across a release, pass two authorized snapshots and the accepted receipt list to `compare_receipts`. Transport credentials and network enforcement stay with the host. Budget approvals require separate verification of model limits.
+
+## Background queues
+
+Enable `queues` for scoped job references and scheduled admission or `sqlite-queues` for [a worker that shares jobs and receipts with TypeScript](../../docs/specs/061-portable-queues/mixed-workers.md). The host supplies current authorization for each operation. No timer or network client starts automatically.

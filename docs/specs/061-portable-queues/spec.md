@@ -30,3 +30,11 @@ See the local worker guide in `packages/plugins/queue/README.md` and the managed
 **FR-009** Bind the [managed schedule contract](./scheduled-providers.md) to a current caller and one queue. Support calendar creation, inspection, listing, edits, pause, reactivation, immediate invocation and retirement. Keep the provider, credential, namespace and topic under host control. Recheck ownership before every remote mutation. Never replay an unconfirmed write automatically.
 
 **FR-010** Accept a verified schedule occurrence only on the approved queue, with a matching saved identity and current creator authorization. Resolve the queue job from host state. Derive a stable operation key from the scoped schedule and execution identity, independent of delivery attempt. Prove replay with a durable local consumer.
+
+## Mixed worker queues
+
+**FR-011** Offer opt-in Rust queue and scheduled route interfaces with the same scope, reference validation, occurrence keys and operation IDs as TypeScript. Keep the queue independent of any schedule SDK. Recheck the approved route and the queue grant separately. Support a host-supplied transport and a local SQLite implementation without a service account.
+
+**FR-012** Allow either worker language to publish, claim, retry, quarantine and settle the same file-backed job. Share both queue and receipt tables. Bound delivery attempts and retry delays. An expired holder must fail even if another worker has completed the operation. Preserve a final receipt through a lost acknowledgement.
+
+**Acceptance** Follow the [mixed worker plan](./mixed-workers.md). Use real processes, close and reopen stores and test both directions without a live deployment.
