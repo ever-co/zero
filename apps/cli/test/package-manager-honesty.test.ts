@@ -23,7 +23,7 @@ import { runPackageManager } from "../src/package-manager.js";
  * simulate a missing PM binary). Mirrors only what `runPackageManager` consumes.
  */
 function fakeSpawn(opts: {
-  exitCode?: number;
+  exitCode?: number | null;
   stderr?: string;
   missing?: boolean;
 }): typeof import("node:child_process").spawn {
@@ -41,13 +41,20 @@ function fakeSpawn(opts: {
       }
       if (opts.stderr) stderr.write(opts.stderr);
       stderr.end();
-      child.emit("close", opts.exitCode ?? 0);
+      if (opts.exitCode === null) child.emit("close", null, "SIGTERM");
+      else child.emit("close", opts.exitCode ?? 0);
     });
     return child as unknown as ReturnType<typeof import("node:child_process").spawn>;
   }) as unknown as typeof import("node:child_process").spawn;
 }
 
 describe("runPackageManager — honest failure reporting (captureStderr)", () => {
+  it("does not report an interrupted installation as successful", async () => {
+    const result = await runPackageManager("/repo", "npm", "install", "x", fakeSpawn({ exitCode: null }));
+    expect(result.status).toBe("failed");
+    expect(result.exitCode).toBeUndefined();
+  });
+
   it("reports `failed` with the exit code AND the captured stderr when the PM exits non-zero", async () => {
     const result = await runPackageManager(
       "/repo",

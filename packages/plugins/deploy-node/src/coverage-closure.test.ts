@@ -20,7 +20,7 @@ import { mkdtemp, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { assertNonEmptyBundle, bakeNitroBundle } from "./bake.js";
 import type { BuildArtifact, DeployContext, TrafficSummary } from "./deploy-target.js";
@@ -215,7 +215,9 @@ describe("serve.ts — startLocalNitroServer rejects when the process never repo
 
 describe("target.ts — secrets are resolved BY NAME when the target declares a need", () => {
   it("invokes ctx.secrets.resolve for each declared secret name (FR-014 by-name path)", async () => {
-    const target = createNodeDeployTarget();
+    const cwd = await mkdtemp(join(tmpdir(), "ever-deploy-secrets-"));
+    onTestFinished(() => rm(cwd, { recursive: true, force: true }));
+    const target = createNodeDeployTarget({ cwd });
     // The default node target declares no secrets; simulate a future host need by declaring one on
     // THIS instance so the by-name resolve loop body actually runs (real resolver, real await).
     (target as { needs: { secrets: string[] } }).needs = {
@@ -227,6 +229,7 @@ describe("target.ts — secrets are resolved BY NAME when the target declares a 
     // The resolver was asked BY NAME, exactly once, for the declared secret.
     expect(resolve).toHaveBeenCalledTimes(1);
     expect(resolve).toHaveBeenCalledWith("EDGE_API_TOKEN");
+    expect((await stat(join(cwd, ".output", "ever-deploy.json"))).isFile()).toBe(true);
     expect(result.target).toBe("node");
   });
 });

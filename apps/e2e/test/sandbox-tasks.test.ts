@@ -16,7 +16,7 @@
 import { existsSync } from "node:fs";
 import { readFile, writeFile, mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -59,7 +59,8 @@ describe("openSandbox — ephemeral throwaway tree (FR-011, acceptance #6)", () 
     const sandbox = track(await openSandbox(ACME));
 
     // The cwd is under the OS temp dir, never the repo's fixtures dir.
-    expect(sandbox.cwd.startsWith(tmpdir())).toBe(true);
+    // Compare the parent of the generated sandbox even when TEMP uses forward slashes on Windows.
+    expect(resolve(sandbox.cwd, "..", "..")).toBe(resolve(tmpdir()));
     expect(sandbox.fixture).toBe(ACME);
 
     // The fixture tree was copied in.

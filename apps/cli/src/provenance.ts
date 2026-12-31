@@ -12,8 +12,11 @@
  * data/model/kit version triple — grounded provenance, never invented (Principle 5).
  */
 
+import { createHash } from "node:crypto";
+import * as nodeFs from "node:fs";
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
+import { resolveRef } from "isomorphic-git";
 import type { GenerationTrace, GroundingRef } from "@ever-zero/runtime";
 import { RenderTier } from "@ever-zero/runtime";
 
@@ -30,6 +33,25 @@ export interface TraceRow {
   readonly route: string;
   /** The replayable generation trace (§15.2). */
   readonly trace: GenerationTrace;
+  /** Repository coordinates at render time. Absent for older logs and unversioned projects. */
+  readonly source?: { readonly revision: string; readonly filepath: string };
+}
+
+/** The content version recorded by the local route renderer. */
+export function dataVersionOf(body: string): string {
+  return "sha256:" + createHash("sha256").update(body, "utf8").digest("hex").slice(0, 16);
+}
+
+/** Pin the revision before generating a response. Inspection checks the actual bytes separately. */
+export async function renderSource(cwd: string, dir: string, source: string): Promise<TraceRow["source"]> {
+  if (!source) return undefined;
+  try {
+    const revision = await resolveRef({ fs: nodeFs, dir: cwd, ref: "HEAD" });
+    const filepath = path.join(dir || "", source).split(path.sep).join("/");
+    return { revision, filepath };
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -83,8 +105,10 @@ export async function readTraceLog(cwd: string): Promise<TraceRow[]> {
     if (trimmed.length === 0) continue;
     try {
       const parsed = JSON.parse(trimmed) as Partial<TraceRow>;
-      if (parsed && typeof parsed.route === "string" && parsed.trace && typeof parsed.trace === "object") {
-        rows.push({ route: parsed.route, trace: parsed.trace as GenerationTrace });
+      const sources = parsed?.trace?.groundingSnapshot?.sources;
+      if (typeof parsed?.route === "string" && parsed.trace && Array.isArray(sources) &&
+          sources.every((s) => typeof s?.uri === "string" && typeof s.kind === "string")) {
+        rows.push({ route: parsed.route, trace: parsed.trace, ...(parsed.source ? { source: parsed.source } : {}) });
       }
     } catch {
       /* a corrupt line is skipped — a read MUST NOT fail because one row is malformed. */
@@ -98,12 +122,17 @@ export async function readTraceLog(cwd: string): Promise<TraceRow[]> {
  * trace explains the URL (a fresh repo, or a URL never rendered) — `why` reports that distinctly.
  */
 export async function findTraceForUrl(cwd: string, url: string): Promise<GenerationTrace | null> {
-  const want = normalizeRoute(url);
+  return (await findRender(cwd, url))?.trace ?? null;
+}
+
+/** An omitted route means the last recorded response, including a non-root page. */
+export async function findRender(cwd: string, url?: string): Promise<TraceRow | null> {
+  const want = url === undefined ? undefined : normalizeRoute(url);
   const rows = await readTraceLog(cwd);
   // Most recent wins (the log is append-only, so the last matching row is the latest serve).
   for (let i = rows.length - 1; i >= 0; i--) {
     const row = rows[i]!;
-    if (normalizeRoute(row.route) === want) return row.trace;
+    if (want === undefined || normalizeRoute(row.route) === want) return row;
   }
   return null;
 }

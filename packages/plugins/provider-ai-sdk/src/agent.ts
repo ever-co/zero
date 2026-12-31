@@ -67,6 +67,7 @@ import {
   type StreamChunk,
 } from "./stream.js";
 import { toAgentTurn, type AgentTurn } from "./request.js";
+import { separateSelection } from "./separate-selection.js";
 import { callCostUsd, resultCostUsd, streamResultCostUsd, sumCosts } from "./cost.js";
 import type { CallCostFields } from "./cost.js";
 
@@ -76,6 +77,8 @@ export interface AgentDeps {
   cacheOptions?: CacheOptions;
   /** Measure the final request against every receiving model, including step overrides and repairs. */
   modelWindow?: ModelWindow;
+  /** Opt in when the local server cannot combine tool selection and the final output grammar. */
+  separateToolSelection?: boolean;
   /** The parsed `agent:` config (config.ts). */
   config: AgentConfig;
   /** By-name handle to the gateway credential (secrets.ts) — resolved lazily, granted at boot. */
@@ -245,6 +248,7 @@ export class AiSdkAgent implements AgentProvider {
       // The trajectory budget bounds the loop so it can never thrash unbounded (§9.1, FR-013).
       stopWhen: toAiStopWhen(turn.stopWhen),
       ...(prepareStep !== undefined ? { prepareStep } : {}),
+      ...(this.deps.separateToolSelection ? separateSelection(turn, tools, onEvent, gate) : {}),
       prompt: this.#composePrompt(turn),
       ...(turn.maxTokens !== undefined ? { maxOutputTokens: turn.maxTokens } : {}),
       ...(turn.seed !== undefined ? { seed: turn.seed } : {}),
@@ -662,8 +666,7 @@ class TurnSpend {
 }
 
 /**
- * The `onStepEnd` a call gets: the turn's spend, and `base`'s own when it sets one (none does
- * today), so neither is dropped.
+ * Account for the step even when the local selection hook rejects the response.
  */
 function stepHook(base: CallOptions, call: CallSpend): (step: unknown) => void | Promise<void> {
   const own = base["onStepEnd"];

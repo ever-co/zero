@@ -14,8 +14,8 @@
 
 import { readdir } from "node:fs/promises";
 import type { DirectoryClassification } from "./contract.js";
-import { detectApp, type DetectOptions } from "./detect.js";
-import { autodiscover, type AutodiscoverOptions } from "./autodiscover.js";
+import { detectFromEntries, type DetectOptions } from "./detect.js";
+import { discoverFromEntries, type AutodiscoverOptions } from "./autodiscover.js";
 
 /**
  * Entries ignored when judging "empty" (CL-5 default: by file content, ignoring a bare `.git/`)
@@ -34,14 +34,7 @@ export const EMPTY_IGNORED: ReadonlySet<string> = new Set([
 ]);
 
 /** True when the directory has no meaningful files (ignoring a bare `.git/` etc.). */
-async function isEmptyDir(cwd: string): Promise<boolean> {
-  let entries: string[];
-  try {
-    entries = await readdir(cwd);
-  } catch {
-    // A nonexistent / unreadable directory is treated as empty → scaffold target.
-    return true;
-  }
+function isEmptyDir(entries: readonly string[]): boolean {
   return entries.every((name) => EMPTY_IGNORED.has(name));
 }
 
@@ -69,15 +62,18 @@ export async function classifyDirectory(
   cwd: string,
   opts: ClassifyOptions = {},
 ): Promise<DirectoryClassification> {
-  if (await isEmptyDir(cwd)) {
+  // A missing or unreadable directory still takes the empty branch (FR-026).
+  // Keep the listing local to this call so a later setup sees any edits.
+  const entries = await readdir(cwd).catch(() => []);
+  if (isEmptyDir(entries)) {
     return { kind: "empty", path: cwd };
   }
 
-  const detection = await detectApp(cwd, opts.detect);
+  const detection = await detectFromEntries(cwd, entries, opts.detect);
   if (detection.framework !== null) {
     return { kind: "detected-app", path: cwd, detection };
   }
 
-  const content = await autodiscover(cwd, opts.autodiscover);
+  const content = await discoverFromEntries(cwd, entries, opts.autodiscover);
   return { kind: "has-content", path: cwd, content };
 }

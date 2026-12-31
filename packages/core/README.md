@@ -110,6 +110,10 @@ hand-off — both coexist; a guest bridges them later (additive).
 
 ### 9. The native instruction layer (041)
 
+Instruction assembly normalizes Windows and classic Mac line endings to LF before
+rendering and hashing. Changing the checkout's line endings leaves the prompt and
+its content hash unchanged. Markdown spacing within each block is preserved.
+
 The **always-on, IO-free instruction layer** (`@ever-zero/core/instructions`, also re-exported from the
 root barrel) recognizes a fixed family of **declarative Markdown** instruction files, routes the
 unified sectioned `AGENTS.md`, and folds the recognized inputs into ONE byte-stable

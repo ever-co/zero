@@ -31,10 +31,10 @@ export interface PmResult {
   /**
    * `installed` / `uninstalled` — the PM ran and exited 0;
    * `unavailable` — the PM binary was not found (offline/no-PM box): the ever.yml diff still landed;
-   * `failed` — the PM ran but exited non-zero (e.g. unknown package, no network).
+   * `failed` — the PM exited non-zero or was terminated by a signal.
    */
   status: "installed" | "uninstalled" | "unavailable" | "failed";
-  /** the PM process exit code, when it ran (absent for `unavailable`). */
+  /** The exit code when present. A missing executable or a signal produces no code. */
   exitCode?: number;
   /**
    * The PM's captured stderr (trimmed), present only when `captureStderr` was requested AND the PM
@@ -181,14 +181,13 @@ export function runPackageManager(
       resolve({ pm, action, package: pkg, status: "unavailable" });
     });
     child.on("close", (code) => {
-      const exitCode = code ?? 0;
       const trimmed = stderr.trim();
       resolve({
         pm,
         action,
         package: pkg,
-        status: exitCode === 0 ? okStatus : "failed",
-        exitCode,
+        status: code === 0 ? okStatus : "failed",
+        ...(code === null ? {} : { exitCode: code }),
         ...(capture && trimmed.length > 0 ? { stderr: trimmed } : {}),
       });
     });

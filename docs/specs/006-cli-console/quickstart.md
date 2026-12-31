@@ -64,6 +64,34 @@ EXECUTES each guarded tool's `invoke` only AFTER the gate + `PreToolUse` hook pa
 re-asserts the produced edit not-code (FR-002/-016/-036). Programmatically this is the
 `launchConsole(...).submit(input, opts?)` driver the keyboard loop wraps — `launch.ts`.)*
 
+### Try the page tool
+
+With a provider that supports tools, enter this in an initialized project with no home page.
+
+> Create a home page using create-page with slug "index", title "Garden walks" and body "Meet at the lake."
+
+The console tells the provider to use the slug `index` for the home page.
+Check the proposed path as well as the text. A slug such as `garden-walks`
+would create a separate page at `/garden-walks`.
+In prompt mode, press `y` to allow the write or `n` to decline.
+The title and optional one-line body must be plain text from this prompt.
+The tool creates `content/index.md` and refuses to replace an existing page.
+The automatic loopback preview shows the pages created in this session. It reads
+their Markdown directly without asking the model to render them. Try a second
+page with slug "saturday" to see navigation. The Markdown link opens the saved source.
+
+Use `/preview` to render the full project through the configured provider on
+the same port. The offline echo provider does not choose tools on its own.
+
+The sample below uses two approved pages. A test provider requested the
+writes. The browser captured the same files through the offline renderer
+and through the automatic preview.
+
+| Page | Offline render | Automatic preview |
+| --- | --- | --- |
+| Home at desktop width | [Plain HTML](images/plain-home.png) | [Garden walks](images/preview-home.png) |
+| Detail at phone width | [Plain HTML](images/plain-walk.png) | [Saturday walk](images/preview-walk.png) |
+
 ## 3. Inspect the footer (FR-013, scenario 4, Appendix H)
 
 Expected footer fields: `model` (the routed provider + fallback, e.g. `anthropic>openai`),
@@ -87,13 +115,21 @@ revertible, replayable.
 ```
 > /tone warm, plain-spoken          # teach
 > /goal make /careers convert better # direct (FR-010)
-> /why /careers                      # inspect — provenance of the last render (NFR-003)
+> /why                               # explain the last recorded render
+> /why /careers                      # explain the latest render of this route (NFR-003)
 > /sources                           # inspect — connected data
 > /diff                              # inspect — pending repo changes
 > /mode prompt                       # operate — switch permission mode
 > /cost                              # operate — token/cost
 > /preview                           # operate — open/refresh the preview
 ```
+
+The explanation lists the facts, skills, data sources and versions from the trace.
+For a Git-backed preview, it can also show the commit that changed the rendered
+file and the matching teaching journal number. An edit made after the render
+doesn't change the explanation. If the rendered text differs from the committed
+file, the console leaves the commit and journal number out. Older traces still
+show their recorded sources. Inspecting a render never runs a teaching.
 
 Malformed slash input (e.g. `/fac`) is **rejected with guidance**, never sent as a prompt
 (edge case).

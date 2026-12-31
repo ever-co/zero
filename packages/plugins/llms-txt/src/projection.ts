@@ -37,7 +37,9 @@ export function markdownProjection(source: ContentSource): Projection {
   return {
     audience: 'agent-markdown',
     contentType: 'text/markdown',
-    body: lines.join('\n'),
+    // Normalize source line endings before joining so a trailing CR in one field
+    // cannot pair with a separator inserted by the serializer.
+    body: lines.map((line) => line.replace(/\r\n/g, '\n')).join('\n'),
   };
 }
 

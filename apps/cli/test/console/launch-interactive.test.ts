@@ -17,9 +17,11 @@
  *   - the non-interactive programmatic `submit` path is preserved (tests/embedders).
  */
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { AllowRuleStore } from "../../src/console/allow-rule-store.js";
 import { launchConsole, type ConsoleHandle } from "../../src/console/launch.js";
-import { makeFakeAgent } from "../fakes.js";
+import { final, partial, toolCall } from "@ever-zero/core";
+import { cannedOutput, makeFakeAgent } from "../fakes.js";
 import { makeFakeStdin, makeFakeStdout, flush, type FakeStdin, type FakeStdout } from "./ink-tty.js";
 import type { RenderOptions } from "ink";
 
@@ -123,6 +125,98 @@ afterEach(() => {
 });
 
 describe("interactive console — keystrokes route to submit (real Ink mount, creds-free)", () => {
+  it("acknowledges Enter before the first chunk and replaces live copy without committing it", async () => {
+    const first = Promise.withResolvers<void>();
+    const second = Promise.withResolvers<void>();
+    const finish = Promise.withResolvers<void>();
+    const { handle, stdin, stdout } = mount({
+      agent: {
+        ...makeFakeAgent(),
+        async *stream() {
+          await first.promise;
+          yield partial({ partialPlan: { type: "Text", props: { text: "River path" } } });
+          await second.promise;
+          yield partial({ partialPlan: { type: "Text", props: { text: "Forest trail" } } });
+          yield partial({ toolCall: { tool: "lookup", args: "private input" } });
+          yield partial({ toolResult: { tool: "lookup", result: "private result" } });
+          await finish.promise;
+          yield final(cannedOutput("Nearby walks"));
+        },
+      },
+    });
+    const frame = () => plain(stdout.lastFrame());
+    const ready = async (text: string) => {
+      await waitForText(stdout, text);
+      expect(frame()).toContain(text);
+    };
+    const start = handle.transcript().length;
+    const user = { role: "user", content: "Show trails" };
+    try {
+      await flush();
+      stdin.write(user.content);
+      await ready(user.content);
+      await flush();
+      stdin.write("\r");
+      await ready("thinking");
+      expect(frame()).toContain("user: Show trails");
+      expect(handle.transcript().slice(start)).toEqual([user]);
+      first.resolve();
+      await ready("River path");
+      second.resolve();
+      await ready("Forest trail");
+      expect(frame()).not.toContain("River path");
+      expect(allText(stdout)).not.toContain("private");
+      expect(handle.transcript().slice(start)).toEqual([user]);
+      expect(handle.footer().previewUrl).toBeNull();
+      finish.resolve();
+      await ready("Nearby walks");
+      expect(frame()).not.toContain("Forest trail");
+      expect(handle.transcript().slice(start)).toEqual([user, { role: "agent", content: "Nearby walks" }]);
+    } finally {
+      first.resolve();
+      second.resolve();
+      finish.resolve();
+    }
+  });
+
+  it("shows a tool name and a bounded plain-text draft, then clears both on failure", async () => {
+    const resume = Promise.withResolvers<void>();
+    const fail = Promise.withResolvers<void>();
+    const draft = "discard this " + "x".repeat(155) + "\n\u001b[31m🗺 end\u001b[0m";
+    const { handle, stdout } = mount({
+      agent: {
+        ...makeFakeAgent(),
+        async *stream() {
+          yield toolCall("readContent");
+          await resume.promise;
+          yield partial({ partialPlan: { type: "Text", props: { text: draft } } });
+          await fail.promise;
+          throw new Error("provider interrupted");
+        },
+      },
+    });
+    const start = handle.transcript().length;
+    const turn = handle.submitLine("Find walks");
+    const rejected = expect(turn).rejects.toThrow("provider interrupted");
+    try {
+      await waitForText(stdout, "Running readContent");
+      expect(plain(stdout.lastFrame())).toContain("Running readContent");
+      stdout.columns = 200;
+      resume.resolve();
+      await waitForText(stdout, "🗺 end");
+      expect(plain(stdout.lastFrame())).toContain("🗺 end");
+      expect(plain(stdout.lastFrame())).not.toMatch(/discard this|Running readContent|\uFFFD/);
+      expect(stdout.lastFrame()).not.toContain("\u001b[31m🗺");
+    } finally {
+      resume.resolve();
+      fail.resolve();
+      await rejected;
+    }
+    await waitFor(() => !plain(stdout.lastFrame()).includes("🗺 end"));
+    expect(plain(stdout.lastFrame())).not.toContain("🗺 end");
+    expect(handle.transcript().slice(start)).toEqual([{ role: "user", content: "Find walks" }]);
+  });
+
   it("a TYPED line + Enter routes through useInput to submit and appends user+agent to the transcript", async () => {
     const { handle, stdin } = mount();
     await flush();
@@ -144,6 +238,58 @@ describe("interactive console — keystrokes route to submit (real Ink mount, cr
     const agentLine = transcript.find((l) => l.role === "agent");
     expect(agentLine?.content).toBe("hello");
     expect(agentLine?.content).not.toContain("step");
+  });
+
+  it("keeps raw mode until exit and ignores typeahead during an in-flight reply", async () => {
+    let release!: () => void;
+    const replying = new Promise<void>((done) => {
+      release = done;
+    });
+    const agent = makeFakeAgent("reply");
+    const { handle, stdin } = mount({
+      agent: {
+        ...agent,
+        async *stream(...args: Parameters<typeof agent.stream>) {
+          await replying;
+          yield* agent.stream(...args);
+        },
+      },
+    });
+    await flush();
+    const raw = vi.spyOn(stdin, "setRawMode");
+    const turn = handle.submitLine("first");
+    await flush();
+    stdin.write("ignored");
+    await flush();
+    release();
+    await turn;
+    await flush();
+    await typeLine(stdin, "next");
+    await waitForTranscript(handle, (lines) => lines.some((l) => l.content === "next"));
+    expect(handle.transcript().filter((l) => l.role === "user").map((l) => l.content)).toEqual(["first", "next"]);
+    expect(raw).not.toHaveBeenCalled();
+    const exit = handle.waitUntilExit();
+    await typeLine(stdin, "/quit");
+    await exit;
+    expect(raw.mock.calls).toEqual([[false]]);
+  });
+
+  it("keeps an unknown slash local and accepts the next line normally", async () => {
+    const agent = makeFakeAgent("ok");
+    const { handle, stdin } = mount({ agent });
+    await flush();
+    await typeLine(stdin, "/whyy example argument");
+    await waitForTranscript(handle, (t) => t.some((l) => l.content.includes("/whyy")));
+    expect(handle.transcript().at(-1)).toMatchObject({
+      role: "system",
+      content: expect.stringMatching(/unknown command \/whyy.*\/help/),
+    });
+    expect(handle.transcript().some((l) => l.content.includes("example argument"))).toBe(false);
+    expect(agent.streamCalls).toHaveLength(0);
+    expect(agent.generateCalls).toHaveLength(0);
+    await typeLine(stdin, "continue");
+    await waitForTranscript(handle, (t) => t.some((l) => l.role === "agent"));
+    expect(agent.streamCalls).toHaveLength(1);
   });
 
   it("Backspace edits the controlled buffer so a corrected line routes correctly", async () => {
@@ -273,7 +419,7 @@ describe("interactive console — slash line routing through the registry", () =
 
 describe("interactive console — prompt-mode confirm (approve/deny resolves a gated write, FR-008)", () => {
   it("`y` keystroke approves: resolveConfirm path grants a standing allow-rule on the host", async () => {
-    const { handle, stdin } = mount();
+    const { handle, stdin, stdout } = mount();
     await flush();
     expect(handle.tools.getAllowRules()).toHaveLength(0);
 
@@ -286,6 +432,8 @@ describe("interactive console — prompt-mode confirm (approve/deny resolves a g
     await flush(2);
     expect(handle.pendingConfirm()).not.toBeNull();
 
+    await waitForText(stdout, "y also allows future writes in this session");
+    expect(allText(stdout)).toContain("y also allows future writes in this session");
     // Press `y` — the real <Confirm/> useInput reads it and resolves the promise.
     stdin.write("y");
     await waitFor(() => handle.pendingConfirm() === null);
@@ -299,8 +447,9 @@ describe("interactive console — prompt-mode confirm (approve/deny resolves a g
   });
 
   it("`n` keystroke denies: no allow-rule is granted and the promise resolves false", async () => {
-    const { handle, stdin } = mount();
+    const { handle, stdin, stdout } = mount({ allowRuleStore: new AllowRuleStore("/repo") });
     await flush();
+    const raw = vi.spyOn(stdin, "setRawMode");
 
     const decision = handle.requestConfirm("content/about.md (content)", {
       repoRoot: "/repo",
@@ -308,11 +457,16 @@ describe("interactive console — prompt-mode confirm (approve/deny resolves a g
       grantedAt: new Date().toISOString(),
     });
     await flush(2);
+    await waitForText(stdout, "y also allows future writes in this repo across sessions");
+    expect(allText(stdout)).toContain("y also allows future writes in this repo across sessions");
+    expect(allText(stdout)).toContain("Matching pattern: content/about.md");
     stdin.write("n");
     await waitFor(() => handle.pendingConfirm() === null);
 
     await expect(decision).resolves.toBe(false);
     expect(handle.tools.getAllowRules()).toHaveLength(0);
+    await flush();
+    expect(raw).not.toHaveBeenCalled();
     expect(handle.pendingConfirm()).toBeNull();
   });
 

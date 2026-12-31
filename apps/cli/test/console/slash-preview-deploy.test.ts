@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import { launchConsole, type ConsoleHandle } from "../../src/console/launch.js";
+import { LocalGitProvider } from "../../src/git-bridge.js";
 import { makeOfflineEchoAgent, makeTmpDir, rmTmpDir, makeEverRepo } from "../fakes.js";
 import { makeFakeStdin, makeFakeStdout, flush } from "./ink-tty.js";
 import type { RenderOptions } from "ink";
@@ -93,6 +94,22 @@ describe("/preview — REAL local dev server + footer URL (CR-1/CR-2)", () => {
     expect(status).toBe(200);
     expect(body).toContain("<!doctype html>");
     expect(body).toContain("index.md"); // the offline echo reflected the route's source.
+  });
+
+  it("explains the preview's latest page without inventing a teaching for a plain Git edit", async () => {
+    const { commit } = await new LocalGitProvider(dir).commitProjection(
+      [{ path: "content/news.md", text: "# Local news", append: false }], "news",
+      { name: "Tester", email: "tester@example.test" },
+    );
+    const handle = mount({ repoRoot: dir, agent: makeOfflineEchoAgent() });
+    await flush();
+    await handle.submitLine("/preview");
+    const url = handle.footer().previewUrl!;
+    expect((await get(url + "/news")).status).toBe(200);
+    const explanation = await handle.submitLine("/why");
+    expect(explanation.text).toContain("why /news — facts: news.md");
+    expect(explanation.text).toContain(`commit ${commit}`);
+    expect(explanation.text).not.toContain("journal #");
   });
 
   it("a second /preview reuses the running server (no new port — double-start guard)", async () => {

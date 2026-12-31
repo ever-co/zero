@@ -90,6 +90,23 @@ describe("0 add <plugin> — honest exit on a FAILED install", () => {
     expect(yml).toContain("ever-plugin-some-nonexistent-thing");
   });
 
+  it("leaves the project configuration intact when a startup install fails", async () => {
+    dir = await makeTmpDir();
+    await makeEverRepo(dir);
+    const file = path.join(dir, "ever.yml");
+    const before = await fs.readFile(file);
+    const { offerLocalAi, SERVER_PROVIDER_PACKAGE } = await import("../src/local-ai-offer.js");
+    pmMock.result = { pm: "npm", action: "install", package: SERVER_PROVIDER_PACKAGE, status: "failed", exitCode: 1 };
+    const result = await offerLocalAi(makeCtx(dir), {
+      env: {},
+      detect: async () => [{ kind: "server", id: "ollama", label: "Local", baseUrl: "http://127.0.0.1:11434/v1" }],
+      confirm: async () => true,
+    });
+    expect(result).toMatchObject({ accepted: true, wired: false, live: false });
+    expect(result.message).toContain(SERVER_PROVIDER_PACKAGE);
+    expect(await fs.readFile(file)).toEqual(before);
+  });
+
   it("STAYS a success on a clean install (success path unchanged)", async () => {
     dir = await makeTmpDir();
     await makeEverRepo(dir);

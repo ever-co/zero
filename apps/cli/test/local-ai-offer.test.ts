@@ -9,7 +9,8 @@
  * silent no-op; and the offer never throws on a wiring failure.
  */
 
-import { describe, expect, it, vi } from "vitest";
+import { PassThrough } from "node:stream";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   offerLocalAi,
   shouldOfferLocalAi,
@@ -24,6 +25,13 @@ import type { CommandContext } from "../src/kernel-bridge.js";
 import type { EverYml } from "../src/ever-yml.js";
 import type { LocalProviderCandidate } from "../src/local-detection.js";
 import type { PluginInstallOutcome } from "../src/install-plugin.js";
+
+beforeEach(() => {
+  vi.stubEnv("EVER_AGENT_OFFLINE", undefined);
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 /** A minimal CommandContext stub for the offer (only the fields the offer reads). */
 function fakeCtx(over: Partial<CommandContext> = {}): CommandContext {
@@ -95,6 +103,7 @@ describe("shouldOfferLocalAi / hasExplicitAgentConfig — the gate", () => {
     expect(shouldOfferLocalAi(fakeCtx({ config: { agent: { model: { vendor: "anthropic", name: "x" } } } }))).toBe(false);
     expect(shouldOfferLocalAi(fakeCtx({ config: { agent: "ever-provider-ai-sdk" } }))).toBe(false);
     expect(shouldOfferLocalAi(fakeCtx({ config: { plugins: ["@ever-zero/provider-ai-local"] } }))).toBe(false);
+    expect(hasExplicitAgentConfig({ plugins: { [SERVER_PROVIDER_PACKAGE]: null } })).toBe(true);
     expect(shouldOfferLocalAi(fakeCtx({ config: { plugins: ["@ever-zero/provider-claude-code"] } }))).toBe(false);
   });
 
@@ -107,10 +116,10 @@ describe("shouldOfferLocalAi / hasExplicitAgentConfig — the gate", () => {
 
 describe("offerMessage", () => {
   it("names a running server with its base URL", () => {
-    expect(offerMessage(OLLAMA)).toMatch(/Detected Ollama running locally .*11434.*\[Y\/n\]/);
+    expect(offerMessage(OLLAMA)).toMatch(/Detected Ollama running locally .*11434.*install.*ever\.yml.*\[y\/N\]/i);
   });
   it("names an installed CLI", () => {
-    expect(offerMessage(CLAUDE)).toMatch(/Found Claude Code .*installed.*\[Y\/n\]/);
+    expect(offerMessage(CLAUDE)).toMatch(/Found Claude Code .*installed.*install.*ever\.yml.*\[y\/N\]/i);
   });
 });
 
@@ -135,6 +144,39 @@ describe("offerLocalAi — no candidate / detection error", () => {
 });
 
 describe("offerLocalAi — decline", () => {
+  it.each(["/why", "", "maybe", "no"])("never installs a provider for input %j", async (answer) => {
+    const input = Object.assign(new PassThrough(), { isTTY: true });
+    const install = vi.fn(async () => okInstall("provider"));
+    const writeYml = vi.fn(async () => "");
+    setImmediate(() => input.end(answer + "\n"));
+    const out = await offerLocalAi(fakeCtx(), {
+      detect: async () => [CLAUDE],
+      prompt: { input, output: new PassThrough() },
+      readYml: async () => ({}), writeYml, install, reResolve: async (ctx) => ctx,
+    });
+    expect(out.accepted).toBe(false);
+    expect(install).not.toHaveBeenCalled();
+    expect(writeYml).not.toHaveBeenCalled();
+  });
+
+  it.each(["1", "true", "yes", " ON "])("skips discovery when EVER_AGENT_OFFLINE is %s", async (value) => {
+    const detect = vi.fn(async () => []);
+    vi.stubEnv("EVER_AGENT_OFFLINE", value);
+    await offerLocalAi(fakeCtx(), { detect });
+    expect(detect).not.toHaveBeenCalled();
+  });
+
+  it("declines when the input is not interactive", async () => {
+    const install = vi.fn(async () => okInstall(SERVER_PROVIDER_PACKAGE));
+    const out = await offerLocalAi(fakeCtx(), {
+      detect: async () => [OLLAMA],
+      prompt: { input: new PassThrough(), output: new PassThrough() },
+      install,
+    });
+    expect(out.accepted).toBe(false);
+    expect(install).not.toHaveBeenCalled();
+  });
+
   it("keeps offline and surfaces the later-setup hint", async () => {
     const out = await offerLocalAi(fakeCtx(), {
       detect: async () => [OLLAMA],
@@ -154,12 +196,15 @@ describe("offerLocalAi — SERVER accept (Ollama)", () => {
     const env: NodeJS.ProcessEnv = {};
     const installed: string[] = [];
     const reResolved = fakeCtx({ agentOffline: false }); // a real provider now resolves.
+    const input = Object.assign(new PassThrough(), { isTTY: true });
+    setImmediate(() => input.end(" YES \n"));
+    const writeYml = vi.fn(store.writeYml);
 
     const deps: OfferDeps = {
       detect: async () => [OLLAMA],
-      confirm: async () => true,
+      prompt: { input, output: new PassThrough() },
       readYml: store.readYml,
-      writeYml: store.writeYml,
+      writeYml,
       install: async (_cwd, name) => {
         installed.push(name);
         return okInstall(SERVER_PROVIDER_PACKAGE);
@@ -173,6 +218,7 @@ describe("offerLocalAi — SERVER accept (Ollama)", () => {
     expect(out.wired).toBe(true);
     expect(out.live).toBe(true);
     expect(out.ctx).toBe(reResolved);
+    expect(writeYml).toHaveBeenCalledTimes(1);
     // ever.yml wired: provider + base URL + enabled + model + the plugin entry (the reviewable diff).
     const doc = store.current as { agent?: { provider?: string; local?: { baseURL?: string; enabled?: boolean }; model?: unknown }; plugins?: string[] };
     expect(doc.agent?.provider).toBe(SERVER_PROVIDER_ALIAS);
@@ -238,6 +284,27 @@ describe("offerLocalAi — CLI accept (Claude Code)", () => {
 });
 
 describe("offerLocalAi — wiring failure degrades to offline (never throws)", () => {
+  it.each(["failed", "unavailable"] as const)("keeps the previous settings if install is %s", async (status) => {
+    for (const candidate of [OLLAMA, CLAUDE]) {
+      const original = fakeCtx();
+      const env: NodeJS.ProcessEnv = {};
+      const writeYml = vi.fn(async () => "");
+      const reResolve = vi.fn(async () => fakeCtx({ agentOffline: false }));
+      const result = okInstall("provider");
+      const out = await offerLocalAi(original, {
+        detect: async () => [candidate], confirm: async () => true,
+        readYml: async () => ({}), writeYml, env, reResolve,
+        install: async () => ({ ...result, ok: status !== "failed", install: { ...result.install, status } }),
+      });
+      expect(out).toMatchObject({ accepted: true, wired: false, live: false });
+      expect(out.ctx).toBe(original);
+      expect(out.message).toMatch(/install/i);
+      expect(writeYml).not.toHaveBeenCalled();
+      expect(reResolve).not.toHaveBeenCalled();
+      expect(env[SERVER_BASE_URL_ENV]).toBeUndefined();
+    }
+  });
+
   it("returns an actionable message and the unchanged ctx when install throws", async () => {
     const original = fakeCtx();
     const out = await offerLocalAi(original, {
