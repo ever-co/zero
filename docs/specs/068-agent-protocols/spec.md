@@ -14,6 +14,8 @@ Use a private conversation from an editor, send a task to another agent or publi
 
 - **FR-007.** Both editor bindings may opt in to [one-time input](./editor-input.md) on an exact pending turn. Enforce separate grant checks for display and settlement. Scope every response to the conversation, prompt and connection that requested it. Require explicit support for question forms. Never infer consent from unrecognized input.
 
+- **FR-008.** [Observe remote work](./task-stream.md) with a negotiated streaming send and a recoverable task subscription. Recheck access for each update and publish completed artifacts only after settlement. Preserve the ordinary request interface.
+
 ## Acceptance
 
 Use disposable private identities and loopback endpoints. Run the same task client against a controlled peer and the optional service provider. Exercise the official protocol clients where available. Treat hosted identity, external account access and external effects as separate deployment checks.

@@ -13,3 +13,6 @@
 
 - [x] T010 Project private one-time approval and question requests in both languages through an explicit host policy. Validate single-select and free text independently. Require a live grant and the same retained prompt before settlement.
 - [x] T011 Test the installed editor client against both real runtimes with approved, declined, unsupported, cancelled, late and unauthorized responses. Confirm no account or budget decisions pass through editor input.
+
+- [x] T012 Add optional streaming sends and subscriptions to the private task client. Verify framing, owner and context checks, settlement, limits, cancellation and disconnect recovery against a controlled peer.
+- [x] T013 Verify a streamed remote result and a question answered on an open subscription through a real service on loopback. Document safe resumption.

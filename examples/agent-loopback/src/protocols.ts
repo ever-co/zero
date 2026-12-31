@@ -47,7 +47,7 @@ export async function verifyProtocols(credential: (subject: string) => string) {
 
   let principal = "reader";
   const peer = await connectTaskPeer({
-    endpoint: origin + "/desk/tasks", loopback: true, timeoutMs: 45_000,
+    endpoint: origin + "/desk/tasks", loopback: true, streaming: true, timeoutMs: 45_000,
     async authorize() {
       const owner = principal;
       return {
@@ -87,4 +87,50 @@ export async function verifyProtocols(credential: (subject: string) => string) {
   const cancelled = await peer.request({ action: "cancel", task: (await start("choose-library")).ref });
   assert.equal(cancelled.status, "cancelled");
   console.log("Verified private A2A discovery, remote tasks, recovery, input and cancellation.");
+
+  assert(peer.stream);
+  const live = (text: string) => peer.stream!({ action: "start", messageId: randomUUID(), text });
+  const updates = [];
+  for await (const item of live("Check the reading room")) updates.push(item);
+  const settled = updates.at(-1)!;
+  assert.equal(settled.status, "completed");
+  assert.equal(unwrap(settled.text!), "The reading room opens at nine.");
+  assert.deepEqual(settled, await peer.request({ action: "get", task: settled.ref }));
+
+  const prompts = [];
+  for await (const item of live("choose-library")) prompts.push(item);
+  const paused = prompts.at(-1)!;
+  assert.equal(paused.status, "input");
+  assert(unwrap(paused.text!).includes("Which library?"));
+  let confirmed = false;
+  const states = [];
+  for await (const item of peer.stream({ action: "subscribe", task: paused.ref })) {
+    assert.deepEqual(item.ref, paused.ref);
+    states.push(item);
+    if (item.status === "input") {
+      assert(!confirmed);
+      confirmed = true;
+      const response = await peer.request({
+        action: "answer", task: item.ref, messageId: randomUUID(), text: "Central",
+      });
+      assert.equal(response.status, "completed");
+    }
+  }
+  assert(confirmed);
+  assert.equal(states.at(-1)?.status, "completed");
+  assert.equal(unwrap(states.at(-1)!.text!), "Central selected.");
+  const next = await start("choose-library");
+  assert.equal(next.status, "input");
+  const replyStream = peer.stream({
+    action: "answer", task: next.ref, messageId: randomUUID(), text: "Central",
+  });
+  const replyStates = [];
+  for await (const item of replyStream) {
+    assert.equal(item.ref.id, next.ref.id);
+    assert.notEqual(item.status, "input");
+    replyStates.push(item);
+  }
+  assert.equal(replyStates.at(-1)?.status, "completed");
+  assert.equal(unwrap(replyStates.at(-1)!.text!), "Central selected.");
+  console.log("Verified a live remote answer, streaming continuation and a separate subscription through human input.");
 }

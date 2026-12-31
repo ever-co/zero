@@ -45,6 +45,8 @@ Use a new caller-owned message ID for each submission. When the task is waiting 
 
 The default request deadline is 30 seconds. Input is limited to 8 KiB, returned text to 16 KiB and each complete JSON response to 128 KiB. No operation retries automatically. A timeout does not establish whether an effect took place. Persist the original intent in a host journal, reconcile before another submission and use idempotent downstream effects.
 
+For [live updates](./task-stream.md), enable `streaming: true` on a host that can authorize each task read. Save the handle as soon as the first state arrives. If the task is interrupted, resume observation through a separate subscription.
+
 ## Attach a local editor
 
 For [retained threads](./editor.md) use `connectNativeEditor` in TypeScript or `editor::Editor::serve` in Rust. Both hosts can restore the same private conversation. Use the temporary binding below for an editor that must release its session on disconnect.

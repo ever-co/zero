@@ -1,4 +1,7 @@
-/** 068 FR-001–002. Bind an approved JSON-RPC endpoint to private text tasks. */
+/** 068 FR-001–002 and FR-008. Bind an approved JSON-RPC endpoint to private text tasks. */
+import { taskFrames } from "./task-stream.js";
+import { check, identifier, message, object, ProtocolError, rpcResult, text } from "./task-wire.js";
+export { ProtocolError } from "./task-wire.js";
 import { createHash, randomUUID } from "node:crypto";
 import { brandUntrusted, type Untrusted } from "@ever-zero/core";
 
@@ -20,7 +23,13 @@ export interface RemoteTask {
   readonly text?: Untrusted<string>;
 }
 
+export type TaskStreamRequest =
+  | Extract<TaskRequest, { action: "start" | "answer" }>
+  | { readonly action: "subscribe"; readonly task: TaskRef };
+
 export interface TaskPeer {
+  /** Optional. Subscriptions require read access. Stop observation with the signal or an early return. */
+  stream?(input: TaskStreamRequest, signal?: AbortSignal): AsyncIterable<RemoteTask>;
   request(input: TaskRequest, signal?: AbortSignal): Promise<RemoteTask>;
 }
 
@@ -35,44 +44,14 @@ export interface RemoteAgent {
   /** Exact, host-selected destination. Never accept a model-supplied URL. */
   readonly endpoint: string;
   readonly loopback?: boolean;
+  /** Enable only when the host can authorize each live task read. */
+  readonly streaming?: boolean;
   readonly timeoutMs?: number;
   /** Resolve the current caller and check the whole operation, including the task itself. */
   authorize(endpoint: string, input: TaskRequest, signal: AbortSignal): Promise<TaskAccess | undefined>;
   readonly fetch?: typeof fetch;
 }
 
-export class ProtocolError extends Error {
-  constructor(readonly code: "configuration" | "denied" | "unavailable" | "invalid" | "aborted") {
-    super(`Agent protocol failed (${code}).`);
-    this.name = "ProtocolError";
-  }
-}
-
-function check(condition: unknown, code: ProtocolError["code"] = "invalid"): asserts condition {
-  if (!condition) throw new ProtocolError(code);
-}
-function object(value: unknown): Record<string, unknown> {
-  check(value && typeof value === "object" && !Array.isArray(value));
-  return value as Record<string, unknown>;
-}
-function identifier(value: unknown): string {
-  check(typeof value === "string" && value.trim() && Buffer.byteLength(value) <= 1024 &&
-    !/[\u0000-\u001f\u007f\ud800-\udfff]/u.test(value));
-  return value;
-}
-function text(value: unknown, limit: number) {
-  check(typeof value === "string" && value.trim() && Buffer.byteLength(value) <= limit &&
-    !/[\u0000\ud800-\udfff]/u.test(value));
-  return value;
-}
-function message(parts: unknown) {
-  check(Array.isArray(parts) && parts.length && parts.length <= 64);
-  return text(parts.map(part => {
-    const item = object(part);
-    check(typeof item.text === "string" && !("data" in item || "raw" in item || "url" in item));
-    return item.text;
-  }).join(""), 16_384);
-}
 function binding(endpoint: string, access: TaskAccess, id: string, context: string) {
   return createHash("sha256").update(JSON.stringify([
     "a2a:1.0", endpoint, identifier(access.application), identifier(access.tenant),
@@ -177,60 +156,121 @@ export async function connectTaskPeer(host: RemoteAgent, caller?: AbortSignal): 
   const endpoint = target.href;
   const options = { redirect: "error", credentials: "omit", cache: "no-store" } as const;
   const probe = deadline(caller);
-  await guarded(probe, async () => {
+  const enableStreams = host.streaming === true;
+  const streaming = await guarded(probe, async () => {
     const card = await json(await send(new URL("/.well-known/agent-card.json", target), {
       ...options, signal: probe, headers: { Accept: "application/json" },
     }), probe);
     check(Array.isArray(card.supportedInterfaces) && card.supportedInterfaces.some(item =>
       item?.url === endpoint && item.protocolVersion === "1.0" && item.protocolBinding === "JSONRPC"));
+    return enableStreams && card.capabilities != null && object(card.capabilities).streaming === true;
   });
 
+  async function open(payload: TaskRequest, live: boolean, signal: AbortSignal) {
+    const ref = "task" in payload ? payload.task : undefined;
+    const access = await authorize(endpoint, payload, signal);
+    check(access, "denied");
+    const actor = binding(endpoint, access, "", "");
+    if (ref) check(binding(endpoint, access, ref.id, ref.context) === ref.binding, "denied");
+    signal.throwIfAborted();
+    const token = await access.credential(signal);
+    signal.throwIfAborted();
+    check(typeof token === "string" && /^[\x21-\x7e]{1,8192}$/.test(token), "denied");
+
+    async function verify(input: TaskRequest) {
+      signal.throwIfAborted();
+      const current = await authorize(endpoint, input, signal);
+      check(current && binding(endpoint, current, "", "") === actor, "denied");
+      signal.throwIfAborted();
+      return current;
+    }
+
+    await verify(payload);
+    signal.throwIfAborted();
+    const id = randomUUID();
+    const operation = "messageId" in payload ? {
+      method: live ? "SendStreamingMessage" : "SendMessage",
+      params: {
+        message: {
+          messageId: payload.messageId, role: "ROLE_USER", parts: [{ text: payload.text }],
+          ...(ref && { taskId: ref.id, contextId: ref.context }),
+        },
+        configuration: { historyLength: 0 },
+      },
+    } : {
+      method: live ? "SubscribeToTask" : payload.action === "get" ? "GetTask" : "CancelTask",
+      params: { id: payload.task.id, ...(!live && payload.action === "get" && { historyLength: 0 }) },
+    };
+    const response = await send(endpoint, {
+      ...options, signal, method: "POST",
+      headers: {
+        "Content-Type": "application/json", Accept: live ? "text/event-stream" : "application/json",
+        "A2A-Version": "1.0", Authorization: "Bearer " + token,
+      },
+      body: JSON.stringify({ jsonrpc: "2.0", id, ...operation }),
+    });
+    if (signal.aborted) {
+      void response.body?.cancel().catch(() => undefined);
+      signal.throwIfAborted();
+    }
+    return { response, id, ref, verify };
+  }
+
+  async function* observe(payload: TaskRequest, cancel?: AbortSignal) {
+    const stop = new AbortController();
+    const signal = AbortSignal.any([deadline(cancel), stop.signal]);
+    try {
+      const { response, id, ref, verify } = await guarded(signal, () => open(payload, true, signal));
+      const frames = taskFrames(response, id, signal);
+      try {
+        let first = true;
+        for (;;) {
+          const task = await guarded(signal, async () => {
+            const frame = await frames.next();
+            check(!frame.done, "unavailable");
+            const current = await verify(payload);
+            const view = project(frame.value, endpoint, current, ref);
+            if (payload.action !== "get") {
+              await verify(Object.freeze({ action: "get", task: view.ref }));
+            }
+            return view;
+          });
+          check(!signal.aborted, "aborted");
+          const paused = task.status === "input" || task.status === "sign-in";
+          // Some peers snapshot the previous question before applying an answer.
+          // Wait for a transition. On EOF the caller must read the task independently.
+          const previous = first && payload.action === "answer" && paused;
+          first = false;
+          if (previous) continue;
+          const done = task.status !== "working" && task.status !== "queued" &&
+            (payload.action !== "get" || !paused);
+          if (done) stop.abort();
+          yield task;
+          if (done) return;
+        }
+      } finally {
+        stop.abort();
+        await frames.return();
+      }
+    } finally { stop.abort(); }
+  }
+
   return Object.freeze({
+    ...(streaming && {
+      stream(input: TaskStreamRequest, cancel?: AbortSignal) {
+        const payload = snapshot(input.action === "subscribe" ? { action: "get", task: input.task } : input);
+        check(payload.action !== "cancel");
+        return observe(payload, cancel);
+      },
+    }),
     async request(input: TaskRequest, cancel?: AbortSignal) {
       const signal = deadline(cancel);
       return guarded(signal, async () => {
         const payload = snapshot(input);
-        const ref = "task" in payload ? payload.task : undefined;
-        const access = await authorize(endpoint, payload, signal);
-        check(access, "denied");
-        const actor = binding(endpoint, access, "", "");
-        if (ref) check(binding(endpoint, access, ref.id, ref.context) === ref.binding, "denied");
-        signal.throwIfAborted();
-        const token = await access.credential(signal);
-        signal.throwIfAborted();
-        check(typeof token === "string" && /^[\x21-\x7e]{1,8192}$/.test(token), "denied");
-        const confirmed = await authorize(endpoint, payload, signal);
-        check(confirmed && binding(endpoint, confirmed, "", "") === actor, "denied");
-        signal.throwIfAborted();
-        const id = randomUUID();
-        const operation = "messageId" in payload ? {
-          method: "SendMessage",
-          params: {
-            message: {
-              messageId: payload.messageId, role: "ROLE_USER", parts: [{ text: payload.text }],
-              ...(ref && { taskId: ref.id, contextId: ref.context }),
-            },
-            configuration: { historyLength: 0 },
-          },
-        } : {
-          method: payload.action === "get" ? "GetTask" : "CancelTask",
-          params: { id: payload.task.id, ...(payload.action === "get" && { historyLength: 0 }) },
-        };
-        const rpc = await json(await send(endpoint, {
-          ...options, signal, method: "POST",
-          headers: {
-            "Content-Type": "application/json", Accept: "application/json",
-            "A2A-Version": "1.0", Authorization: "Bearer " + token,
-          },
-          body: JSON.stringify({ jsonrpc: "2.0", id, ...operation }),
-        }), signal);
-        check(rpc.jsonrpc === "2.0" && rpc.id === id);
-        check(!("error" in rpc), "unavailable");
-        const result = object(rpc.result);
-        const current = await authorize(endpoint, payload, signal);
-        check(current && binding(endpoint, current, "", "") === actor, "denied");
-        signal.throwIfAborted();
-        return project(operation.method === "SendMessage" ? object(result.task) : result, endpoint, current, ref);
+        const { response, id, ref, verify } = await open(payload, false, signal);
+        const result = rpcResult(await json(response, signal), id);
+        return project("messageId" in payload ? object(result.task) : result,
+          endpoint, await verify(payload), ref);
       });
     },
   });
