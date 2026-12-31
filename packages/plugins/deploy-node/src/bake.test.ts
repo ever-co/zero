@@ -114,6 +114,25 @@ describe("bakeNitroBundle — REAL Nitro build produces a deployable bundle on d
   );
 
   it(
+    "does not serve an earlier response when reusing the scaffold for an HTML-only build",
+    async () => {
+      const scaffoldDir = join(dir, "reused");
+      const artifact = fakeArtifact({
+        surfaces: { "/llms.txt": { contentType: "text/plain", body: "first build" } },
+      });
+      await bakeNitroBundle(artifact, { scaffoldDir, outputDir: join(dir, "first") });
+      const second = await bakeNitroBundle(fakeArtifact(), { scaffoldDir, outputDir: join(dir, "second") });
+      const server = await startLocalNitroServer(second.runtimeBundleRef);
+      try {
+        expect((await fetch(new URL("/llms.txt", server.url))).status).toBe(404);
+      } finally {
+        await server.close();
+      }
+    },
+    BAKE_TIMEOUT_MS,
+  );
+
+  it(
     "invokes nitropack to write a non-empty server/index.mjs and returns a real runtimeBundleRef",
     async () => {
       const outputDir = join(dir, ".output");

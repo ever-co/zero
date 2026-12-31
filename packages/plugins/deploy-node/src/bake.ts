@@ -18,6 +18,7 @@
  * Trace: FR-006/007/013, NFR-002, §15.3 d, §37, §N.2, Appendix L.1/L.5.
  */
 
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, resolve as resolvePath } from "node:path";
@@ -134,6 +135,7 @@ export default function install(app) {
  * It writes:
  *  - `routes/index.ts` — a real web-standard event handler (the long-running server's runtime
  *    entry). It echoes the committed data/traffic versions so the baked bundle is self-describing.
+ *  - `plugins/ever-surfaces.mjs` when the snapshot has static responses for agents.
  *  - `public/<staticPath>` — every committed Tier-0 head, so `copyPublicAssets` carries the
  *    prebaked static head into `<outputDir>/public` exactly as the deploy step expects (§15.3 d).
  */
@@ -157,6 +159,18 @@ async function scaffoldNitroSource(rootDir: string, artifact: BuildArtifact): Pr
       `  trafficVersion: ${trafficVersion},\n` +
       `}));\n`,
   );
+
+  // Nitro discovers plugins in this static scaffold. Keep the response table beside
+  // its route sources so a separate application entry can own its whole request path.
+  const plugins = join(rootDir, "plugins");
+  const file = join(plugins, "ever-surfaces.mjs");
+  if (artifact.surfaces && Object.keys(artifact.surfaces).length > 0) {
+    await mkdir(plugins, { recursive: true });
+    await writeFile(file, surfacePlugin(artifact), "utf8");
+  } else if (existsSync(file)) {
+    // A caller-supplied scaffold may have held a previous snapshot.
+    await writeFile(file, "export default () => {};\n", "utf8");
+  }
 
   // The committed Tier-0 heads become Nitro public assets, mapped onto the same static paths the
   // deploy step resolves ("/" → index.html, "/docs" → docs/index.html, …). copyPublicAssets then
@@ -250,12 +264,6 @@ export async function bakeNitroBundle(
 
   // Build the committed Nitro source tree, then run the REAL Nitro pipeline against it.
   await scaffoldNitroSource(scaffoldDir, artifact);
-  const plugins: string[] = [];
-  if (artifact.surfaces && Object.keys(artifact.surfaces).length > 0) {
-    const file = join(scaffoldDir, "ever-surfaces.mjs");
-    await writeFile(file, surfacePlugin(artifact), "utf8");
-    plugins.push(file);
-  }
 
   // Import nitropack lazily so merely loading the plugin never pulls in the heavy build toolchain;
   // the import resolves the package's pinned nitropack (~2.13.4) from node_modules.
@@ -263,7 +271,6 @@ export async function bakeNitroBundle(
 
   const nitro = await createNitro({
     rootDir: scaffoldDir,
-    plugins,
     dev: false,
     preset: nitroPreset,
     compatibilityDate: compatibilityDate as NonNullable<Parameters<typeof createNitro>[0]>["compatibilityDate"],
