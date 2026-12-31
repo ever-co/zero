@@ -12,7 +12,8 @@ catalog = ["dep:serde_json"]
 chat = ["catalog"]
 tokenizer = ["dep:tiktoken-rs"]
 recall = ["dep:serde_json", "dep:unicode-normalization", "dep:unicode-properties"]
-sqlite = ["dep:rusqlite", "dep:serde_json"]
+subscriptions = ["dep:serde_json"]
+sqlite = ["dep:rusqlite", "dep:serde_json", "subscriptions"]
 
 [dependencies]
 tiktoken-rs = { version = "0.12.1", optional = true }

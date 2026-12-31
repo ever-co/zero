@@ -31,3 +31,7 @@ Keep login and refresh state in the host's credential broker. Model an expiring 
 The optional Eve provider can also use its project-owned [OpenAPI connection](https://eve.dev/docs/connections/openapi) and the [Vercel Connect provider](https://vercel.com/docs/connect) for account linking. A native host can use the same named operation through its own credential broker. These grants are independent. Before deployment confirm the selected operation, scopes, account ownership and retention policy.
 
 [Private discovery](../063-turn-composition/guide.md) · [Acceptance tasks](./tasks.md)
+
+## FR-009 · Subscription admission across workers
+
+Use a [shared registration](./registrations.md) for a host-selected event consumer. Keep a stopped subscription closed across process changes and delayed provider responses. Block deliveries after a gap until the exact paused version has been reconciled. Check current account authority and a finite expiration independently of stored state.

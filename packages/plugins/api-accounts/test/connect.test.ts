@@ -1,4 +1,6 @@
 /** 065. Installed Connect SDK, an offline exchange transport and no deployment credentials. */
+import { registrationRecords } from "./registration-records.js";
+import { bindRegistration } from "../src/index.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { bindConnectAccount, bindConnectSubscription, connectEvents, type ConnectAccount } from "../src/connect.js";
 
@@ -83,8 +85,17 @@ it("creates, inspects and stops only the approved managed watch through the SDK"
   const api = bindConnectSubscription(watch);
   expect(await api.start(signal)).toEqual({ subscription: "sub-1", state: "pending" });
   await bindConnectSubscription(watch).start(signal);
-  expect(await api.inspect("sub-1", signal)).toEqual({ subscription: "sub-1", state: "active" });
+  const approved = await api.inspect("sub-1", signal);
+  expect(approved).toEqual({ subscription: "sub-1", state: "active" });
+  const local = bindRegistration({
+    owner: config, source: watch.source, topic: watch.topic, subscription: subscription.id,
+    binding: "issues-v1", consumer: "reader", expiresAt: watch.ttlMs, now: () => 10,
+    authorize: watch.authorize, records: registrationRecords().records,
+  });
+  expect(await local.activate(approved)).toEqual({ state: "active" });
+  expect(await local.stop()).toEqual({ state: "stopped" });
   expect(await api.stop("sub-1", signal)).toEqual({ subscription: "sub-1", state: "stopped", cleanup: "pending" });
+  expect(await local.activate(approved)).toEqual({ state: "stopped" });
   const calls = request.mock.calls.map(([, options]) => JSON.parse(String(options?.body)));
   expect(calls[0]).toMatchObject({
     name: "updated", tokenParams: { subject: subscription.subject, installationId: "install", scopes: ["read"] },

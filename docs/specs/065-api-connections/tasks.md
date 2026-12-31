@@ -10,3 +10,6 @@
 - [x] T007 Verify refreshed grants and reauthorization with an isolated account broker, including concurrent callers, revocation and stale credential resolution.
 - [x] T008 Bind a signed subscription to a live account and topic. Exercise duplicate, stale, changed and revoked deliveries without trusting payload addresses.
 - [ ] T009 Verify each configured hosted account, callback transport and remote idempotency policy with its real provider before enabling writes.
+
+- [x] T010 Exercise activation, owner isolation, expiry, gap recovery, stale versions and terminal stop against the same registration contract in both languages.
+- [x] T011 Share a registration across native workers. Confirm a signed callback checks live state and an optional managed watch can supply the confirmed subscription identity.

@@ -44,6 +44,22 @@ function recall(id: string, name: string, credential: string) {
 }
 
 const providers: readonly HostProvider[] = Object.freeze([
+  entry("account/broker", "Host credential broker", "host", "Verify current access and bind one account generation and credential issuer.",
+    ts("plugin-api-accounts", "bindAccount")),
+  entry("account/connect", "Vercel Connect credential broker", "network", "Select the connector, installation, scopes and external identity for the authorized account.",
+    ts("plugin-api-accounts/connect", "bindConnectAccount")),
+  entry("events/watch", "Host event subscription", "host", "Choose the approved topic, receiver, account and provider. Keep a stable request key.",
+    ts("plugin-api-accounts", "bindSubscription")),
+  entry("events/connect-watch", "Vercel Connect event subscription", "network", "Pin the project, environment and approved event filter. Verify ownership before stopping a watch.",
+    ts("plugin-api-accounts/connect", "bindConnectSubscription")),
+  entry("events/registration", "Shared event registration", "host", "Bind an approved consumer, a current account and a private record namespace. Stop delivery locally before remote cleanup.",
+    ts("plugin-api-accounts", "bindRegistration"), rust("subscriptions::Registration::apply", "subscriptions")),
+  entry("events/receiver", "Verified event inbox", "host", "Bind a fixed receiver to the current registration, a verifier, a receipt store and a durable inbox.",
+    ts("plugin-api-accounts", "createSubscriptionReceiver")),
+  entry("events/signature", "Signed event verification", "host", "Resolve a dedicated key by name for each event source and supply an authoritative clock.",
+    ts("plugin-api-accounts", "signedEvents")),
+  entry("events/connect-verifier", "Vercel Connect event verification", "network", "Pin the deployment, owner and receiver URL. Confirm live delivery before activation.",
+    ts("plugin-api-accounts/connect", "connectEvents")),
   entry("channel/notice", "Authorized follow-up delivery", "host", "Bind an installation, subscription lookup, job lease and receipt ledger. Choose the SQLite feature for shared receipts.",
     ts("plugin-conversation-channel", "createNoticeDelivery"), web("notices::deliver", "notices")),
   entry("channel/chat", "Chat SDK follow-up", "network", "Bind an initialized installation to the authorized follow-up delivery handler.",

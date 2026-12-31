@@ -38,6 +38,10 @@ Return `{ account, generation, token, expiresAt }` from the vault. Supply UTC mi
 
 Install `@vercel/connect` only when using `@ever-zero/plugin-api-accounts/connect`. Its `bindConnectAccount` takes the same options except `issue`. Supply `connector`, `installation`, `scopes` and a host-mapped `userId` for caller mode. The deployment supplies workload identity or a server-owned `getAuthHeaders`. Use only connectors returning the selected installation ID, connector UID and external subject. A failed exchange requires an account status check. New grants require a fresh generation.
 
+## Shared subscription state
+
+Use a [shared registration](./registrations.md) for conditional pause, recovery and local revocation across TypeScript and Rust workers. A provider returning an active status cannot override an existing pause or stop. Keep the approved routing table in the host.
+
 ## Receive events
 
 ```ts

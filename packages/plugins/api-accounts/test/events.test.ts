@@ -1,4 +1,6 @@
 /** 065 FR-006. A signed subscription with host-owned account and topic, backed by SQLite across restarts. */
+import { registrationRecords } from "./registration-records.js";
+import { bindRegistration } from "../src/index.js";
 import { createHmac, randomUUID } from "node:crypto";
 import { mkdtempDisposableSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -102,4 +104,23 @@ it("never acknowledges a queue failure or repeats an ambiguous acceptance", asyn
     expect(await response.text()).toBe("");
   }
   expect(accept).toHaveBeenCalledTimes(1);
+});
+
+it("checks local registration on signed deliveries and after recovery", async () => {
+  const local = bindRegistration({
+    ...address, topic: input.topic, owner, consumer: "inbox", binding: "one", expiresAt: 200,
+    now: () => 100, authorize: async () => true, records: registrationRecords().records,
+  });
+  const { deliver, accept } = fixture({ active: local.active });
+  expect((await deliver(signed())).status).toBe(410);
+  await local.activate({ subscription: address.subscription, state: "active" });
+  expect((await deliver(signed())).status).toBe(204);
+  const gap = await local.pause();
+  const next = { ...input, delivery: "d2" };
+  expect((await deliver(signed(next))).status).toBe(410);
+  await local.resume(gap.version!);
+  expect((await deliver(signed(next))).status).toBe(204);
+  await local.stop();
+  expect((await deliver(signed(next))).status).toBe(410);
+  expect(accept).toHaveBeenCalledTimes(2);
 });

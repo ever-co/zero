@@ -28,6 +28,8 @@ pub mod selection;
 #[cfg(feature = "sqlite")]
 mod sqlite;
 mod store;
+#[cfg(feature = "subscriptions")]
+pub mod subscriptions;
 pub mod tasks;
 pub mod telemetry;
 #[cfg(feature = "tokenizer")]
