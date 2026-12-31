@@ -105,13 +105,14 @@ export default function install(app) {
     const url = event.path;
     const path = url.split("?", 1)[0];
     const route = routes.get(path);
-    let response = surfaces.get(url);
+    const direct = surfaces.get(path);
+    let response = surfaces.get(url) ?? (direct?.ignoreSearch ? direct : undefined);
     if (!response && route) {
       const vary = res.getHeader("Vary");
       res.setHeader("Vary", vary ? vary + ", Accept" : "Accept");
       const types = String(req.headers.accept || "").toLowerCase().split(",")
         .map(item => item.split(";").map(part => part.trim()))
-        .filter(([, ...params]) => !params.some(param => /^q=0(?:\\.0*)?$/.test(param)))
+        .filter(([, ...params]) => !params.some(param => /^q\\s*=\\s*0(?:\\.0*)?$/.test(param)))
         .map(([type]) => type);
       if (types.includes("text/html")) return;
       if (types.includes("application/json")) response = surfaces.get(route.json);

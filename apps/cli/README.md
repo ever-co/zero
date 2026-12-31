@@ -174,8 +174,11 @@ projected from it through the EXISTING conflict gate (`resolveContributions`):
   the same grounded fact as REST JSON, `text/markdown` as the llms index. The default `Accept:
   text/html` (and a browser's `text/html,…`) returns the human HTML **byte-unchanged**.
 
-`0 build`'s local bake bakes these surface bodies + per-route audience routing into the deployable
-bundle, so the served bundle honors `Accept` too (the Nitro bake path stays preferred + untouched).
+`0 build` records these responses for the default Node server and for `--local-bake`.
+Both serve each recorded collection filter at its exact URL. An unknown filter returns
+404. The discovery files and the MCP discovery response can ignore a query such as
+`?source=guide`. Mapped pages send `Vary: Accept` so caches can distinguish formats.
+An explicit `q=0` removes that format from negotiation. HTML remains the default.
 `@ever-zero/proto-graphql` is **not** bundled by default — it stays opt-in (OSS-only-defaults). A
 content-free repo yields no surfaces, preserving the historical HTML-only behavior exactly.
 

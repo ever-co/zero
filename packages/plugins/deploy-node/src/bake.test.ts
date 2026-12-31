@@ -75,7 +75,8 @@ describe("bakeNitroBundle — REAL Nitro build produces a deployable bundle on d
       const artifact = fakeArtifact({
         surfaces: {
           "/api/pages?id=docs": { body: json, contentType: "application/json" },
-          "/llms-full.txt": { body: text, contentType: "text/plain; charset=utf-8" },
+          "/llms-full.txt": { body: text, contentType: "text/plain; charset=utf-8", ignoreSearch: true },
+          "/api/pages": { body: "[]", contentType: "application/json" },
           "/mcp": { body: "{}", contentType: "application/json" },
         },
         routeAudiences: { "/docs": { json: "/api/pages?id=docs", markdown: "/llms-full.txt" } },
@@ -96,6 +97,8 @@ describe("bakeNitroBundle — REAL Nitro build produces a deployable bundle on d
         expect(await (await get("/docs", "text/markdown")).text()).toBe(text);
         expect(await (await get("/docs", "text/x-markdown")).text()).toBe(text);
         expect(await (await get("/llms-full.txt")).text()).toBe(text);
+        expect(await (await get("/llms-full.txt?source=guide")).text()).toBe(text);
+        expect(await (await get("/api/pages")).text()).toBe("[]");
         expect(await (await get("/mcp")).text()).toBe("{}");
         const browser = await get("/docs", "text/html,application/json");
         expect(browser.headers.get("vary")).toMatch(/accept/i);

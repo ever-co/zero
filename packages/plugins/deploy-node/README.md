@@ -21,6 +21,11 @@ so caches keep those responses separate from the static HTML. An explicit
 HTML preference keeps the browser version. Only responses present in the
 build are available. The baked MCP response is GET discovery only.
 
+A direct request matches the recorded path and query together. The build
+can set `ignoreSearch: true` for a discovery document whose body never
+depends on its query. Leave it unset for collections so an unknown filter
+returns 404. A media type with `q=0` does not select a response.
+
 ## What ships here (IMPLEMENTED)
 
 - **`NodeDeployTarget`** (`createNodeDeployTarget()`) — packages the committed `BuildArtifact`

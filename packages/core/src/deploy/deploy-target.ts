@@ -67,7 +67,12 @@ export interface BuildArtifact {
   readonly trafficVersion: string;
   readonly builtFromRepoOnly: true; // INVARIANT: no production DB at build (Principle 4)
   /** Already rendered agent responses keyed by path, including filtered REST queries (P7). */
-  readonly surfaces?: Readonly<Record<string, { readonly body: string; readonly contentType: string }>>;
+  readonly surfaces?: Readonly<Record<string, {
+    readonly body: string;
+    readonly contentType: string;
+    /** A discovery document that never filters its body by the request query. */
+    readonly ignoreSearch?: true;
+  }>>;
   /** Each human route may select an alternate surface by its entry in the same snapshot. */
   readonly routeAudiences?: Readonly<Record<string, { readonly json?: string; readonly markdown?: string }>>;
 }
