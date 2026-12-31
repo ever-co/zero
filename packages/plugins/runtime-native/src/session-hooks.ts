@@ -39,14 +39,56 @@ function snapshot(page: SessionEventPage, cursor: number): SessionEvent | undefi
   return Object.freeze({ sequence, revision, kind, ...(scoped && { turn }) });
 }
 
+/** Host-only request from a trusted turn.completed handler. The key is correlation, never authority. */
+export interface FollowUp {
+  readonly name: string;
+  readonly event: SessionEvent;
+  readonly deliveryKey: string;
+  readonly message: string;
+  /** Fixed last allowed position, including human turns and compacted history. */
+  readonly throughTurn: number;
+  authorize(scope: NativeSessionScope, sessionId: string, name: string): boolean;
+}
+
+function subscription(scope: NativeSessionScope, sessionId: string, name: string) {
+  const address = sessionAddress(scope, sessionId);
+  if (typeof name !== "string" || !/^[a-z][a-z0-9_.-]{0,63}$/.test(name)) fail();
+  return createHash("sha256").update("session-hook-v1\0").update(Buffer.from(address, "hex")).update(name).digest();
+}
+
+function delivery(digest: Buffer, number: number) {
+  const sequence = Buffer.alloc(8);
+  sequence.writeBigUInt64BE(BigInt(number));
+  return createHash("sha256").update(digest).update(sequence).digest("hex");
+}
+
+export function prepareFollowUp(scope: NativeSessionScope, id: string, request: FollowUp) {
+  const { name, event: { kind, revision, turn, sequence }, deliveryKey, throughTurn, message } = request;
+  if (typeof message !== "string" || /^[\s\u0085]*$/u.test(message) || kind !== "turn.completed" || !Number.isSafeInteger(sequence) || sequence < 1 ||
+      !Number.isSafeInteger(revision) || revision < 1 || turn === undefined ||
+      !Number.isInteger(turn) || turn < 1 || turn > 100 ||
+      !Number.isInteger(throughTurn) || throughTurn < 1 || throughTurn > 100 ||
+      delivery(subscription(scope, id, name), sequence) !== deliveryKey) fail();
+  const authorize = request.authorize.bind(request);
+  const owner = Object.freeze({ ...scope });
+  return {
+    revision, turn, throughTurn,
+    // Outside the space of UTF-8 message keys supplied by people.
+    keyHash: createHash("sha256").update(Buffer.from([255])).update("follow-up-v1:").update(deliveryKey).digest("hex"),
+    message: "[Automated follow-up from " + name + ". No person sent this message.]\n" + message,
+    check() {
+      try { if (authorize(owner, id, name) === true) return; } catch { /* Do not expose host errors. */ }
+      fail();
+    },
+  };
+}
+
 /** Poll one occurrence. Reuse an independent durable checkpoint store across workers. */
 export function bindSessionHook(config: SessionHook): () => Promise<HookResult> {
   const { sessionId, name, records, source } = config;
   const { application, tenant, principal } = config.scope;
   const scope = Object.freeze({ application, tenant, principal });
-  const address = sessionAddress(scope, sessionId);
-  if (typeof name !== "string" || !/^[a-z][a-z0-9_.-]{0,63}$/.test(name)) fail();
-  const digest = createHash("sha256").update("session-hook-v1\0").update(Buffer.from(address, "hex")).update(name).digest();
+  const digest = subscription(scope, sessionId, name);
   const key = "session-hook:v1:" + digest.toString("hex");
   const authorize = config.authorize.bind(config), handle = config.handle.bind(config);
   async function check() { if (await authorize(scope, sessionId, name) !== true) fail(); }
@@ -65,9 +107,7 @@ export function bindSessionHook(config: SessionHook): () => Promise<HookResult> 
       const token = randomUUID().replaceAll("-", "");
       const claim = await records.cas(key, prior?.version ?? null, cursor + ":" + deadline + ":" + token);
       if (!claim.ok) { await check(); return "busy"; }
-      const sequence = Buffer.alloc(8);
-      sequence.writeBigUInt64BE(BigInt(event.sequence));
-      const operation = createHash("sha256").update(digest).update(sequence).digest("hex");
+      const operation = delivery(digest, event.sequence);
       async function current() {
         await check();
         const latest = await read();

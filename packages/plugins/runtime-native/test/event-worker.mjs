@@ -28,6 +28,37 @@ try {
     const question = await session.conversation.send("private message", { idempotencyKey: "first" });
     assert.equal(question.status, "awaiting-input");
     assert.equal(source.readEvents(scope, sessionId).tail, 3);
+  } else if (mode === "follow" || mode === "retry-follow") {
+    const { conversation } = await sessions.resumeSession(handle, sessionId);
+    const poll = bindSessionHook({
+      scope, sessionId, name: "check", source, records, authorize: () => true,
+      async handle(event, deliveryKey) {
+        if (event.kind !== "turn.completed") return "ack";
+        const result = await conversation.continueAfter({
+          name: "check", event, deliveryKey, message: "Check the index", throughTurn: 3, authorize: () => true,
+        });
+        if (mode === "follow") {
+          assert.equal(event.turn, 1);
+          assert.equal(result.status, "awaiting-input");
+          writeSync(1, deliveryKey);
+          return "retry";
+        }
+        assert.equal(event.turn, 2);
+        assert.equal(result, undefined);
+        writeSync(1, deliveryKey);
+        return "ack";
+      },
+    });
+    if (mode === "follow") {
+      assert.equal(await poll(), "ack");
+      assert.equal(await poll(), "ack");
+      assert.equal(await poll(), "retry");
+    } else {
+      assert.equal(await poll(), "ack");
+      const interactionId = conversation.transcript().interaction.id;
+      const denied = await conversation.respond([{ interactionId, optionId: "deny" }]);
+      assert.equal(denied.status, "cancelled");
+    }
   } else if (mode === "finish") {
     const session = await sessions.resumeSession(handle, sessionId);
     assert.deepEqual(source.readEvents(scope, sessionId, 3).events.map(event => event.kind),

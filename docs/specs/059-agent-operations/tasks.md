@@ -36,6 +36,9 @@
 - [x] T021 Poll independent named hooks with current grants, durable cursors and a stable delivery key. Check failure, retry, lease takeover, late acknowledgement and revocation without changing a conversation.
 - [x] T022 Alternate TypeScript and Rust writers and consumers across real process exits on one database. Exercise a pending approval and an interrupted handler. Verify scoped isolation and no retained message content in the feed.
 
+- [x] T023 Admit a bounded, visibly automated [follow-up](./session-events.md#request-a-follow-up) through ordinary conversation policy in both native hosts. Test authorization, a competing message, two hooks, replay and clearing.
+- [x] T024 Lose a subscriber acknowledgement after reserving a follow-up. Exchange the pending turn and the original hook delivery across TypeScript and Rust. Confirm one approval and one settlement per turn.
+
 ## Verification boundaries
 
 - T001 covers the shared conversational contract, [private file input](./conversation-input.md), session inspection and two runtime paths. Capability checks remain mandatory for optional controls.

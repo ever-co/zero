@@ -137,7 +137,70 @@ fn hex(bytes: &[u8]) -> String {
     result
 }
 
+/// Host-supplied proposal for a named, authenticated completion handler.
+#[derive(Clone, Copy)]
+pub struct FollowUp<'a> {
+    pub event: SessionEvent,
+    pub delivery_key: &'a str,
+    pub message: &'a str,
+    /// Last permitted turn position, including human turns and compacted history.
+    pub through_turn: u32,
+}
+
+fn delivery(digest: [u8; 32], sequence: u64) -> String {
+    hex(&Sha256::new()
+        .chain_update(digest)
+        .chain_update(sequence.to_be_bytes())
+        .finalize())
+}
+
 impl SessionHook<'_> {
+    fn digest(&self) -> Result<[u8; 32], Error> {
+        if self.name.len() > 64
+            || !self
+                .name
+                .as_bytes()
+                .first()
+                .is_some_and(u8::is_ascii_lowercase)
+            || !self
+                .name
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"_.-".contains(&b))
+        {
+            return Err(Error::Invalid);
+        }
+        let digest = Sha256::new()
+            .chain_update(b"session-hook-v1\0")
+            .chain_update(self.scope.key(self.session)?)
+            .chain_update(self.name.as_bytes())
+            .finalize();
+        Ok(digest.into())
+    }
+
+    pub(crate) fn prepare(&self, follow: FollowUp<'_>) -> Result<(u32, String, [u8; 32]), Error> {
+        let event = follow.event;
+        let turn = event.turn.ok_or(Error::Invalid)?;
+        if event.kind != EventKind::TurnCompleted
+            || !(1..=MAX_SAFE).contains(&event.sequence)
+            || !(1..=MAX_SAFE).contains(&event.revision)
+            || !(1..=100).contains(&turn)
+            || !(1..=100).contains(&follow.through_turn)
+            || delivery(self.digest()?, event.sequence) != follow.delivery_key
+        {
+            return Err(Error::Invalid);
+        }
+        let message = format!(
+            "[Automated follow-up from {}. No person sent this message.]\n{}",
+            self.name, follow.message
+        );
+        // Keep the reservation outside the space of user-supplied UTF-8 message keys.
+        let key = Sha256::new()
+            .chain_update(b"\xfffollow-up-v1:")
+            .chain_update(follow.delivery_key.as_bytes())
+            .finalize();
+        Ok((turn, message, key.into()))
+    }
+
     fn next(
         &self,
         source: &dyn SessionEventSource,
@@ -175,19 +238,6 @@ impl SessionHook<'_> {
         authorize: impl Fn(&Self) -> bool,
         handle: impl FnOnce(SessionEvent, &str) -> HookDecision,
     ) -> Result<HookResult, Error> {
-        if self.name.len() > 64
-            || !self
-                .name
-                .as_bytes()
-                .first()
-                .is_some_and(u8::is_ascii_lowercase)
-            || !self
-                .name
-                .bytes()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"_.-".contains(&b))
-        {
-            return Err(Error::Invalid);
-        }
         let check = || {
             if authorize(self) {
                 Ok(())
@@ -195,11 +245,7 @@ impl SessionHook<'_> {
                 Err(Error::Rejected)
             }
         };
-        let digest = Sha256::new()
-            .chain_update(b"session-hook-v1\0")
-            .chain_update(self.scope.key(self.session)?)
-            .chain_update(self.name.as_bytes())
-            .finalize();
+        let digest = self.digest()?;
         let key = format!("session-hook:v1:{}", hex(&digest));
         check()?;
         let prior = records.get(&key).map_err(|_| Error::Storage)?;
@@ -240,10 +286,7 @@ impl SessionHook<'_> {
             }
             Ok(())
         };
-        let operation = hex(&Sha256::new()
-            .chain_update(digest)
-            .chain_update(event.sequence.to_be_bytes())
-            .finalize());
+        let operation = delivery(digest, event.sequence);
         current()?;
         let (next, outcome) = match handle(event, &operation) {
             HookDecision::Ack => (event.sequence, HookResult::Ack),

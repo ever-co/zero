@@ -18,7 +18,7 @@ An operator can stop a worker, resume outstanding work, inspect an audit record 
 | FR-012 Release verification | [Compare accepted deliveries](./receipt-check.md) across two authorized reads without replay. | The report leaks content or calls the provider. |
 | FR-013 Continuity | Separate missing, ambiguous, changed and unfinished work. | Changed membership or a lost terminal answer appears stable. |
 
-See [committed session events](./session-events.md) for FR-014–016, the optional private journal and recoverable hook delivery.
+See [committed session events](./session-events.md) for FR-014–017, the optional private journal, recoverable hook delivery and guarded follow-up turns.
 
 Experimental harness controls, workspace composition and dynamic context providers require explicit feature detection. No internal provider imports.
 

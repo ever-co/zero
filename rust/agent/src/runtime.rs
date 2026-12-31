@@ -209,6 +209,13 @@ pub(crate) fn exchange_bytes(turn: &TranscriptTurn) -> usize {
         + escaped_bytes(turn.reply.text.as_deref().unwrap_or_default())
 }
 
+struct Admission<'a> {
+    row: SessionRecord,
+    key: [u8; 32],
+    prepared: Option<Prepared>,
+    authorize: Option<&'a dyn Fn() -> bool>,
+}
+
 /// A synchronous session host. The caller owns authorization, deadlines and admission quotas.
 pub struct Runtime<P, S> {
     provider: P,
@@ -392,6 +399,57 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
         self.submit(scope, session, message, key, None, accepted)
     }
 
+    /// Only call from a trusted completion handler. Ok(None) means another change
+    /// already won or the fixed turn budget was exhausted. Never resend unconditionally.
+    pub fn continue_after(
+        &self,
+        hook: &crate::events::SessionHook<'_>,
+        follow: crate::events::FollowUp<'_>,
+        authorize: impl Fn() -> bool,
+    ) -> Result<Option<Reply>, Error> {
+        checked(follow.message, MESSAGE_BYTES)?;
+        let (turn, message, key) = hook.prepare(follow)?;
+        checked(&message, MESSAGE_BYTES)?;
+        if !authorize() {
+            return Err(Error::Rejected);
+        }
+        let scope = hook.scope;
+        let session = hook.session;
+        let row = self
+            .store
+            .load(&scope.key(session)?)?
+            .ok_or(Error::Unavailable)?;
+        if let Some(deadline) = row.expires_at_ms
+            && deadline <= now_ms()?
+        {
+            return Err(Error::Unavailable);
+        }
+        if row.ended
+            || row.revision != follow.event.revision
+            || row.turns.len() != turn as usize
+            || !matches!(
+                row.turns.last().map(|t| &t.state),
+                Some(State::Completed(_))
+            )
+            || turn >= follow.through_turn
+        {
+            return Ok(None);
+        }
+        self.deliver(
+            scope,
+            session,
+            &message,
+            Admission {
+                row,
+                key,
+                prepared: None,
+                authorize: Some(&authorize),
+            },
+            |_| true,
+        )
+        .map(Some)
+    }
+
     /// Hosts can check support before allocating a session for a handoff.
     pub fn accepts_files(&self) -> bool {
         self.provider.accepts_files()
@@ -441,14 +499,42 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
         prepared: Option<Prepared>,
         accepted: impl FnOnce(&str) -> bool,
     ) -> Result<Reply, Error> {
+        checked(message, MESSAGE_BYTES)?;
+        checked(key, 256)?;
+        let row = self.current(&scope.key(session)?)?;
+        let key = Sha256::digest(key.as_bytes()).into();
+        self.deliver(
+            scope,
+            session,
+            message,
+            Admission {
+                row,
+                key,
+                prepared,
+                authorize: None,
+            },
+            accepted,
+        )
+    }
+
+    fn deliver(
+        &self,
+        scope: &Scope,
+        session: &str,
+        message: &str,
+        admission: Admission<'_>,
+        accepted: impl FnOnce(&str) -> bool,
+    ) -> Result<Reply, Error> {
+        let Admission {
+            mut row,
+            key,
+            prepared,
+            authorize,
+        } = admission;
+        let address = scope.key(session)?;
         let file_hash = prepared.as_ref().map(|p| p.digest);
         let mut files = prepared.map(|p| p.files).unwrap_or_default();
         let info: Vec<_> = files.iter().map(|f| f.info.clone()).collect();
-        checked(message, MESSAGE_BYTES)?;
-        checked(key, 256)?;
-        let address = scope.key(session)?;
-        let mut row = self.current(&address)?;
-        let key: [u8; 32] = Sha256::digest(key.as_bytes()).into();
         if row.turns.iter().any(|t| t.edit(&key).is_some()) {
             return Err(Error::Conflict);
         }
@@ -514,6 +600,9 @@ impl<P: AgentProvider, S: SessionStore> Runtime<P, S> {
             preview: None,
             tool_calls: None,
         });
+        if authorize.is_some_and(|check| !check()) {
+            return Err(Error::Rejected);
+        }
         self.save(&address, &mut row)?;
         let recorded = accepted(&receipt);
         if let Some(reply) = row.turns.last().and_then(StoredTurn::reply) {

@@ -266,3 +266,109 @@ it("checks membership before reads, before invoking and after an effect", async 
   expect(await bindSessionHook({ ...config, handle: recover })()).toBe("ack");
   expect(recover.mock.calls[0]?.[1]).toBe(handleEvent.mock.calls[0]?.[1]);
 });
+
+async function proposal(source: Awaited<ReturnType<typeof connect>>, name = "review") {
+  let request: import("./index.js").FollowUp | undefined;
+  const poll = bindSessionHook({
+    scope, sessionId: id, name, source, records: memoryRecords(), authorize: () => true,
+    handle(event, deliveryKey) {
+      if (event.kind === "turn.completed") {
+        request = { name, event, deliveryKey, message: "Check the index", throughTurn: 2, authorize: () => true };
+      }
+      return "ack";
+    },
+  });
+  while (await poll() === "ack") { /* Capture the last completion. */ }
+  if (!request) throw new Error("Missing proposal");
+  return request;
+}
+
+it("reserves one ordinary automated turn and stops at a fixed absolute limit", async () => {
+  const store = await connect();
+  const { sessions, generate } = host(store);
+  const { conversation } = await sessions.openSession(handle, id);
+  await conversation.send("Check the book");
+  const a = await proposal(store);
+  const b = await proposal(store, "another");
+  const both = await Promise.all([conversation.continueAfter(a), conversation.continueAfter(b)]);
+  expect(both.map(result => result?.status)).toEqual(["completed", undefined]);
+  expect(await conversation.continueAfter(a)).toBeUndefined();
+  expect(await conversation.continueAfter(await proposal(store))).toBeUndefined();
+  expect(conversation.transcript().turns[1]?.message).toBe(
+    "[Automated follow-up from review. No person sent this message.]\nCheck the index");
+  expect(generate).toHaveBeenCalledTimes(2);
+  expect(store.readEvents(scope, id, 3).events.map(e => e.kind)).toEqual(["turn.accepted", "turn.completed"]);
+});
+
+it("lets pending human work, pruning and closure win without reviving an old proposal", async () => {
+  const store = await connect();
+  const { sessions, generate } = host(store);
+  const first = await sessions.openSession(handle, id);
+  const { conversation } = first;
+  await conversation.send("First");
+  const request = await proposal(store);
+  const human = conversation.send("Second");
+  expect(await conversation.continueAfter(request)).toBeUndefined();
+  expect((await human).status).toBe("completed");
+  const again = { ...await proposal(store), throughTurn: 4 };
+  await conversation.clear();
+  expect(await conversation.continueAfter(again)).toBeUndefined();
+  await conversation.send("Third");
+  const final = { ...await proposal(store), throughTurn: 4 };
+  await sessions.closeSession(first);
+  expect(await conversation.continueAfter(final)).toBeUndefined();
+  expect(generate).toHaveBeenCalledTimes(3);
+});
+
+it("checks binding, explicit authority and request shape before issuing a fresh approval", async () => {
+  const store = await connect();
+  const first = host(store);
+  const { conversation } = await first.sessions.openSession(handle, id);
+  await conversation.send("First");
+  const request = await proposal(store);
+  const other = await first.sessions.openSession(handle, "other");
+  await other.conversation.send("First");
+  await expect(other.conversation.continueAfter(request)).rejects.toThrow();
+  for (const patch of [
+    { name: "unrelated" }, { message: " " }, { throughTurn: 101 }, { throughTurn: Number.NaN },
+    { authorize: () => false }, { event: { ...request.event, kind: "turn.failed" as const } },
+  ]) await expect(conversation.continueAfter({ ...request, ...patch })).rejects.toThrow();
+
+  let allowed = true;
+  const next = host(store, { interactions: { ...approval, request() {
+    allowed = false;
+    return approval.request();
+  } } });
+  const session = await next.sessions.resumeSession(handle, id);
+  await expect(session.conversation.continueAfter({ ...request, authorize: () => allowed })).rejects.toThrow();
+  expect(store.readEvents(scope, id).tail).toBe(3);
+  const pending = await session.conversation.continueAfter(request);
+  expect(pending?.status).toBe("awaiting-input");
+  expect(await session.conversation.continueAfter(request)).toBeUndefined();
+  expect(next.generate).not.toHaveBeenCalled();
+  expect((await session.conversation.respond([{
+    interactionId: pending!.interactions[0]!.id, optionId: "deny",
+  }])).status).toBe("cancelled");
+  expect(next.generate).not.toHaveBeenCalled();
+});
+
+it("loses a reservation race to another worker during the host's approval check", async () => {
+  const file = filename();
+  const store = await connect(file);
+  const first = host(store);
+  const { conversation } = await first.sessions.openSession(handle, id);
+  await conversation.send("First");
+  const request = await proposal(store);
+  const second = host(await connect(file), { interactions: {
+    ...approval, request() {
+      // clear commits synchronously in the other connection.
+      void conversation.clear();
+      return approval.request();
+    },
+  } });
+  const session = await second.sessions.resumeSession(handle, id);
+  await expect(session.conversation.continueAfter(request)).rejects.toThrow("Concurrent session update");
+  expect(await session.conversation.continueAfter(request)).toBeUndefined();
+  expect(store.readEvents(scope, id, 3).events.map(e => e.kind)).toEqual(["history.pruned"]);
+  expect(second.generate).not.toHaveBeenCalled();
+});

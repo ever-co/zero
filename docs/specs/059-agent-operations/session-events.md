@@ -91,3 +91,48 @@ The delivery key is lowercase hex SHA-256 of the raw subscription digest followe
 ## Verification plan
 
 Exercise each transition locally. Inject an append failure and verify the original revision still wins. Race two writers and verify replay. Run a TypeScript producer and a Rust consumer, switch roles and compare the same sequences and stable delivery IDs. Simulate a process exit between a private effect and acknowledgement. Test an independent subscriber, an expired lease, a revoked handler and another principal with the same session ID.
+
+## Request a follow-up
+
+**FR-017.** A named hook can propose a text turn after a successful completion. The host must authorize the proposal separately from receiving the event. The session, scope, hook name and sequence must match that delivery's key. Only the exact retained, completed turn at the same revision qualifies. The host supplies a fixed last permitted turn number (1 through 100 including all human and automated turns, also counting pruned history). Never derive it from a moving cursor. A host should choose the smallest limit that meets the task.
+
+Use the same conditional reservation as an ordinary message. If another turn, clear, close, compaction or another hook got there first, skip the follow-up. A competing write during reservation may require a retry from the original occurrence. A retry cannot reserve a second turn. Do not retry with an unconditional send. Keep the automated origin in the message shown to the model, approval policy and transcript. Treat the label as display text. A person can paste the same text.
+
+The ordinary approval, model, tools, usage limits and cancellation rules still apply. The model cannot select the subscriber, issue the grant or increase the limit. A new approval must be answered separately. No hook receives implicit authority from a prior approval. A lost acknowledgement after admission must not repeat the model call, create another approval or prevent a human from sending a new message.
+
+For a two-turn check, let a person submit the first turn and reserve position two at most once. Use a host-owned `check` subscriber and a conversation handle bound to the same identity. The grant to start a new turn is separate from the grant to receive events. Both examples use synchronous, current write authorization.
+
+```ts
+// Inside the "check" subscriber's async handler
+async function handle(event: SessionEvent, deliveryKey: string): Promise<"ack"> {
+  if (event.kind === "turn.completed" && event.turn === 1) {
+    await conversation.continueAfter({
+      event, deliveryKey, name: "check", throughTurn: 2,
+      message: "Verify the index entries against the approved catalog.",
+      authorize: (owner, id, name) => mayStartTurn(owner, id, name),
+    });
+  }
+  return "ack";
+}
+```
+
+```rust
+use ever_zero_agent::events::{EventKind, FollowUp, HookDecision};
+
+let result = hook.poll(&source, &mut records, may_read_events, |event, key| {
+    if event.kind == EventKind::TurnCompleted && event.turn == Some(1) {
+        let request = FollowUp {
+            event, delivery_key: key, through_turn: 2,
+            message: "Verify the index entries against the approved catalog.",
+        };
+        if runtime.continue_after(&hook, request, || may_start_turn(&hook)).is_err() {
+            return HookDecision::Retry;
+        }
+    }
+    HookDecision::Ack
+})?;
+```
+
+A successful call returns a normal reply, possibly waiting for input. A superseded or over-budget proposal yields `undefined` or `Ok(None)`. Acknowledging a skipped proposal is safe. Observe a previously admitted turn through the private session view. Do not expect a repeated proposal to return the prior answer. Monitor retries and stop polling on persistent failure.
+
+The label and message together must fit the normal input limit. The internal reservation hash covers byte `0xff`, ASCII `follow-up-v1:` and the lowercase delivery key. The prefix keeps this key separate from ordinary UTF-8 request keys. Use the exact completion event and key supplied together by a trusted handler. They correlate work across workers. They are neither an identity proof nor signed claims. Never accept these fields or write permission from browser input, model output or a remote tool.

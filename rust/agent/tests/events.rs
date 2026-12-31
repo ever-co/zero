@@ -4,7 +4,7 @@
 use ever_zero_agent::{
     AgentProvider, Answer, Error, GenerationFailed, InputKind, InputRequest, Interaction,
     InteractionContext, InteractionPolicy, Runtime, Scope, SqliteStore, Status, Turn,
-    events::{EventKind, HookDecision, HookResult, SessionEventSource, SessionHook},
+    events::{EventKind, FollowUp, HookDecision, HookResult, SessionEventSource, SessionHook},
     records::{Records, SqliteRecords, Write},
 };
 use rusqlite::Connection;
@@ -241,30 +241,32 @@ fn expire_claim(file: &Path) {
     );
 }
 
+fn run_node(file: &Path, mode: &str) -> String {
+    let output = std::process::Command::new("node")
+        .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
+        .args(["--import", "tsx"])
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../packages/plugins/runtime-native/test/event-worker.mjs"
+        ))
+        .arg(file)
+        .arg(mode)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8(output.stdout).unwrap()
+}
+
 #[test]
 #[ignore = "requires Node, tsx and the built native package"]
 fn resume_across_process_loss_and_language_changes() {
     let dir = tempfile::tempdir().unwrap();
     let file = dir.path().join("shared.db");
-    let node = |mode: &str| {
-        let output = std::process::Command::new("node")
-            .current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))
-            .args(["--import", "tsx"])
-            .arg(concat!(
-                env!("CARGO_MANIFEST_DIR"),
-                "/../../packages/plugins/runtime-native/test/event-worker.mjs"
-            ))
-            .arg(&file)
-            .arg(mode)
-            .output()
-            .unwrap();
-        assert!(
-            output.status.success(),
-            "{}",
-            String::from_utf8_lossy(&output.stderr)
-        );
-        String::from_utf8(output.stdout).unwrap()
-    };
+    let node = |mode: &str| run_node(&file, mode);
     node("open");
     let scope = owner();
     {
@@ -354,4 +356,192 @@ fn resume_across_process_loss_and_language_changes() {
         );
     }
     node("idle");
+}
+
+#[test]
+fn follow_up_requires_current_authority_and_a_matching_retained_completion() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("shared.db");
+    let writer = Runtime::new(Agent, feed(&file));
+    let scope = owner();
+    let source = feed(&file);
+    let mut records = subscriber(&file);
+    let hook = SessionHook {
+        scope: &scope,
+        session: SESSION,
+        name: "check",
+    };
+    writer.open(&scope, SESSION).unwrap();
+    writer.send(&scope, SESSION, "book", "first").unwrap();
+    for _ in 0..3 {
+        hook.poll(
+            &source,
+            &mut records,
+            |_| true,
+            |event, key| {
+                if event.kind == EventKind::TurnCompleted {
+                    let request = FollowUp {
+                        event,
+                        delivery_key: key,
+                        message: "Check the index",
+                        through_turn: 2,
+                    };
+                    let accept = |f| writer.continue_after(&hook, f, || true);
+                    assert_eq!(
+                        accept(FollowUp {
+                            through_turn: 1,
+                            ..request
+                        }),
+                        Ok(None)
+                    );
+                    assert_eq!(
+                        accept(FollowUp {
+                            through_turn: 101,
+                            ..request
+                        }),
+                        Err(Error::Invalid)
+                    );
+                    assert_eq!(
+                        accept(FollowUp {
+                            delivery_key: "mismatch",
+                            ..request
+                        }),
+                        Err(Error::Invalid)
+                    );
+                    assert_eq!(
+                        accept(FollowUp {
+                            message: " ",
+                            ..request
+                        }),
+                        Err(Error::Invalid)
+                    );
+                    let other = SessionHook {
+                        session: "foreign",
+                        ..hook
+                    };
+                    assert_eq!(
+                        writer.continue_after(&other, request, || true),
+                        Err(Error::Invalid)
+                    );
+                    let allowed = Cell::new(true);
+                    assert_eq!(
+                        writer.continue_after(&hook, request, || allowed.replace(false)),
+                        Err(Error::Rejected)
+                    );
+                    assert_eq!(source.read_events(&scope, SESSION, 0, 10).unwrap().tail, 3);
+                    let mutating = Cell::new(false);
+                    assert_eq!(
+                        writer.continue_after(&hook, request, || {
+                            if mutating.replace(true) {
+                                writer.send(&scope, SESSION, "human", "second").unwrap();
+                            }
+                            true
+                        }),
+                        Err(Error::Concurrent)
+                    );
+                    assert_eq!(accept(request), Ok(None));
+                    assert_eq!(
+                        writer.inspect(&scope, SESSION).unwrap().turns[1].message,
+                        "human"
+                    );
+                    writer.clear(&scope, SESSION).unwrap();
+                    assert_eq!(accept(request), Ok(None));
+                    writer.close(&scope, SESSION).unwrap();
+                    assert_eq!(accept(request), Ok(None));
+                }
+                HookDecision::Ack
+            },
+        )
+        .unwrap();
+    }
+    assert_eq!(source.read_events(&scope, SESSION, 0, 10).unwrap().tail, 7);
+}
+
+#[test]
+#[ignore = "requires Node, tsx and the built native package"]
+fn follow_up_retries_across_languages_keep_one_reservation_and_a_new_approval() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("shared.db");
+    let scope = owner();
+    let first = Runtime::new(Agent, feed(&file));
+    first.open(&scope, SESSION).unwrap();
+    first.send(&scope, SESSION, "book", "first").unwrap();
+    drop(first);
+    let attempt = run_node(&file, "follow");
+    let writer = Runtime::new(Agent, feed(&file))
+        .with_interactions("review", 120_000, Gate)
+        .unwrap();
+    let source = feed(&file);
+    let mut records = subscriber(&file);
+    let hook = SessionHook {
+        scope: &scope,
+        session: SESSION,
+        name: "check",
+    };
+    let mut retry = String::new();
+    for sequence in 3..=7 {
+        let result = hook
+            .poll(
+                &source,
+                &mut records,
+                |_| true,
+                |event, key| {
+                    assert_eq!(event.sequence, sequence);
+                    if event.kind != EventKind::TurnCompleted {
+                        return HookDecision::Ack;
+                    }
+                    let request = FollowUp {
+                        event,
+                        delivery_key: key,
+                        message: "Check the index",
+                        through_turn: 3,
+                    };
+                    let next = writer.continue_after(&hook, request, || true).unwrap();
+                    if sequence == 3 {
+                        assert_eq!(key, attempt);
+                        assert_eq!(next, None);
+                        let pending = writer.pending(&scope, SESSION).unwrap().unwrap();
+                        let reply = writer
+                            .respond(&scope, SESSION, &pending.id, Answer::Option("approve"))
+                            .unwrap();
+                        assert_eq!(reply.status, Status::Completed);
+                        HookDecision::Ack
+                    } else {
+                        assert_eq!(sequence, 7);
+                        assert_eq!(next.unwrap().status, Status::AwaitingInput);
+                        retry = key.into();
+                        HookDecision::Retry
+                    }
+                },
+            )
+            .unwrap();
+        assert_eq!(
+            result,
+            if sequence == 7 {
+                HookResult::Retry
+            } else {
+                HookResult::Ack
+            }
+        );
+    }
+    assert_eq!(retry.len(), 64);
+    assert_eq!(run_node(&file, "retry-follow"), retry);
+    let inspection = writer.inspect(&scope, SESSION).unwrap();
+    assert_eq!(inspection.cursor, 3);
+    assert_eq!(inspection.turns[2].reply.status, Status::Cancelled);
+    for turn in &inspection.turns[1..] {
+        assert_eq!(
+            turn.message,
+            "[Automated follow-up from check. No person sent this message.]\nCheck the index"
+        );
+    }
+    let page = source.read_events(&scope, SESSION, 0, 100).unwrap();
+    assert_eq!(page.tail, 11);
+    assert_eq!(
+        page.events
+            .iter()
+            .filter(|e| e.kind == EventKind::InputRequested)
+            .count(),
+        2
+    );
 }

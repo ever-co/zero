@@ -5,6 +5,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { asData, recapPolicy, measureContext, withHistory, type ContextInput, type HistoryRecap } from "./history.js";
 import { amend, containsReceipt, findEdit, revisable, type NativeSteering } from "./steering.js";
+import { prepareFollowUp, type FollowUp } from "./session-hooks.js";
 import { createCallbackGate } from "./maintenance.js";
 import { composeTurn, type NativeComposition } from "./composition.js";
 import { bindTokenWindow, type TokenWindow, progressCursor, describeInteraction, conversationTextTypes, prepareConversationFiles, runtimeCapabilityProvided, unwrap } from "@ever-zero/core";
@@ -63,6 +64,8 @@ export interface NativeConversation extends ConversationControls {
     readonly activeTurnId?: string;
     readonly interaction?: NativeInteraction;
   };
+  /** Admit a host follow-up only at the original completed revision. A superseded proposal returns undefined. */
+  continueAfter(request: FollowUp): Promise<ConversationReply | undefined>;
   clear(): Promise<void>;
   compact(): Promise<void>;
 }
@@ -202,11 +205,17 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
       version: 1, ended: false, turns: [], expiresAt: Date.now() + limits.lifetimeMs,
     })) throw new Error("Session already exists");
 
-    function current(): SessionRecord {
+    function snapshot(): SessionRecord {
       if (stopped || identity(scope()) !== binding) throw new Error("Session unavailable");
       const row = store.load(owner, id);
       const now = Date.now();
-      if (!row || row.ended || row.expiresAt <= now) throw new Error("Session unavailable");
+      if (!row || row.expiresAt <= now) throw new Error("Session unavailable");
+      return row;
+    }
+    function current(): SessionRecord {
+      const row = snapshot();
+      if (row.ended) throw new Error("Session unavailable");
+      const now = Date.now();
       const last = row.turns.at(-1);
       if (last?.status === "awaiting-input") {
         const pending = last.pending?.interaction;
@@ -252,8 +261,9 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
     async function deliver(
       message: string, keyHash?: string, accepted?: ConversationSendOptions["onAccepted"],
       attachments?: readonly ConversationFile[],
+      follow?: { row: SessionRecord; check(): void },
     ): Promise<ConversationReply> {
-      const row = current();
+      const row = follow?.row ?? current();
       const files = attachments?.map(({ filename, mediaType, data }) => ({ filename, mediaType, size: data.length }));
       const fileHash = attachments && (fingerprints?.evidence(attachments) ??
         digest(JSON.stringify(attachments.map(({ filename, mediaType, data }) =>
@@ -277,6 +287,10 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
         }),
       };
       const pending = interactions && requestInput(interactions, context(running), row.expiresAt);
+      if (follow) {
+        follow.check();
+        if (stopped || identity(scope()) !== binding) throw new Error("Session unavailable");
+      }
       if (pending) {
         const { request } = pending.interaction;
         if (request.kind === "budget" && request.maxTokens > limits.maxTokens) {
@@ -482,16 +496,20 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
       const attachments = files && prepareConversationFiles(files, conversationTextTypes, 65_536);
       const keyHash = opts.idempotencyKey === undefined ? undefined
         : digest(checked(opts.idempotencyKey, 256, "idempotency key"));
+      const { onAccepted, signal } = opts;
+      return schedule(() => deliver(message, keyHash, onAccepted, attachments), signal);
+    }
+
+    function schedule<T>(task: () => Promise<T>, signal?: AbortSignal): Promise<T> {
       const queue = queues.get(queueKey) ?? { tail: Promise.resolve(), depth: 0 };
       if (queue.depth >= limits.maxQueued) throw new Error("Session queue full");
       queues.set(queueKey, queue);
       queue.depth++;
-      const { onAccepted, signal } = opts;
       const work = gate.run(() => queue.tail.then(() => {
         // A detached reader leaves already admitted work intact. An aborted
         // request still waiting for its first reservation has no work to retain.
         signal?.throwIfAborted();
-        return deliver(message, keyHash, onAccepted, attachments);
+        return task();
       }));
       const release = () => { if (--queue.depth === 0) queues.delete(queueKey); };
       queue.tail = work.then(release, release);
@@ -515,6 +533,19 @@ export function withNativeSessions(base: RuntimeProvider, agent: AgentProvider, 
       ...(editor && { steer: async (target: string, message: string, opts: ConversationSendOptions) =>
         steer(checked(target, 512, "turn ID"), message, opts) }),
       send: (message, options) => enqueue(message, options),
+      async continueAfter(request) {
+        const follow = prepareFollowUp(caller, id, request);
+        checked(follow.message, editor?.maxBytes ?? limits.maxMessageBytes, "message");
+        return schedule(async () => {
+          follow.check();
+          const row = snapshot();
+          const last = row.turns.at(-1);
+          if (row.ended || row.version !== follow.revision || row.turns.length !== follow.turn ||
+              last?.status !== "completed" || last.forgotten || follow.turn >= follow.throughTurn ||
+              follow.turn >= limits.maxTurns) return;
+          return deliver(follow.message, follow.keyHash, undefined, undefined, { row, check: follow.check });
+        });
+      },
       attachments: {
         mediaTypes: conversationTextTypes,
         async send(message, files, options) {
