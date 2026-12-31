@@ -28,6 +28,10 @@ The receipt key identifies the application, adapter, installation, event and rev
 
 Configure storage retention to outlast the entire callback and redelivery window. With the signed timestamp tolerance, allow at least ten minutes plus clock error and any longer provider retry period. After expiry only the underlying provider's idempotency guarantees remain. A memory ledger coordinates a single process. Use a shared file only where SQLite locking is reliable. Coordinate [callback drain](../059-agent-operations/maintenance.md) before release.
 
+## Background notifications
+
+[Follow-up delivery](./notices.md) requires an approved subscription and a current worker lease. Use `0 integrations plan host/channel/notice --host rust` or `--host typescript` to find the native binding. The optional `host/channel/chat` poster supports a dedicated messaging installation. The local adapter tests check consent, an incorrect room, the original thread, replay and revocation on both platforms below.
+
 ## Verified paths
 
 | Provider | Local proof | Operator checks |

@@ -88,7 +88,13 @@ it("checks provider inventory without activating unreviewed content or exposing 
 it("keeps all host plans separate from project installers and service setup", async () => {
   const launch = vi.fn(async () => 0);
   const items = listHostProviders();
-  expect(items).toHaveLength(49);
+  expect(items).toHaveLength(51);
+  expect(listHostProviders("channel/notice")[0]?.bindings).toEqual([
+    { host: "typescript", module: "@ever-zero/plugin-conversation-channel", symbol: "createNoticeDelivery" },
+    { host: "rust", module: "ever-zero-web", feature: "notices", symbol: "notices::deliver" },
+  ]);
+  expect(listHostProviders("channel/chat", { host: "rust" })).toEqual([]);
+  expect(listHostProviders("channel/chat", { local: true })).toEqual([]);
   expect(listHostProviders("records/memory", { local: true })).toMatchObject([{
     bindings: [{ symbol: "memoryRecords" }, { symbol: "records::MemoryRecords" }],
   }]);

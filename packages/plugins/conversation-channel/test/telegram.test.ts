@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, it, vi } from "vitest";
 import { Chat } from "chat";
+import { checkNoticeAdapter } from "./notice-adapter.js";
 import { createTelegramAdapter } from "@chat-adapter/telegram";
 import { createMemoryState } from "@chat-adapter/state-memory";
 import { createMemoryActionLedger } from "@ever-zero/runtime";
@@ -106,5 +107,9 @@ it("checks webhook credentials and delivers text only to the verified Telegram c
     expect(requests.filter(method => method === "note.txt")).toHaveLength(1);
     expect(generate).toHaveBeenCalledOnce();
     expect(sent).toHaveLength(2);
+    await checkNoticeAdapter(adapter, addresses[0]!);
+    expect(sent).toHaveLength(3);
+    expect(sent[2]).toMatchObject({ text: "Ready for pickup" });
+    expect(String((sent[2] as { chat_id: unknown }).chat_id)).toBe("222");
   } finally { await bot.shutdown(); vi.unstubAllGlobals(); }
 }, 30_000);

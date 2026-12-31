@@ -4,6 +4,7 @@ import { once } from "node:events";
 import { createHmac, randomUUID } from "node:crypto";
 import { expect, it, vi } from "vitest";
 import { Chat } from "chat";
+import { checkNoticeAdapter } from "./notice-adapter.js";
 import { createSlackAdapter } from "@chat-adapter/slack";
 import { createMemoryState } from "@chat-adapter/state-memory";
 import { createMemoryActionLedger } from "@ever-zero/runtime";
@@ -84,6 +85,9 @@ it("rejects stale and unsigned mentions and posts only into the admitted thread"
     expect(send).toHaveBeenCalledOnce();
     expect(posts).toHaveLength(1);
     expect(posts[0]).toMatchObject({ channel: room, thread_ts: ts, text: "Library hours" });
+    await checkNoticeAdapter(adapter, addresses[0]!);
+    expect(posts).toHaveLength(2);
+    expect(posts[1]).toMatchObject({ channel: room, thread_ts: ts, text: "Ready for pickup" });
   } finally {
     await bot.shutdown();
     server.closeAllConnections();

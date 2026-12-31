@@ -14,7 +14,8 @@ conversation = ["dep:ever-zero-agent"]
 planning = ["dep:ever-zero-agent", "ever-zero-agent/chat"]
 transfer = ["sqlite", "dep:ever-zero-agent"]
 page = ["dep:sha2"]
-sqlite = ["dep:rusqlite", "page", "dep:uuid"]
+notices = ["dep:sha2"]
+sqlite = ["dep:rusqlite", "page", "dep:uuid", "notices"]
 
 [dependencies]
 bytes = { version = "1.12.2", optional = true }

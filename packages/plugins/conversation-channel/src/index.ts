@@ -5,3 +5,8 @@ export type { ChannelAddress, ChannelEvent, ChannelGrant, ChannelOptions, Channe
 export { createSignedChannel, type SignedChannel } from "./webhook.js";
 
 export { privateCard, privateAnswer, type CardControl, type PrivateCard, type CardContext } from "./cards.js";
+
+export {
+  createNoticeDelivery, noticeReceipt, type NoticeSubject, type NoticeGrant, type NoticeOptions,
+  type NoticeRequest, type NoticeEffect, type NoticeStatus, type NoticePoster,
+} from "./notices.js";

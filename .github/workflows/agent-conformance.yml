@@ -229,6 +229,8 @@ jobs:
           pnpm --filter @ever-zero/plugin-conversation-channel build
           pnpm --filter @ever-zero/plugin-conversation-channel typecheck
           pnpm --filter @ever-zero/plugin-conversation-channel test
+          cargo +stable test --locked --manifest-path rust/web/Cargo.toml --features notices --test notices
+          cargo +stable test --locked --all-features --manifest-path rust/web/Cargo.toml --test notices -- --include-ignored
           pnpm --filter @ever-zero/plugin-conversation-client typecheck
           pnpm --filter @ever-zero/plugin-conversation-client test
           cargo +stable test --locked --manifest-path rust/examples/site-agent/Cargo.toml browser_transport_replays_against_rust -- --ignored

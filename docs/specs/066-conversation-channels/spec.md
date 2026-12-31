@@ -18,3 +18,7 @@ An application can receive a verified event from a platform adapter or a signed 
 ## Boundaries
 
 Attachments, voice, meetings, interactive buttons, reactions and proactive messages need explicit permission and provider-specific tests before enablement. Never infer a grant to read attachments or publish to a different room from the permission to answer a message. The operator owns credential rotation, receipt retention, identity binding and deployment.
+
+## Scheduled and background follow-ups
+
+[Notice delivery](./notices.md) covers separate subscriptions (FR-009), current authority (FR-010), shared occurrence receipts (FR-011) and optional transport acknowledgements (FR-012).

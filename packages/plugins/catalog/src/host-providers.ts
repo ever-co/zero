@@ -44,6 +44,10 @@ function recall(id: string, name: string, credential: string) {
 }
 
 const providers: readonly HostProvider[] = Object.freeze([
+  entry("channel/notice", "Authorized follow-up delivery", "host", "Bind an installation, subscription lookup, job lease and receipt ledger. Choose the SQLite feature for shared receipts.",
+    ts("plugin-conversation-channel", "createNoticeDelivery"), web("notices::deliver", "notices")),
+  entry("channel/chat", "Chat SDK follow-up", "network", "Bind an initialized installation to the authorized follow-up delivery handler.",
+    ts("plugin-conversation-channel/chat", "createChatNoticePoster")),
   entry("agent/native", "Native agent", "local", "Supply the model, identity and store. Choose a local model for offline work.",
     ts("runtime-native", "makeNativeRuntime"), rust("Runtime")),
   entry("model/chat-completions", "Compatible local or hosted chat completions", "host", "Select an explicit compatible endpoint and model. Rust requires a transport. Verify limits before enabling budget approvals.",

@@ -13,3 +13,7 @@
 - [x] T009 Check manifest bounds, duplicate events, silent handling, revoked access, unreadable content and changed document references before posting.
 - [x] T010 Exercise an authenticated platform document callback through the installed adapter with local transport only. Verify no file access without the separate grant and no duplicate downloads.
 - [x] T011 Use shared manifest cases in TypeScript and Rust and submit an approved batch to a native Rust conversation.
+
+- [x] T012 Check the same follow-up cases in TypeScript and Rust, including a changed subscription, revoked permission, a lost lease and a missing acknowledgement.
+- [x] T013 Retry a scheduled occurrence after a lost acknowledgement and transfer receipts between TypeScript and Rust in both directions.
+- [x] T014 Exercise opt-in follow-ups through two installed messaging adapters using only local transports. Verify the approved room and thread.

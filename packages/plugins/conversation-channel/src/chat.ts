@@ -1,6 +1,7 @@
 /** 066 FR-001/005. Bind only inside callbacks of an authenticated Chat SDK adapter. */
 import { createHash } from "node:crypto";
 import type { Adapter, Message, Thread } from "chat";
+import type { NoticePoster } from "./notices.js";
 import type { ChannelDocument } from "./documents.js";
 import type { ChannelDelivery, DeliveryStatus } from "./delivery.js";
 
@@ -56,5 +57,15 @@ export function createChatHandler({ adapter, audience, delivery, observe, docume
       await thread.post({ raw: content });
     });
     report(result);
+  };
+}
+
+/** Use a dedicated, initialized installation. Consent and publication policy belong to the host. */
+export function createChatNoticePoster({ adapter, audience }: Pick<ChatChannel, "adapter" | "audience">): NoticePoster {
+  return async (grant, text) => {
+    if (grant.channel !== adapter.name || grant.audience !== audience ||
+        adapter.channelIdFromThreadId(grant.thread) !== grant.room) return "denied";
+    const ack = await adapter.postMessage(grant.thread, { raw: text });
+    return ack?.threadId === grant.thread && ack.id?.trim() ? "posted" : "indeterminate";
   };
 }

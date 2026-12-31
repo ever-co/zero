@@ -16,6 +16,8 @@ pub mod grounded;
 pub mod http1;
 #[cfg(feature = "sqlite")]
 pub mod ledger;
+#[cfg(feature = "notices")]
+pub mod notices;
 #[cfg(feature = "page")]
 pub mod page;
 pub mod plan;
