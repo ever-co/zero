@@ -76,6 +76,7 @@ it("checks provider inventory without activating unreviewed content or exposing 
   const file = join(dir, "index.json");
   await writeFile(file, JSON.stringify(index));
   expect(await inspectRegistryFile(file)).toEqual(checkRegistry(index));
+  await expect(inspectRegistryFile(file, "latest")).rejects.toThrow("stable runtime");
   await writeFile(file, "private diagnostic");
   await expect(inspectRegistryFile(file)).rejects.toThrow(/^Expected a local/);
   await writeFile(file, Buffer.alloc(2 * 1024 * 1024 + 1));
@@ -149,4 +150,73 @@ it("narrows concrete and application-supplied bindings without widening capabili
   ]);
   expect(() => planIntegration("host/sandbox-session/daytona", { local: true })).toThrow();
   expect(listHostProviders("sandbox-session/e2b")[0]?.bindings[0]?.module).toBe("@ever-zero/plugin-sandbox-e2b/sessions");
+});
+
+it("checks declared runtime bounds and setup visibility without echoing registry metadata", () => {
+  const items = listIntegrations("", { all: true })
+    .filter(item => item.installation === "registry" || item.installation === "configure")
+    .map(item => ({ name: item.id, meta: { eve: { hidden: item.installation === "configure", requires: ">=1.0.0 <2.0.0" } } }));
+  const index = { name: "eve", items };
+  expect(checkRegistry(index, "1.32.0")).toMatchObject({
+    status: "current", compatibility: {
+      version: "1.32.0", supported: true, declared: 150, unspecified: 0,
+      incompatible: [], unrecognized: [], setupChanged: [],
+    },
+  });
+  for (const version of ["1.29.99","2.0.0"]) {
+    expect(checkRegistry(index, version)).toMatchObject({ status: "changed", compatibility: { supported: false } });
+  }
+  for (const version of ["1.30", "1.30.0-preview", "01.30.0", "1.30.9007199254740992", "latest"]) {
+    expect(() => checkRegistry(index, version)).toThrow("stable runtime");
+  }
+  const first = items[0]!;
+  for (const requires of [">=1.32.0", "=1.32.0", "1.32.0", ">1.31.99 <=1.32.0", ">=1.0.0 <1.33.0"]) {
+    first.meta.eve.requires = requires;
+    expect(checkRegistry(index, "1.32.0").status).toBe("current");
+  }
+  for (const requires of [">1.32.0", ">=1.33.0", "<1.32.0", "<=1.31.99", "=1.31.0"]) {
+    first.meta.eve.requires = requires;
+    expect(checkRegistry(index, "1.32.0").compatibility?.incompatible).toEqual([first.name]);
+  }
+  for (const requires of ["^1.0.0", ">=2.0.0 || secret", "secret", "1.0", ">=1.0.0-beta", " ".repeat(512)]) {
+    first.meta.eve.requires = requires;
+    const report = checkRegistry(index, "1.32.0");
+    expect(report.status).toBe("changed");
+    expect(report.compatibility?.unrecognized).toEqual([first.name]);
+    expect(JSON.stringify(report)).not.toContain("secret");
+  }
+  first.meta.eve.requires = ">=1.0.0";
+  first.meta.eve.hidden = true;
+  expect(checkRegistry(index, "1.32.0").compatibility?.setupChanged).toEqual([first.name]);
+  expect(checkRegistry(index).status).toBe("current");
+  for (const meta of [null, [], { eve: 42 }, { eve: { hidden: "yes" } }, { eve: { requires: false } }]) {
+    const changed = { ...index, items: [{ name: first.name, meta }, ...items.slice(1)] };
+    expect(checkRegistry(changed, "1.32.0").compatibility?.unrecognized).toEqual([first.name]);
+  }
+});
+
+it("checks just the selected ID against the runtime installed in the target before launch", async () => {
+  const parent = await mkdtemp(join(tmpdir(), "zero-registry-"));
+  const facts = join(parent, "facts");
+  const project = join(parent, "build");
+  const peer = join(project, "node_modules", "eve");
+  const file = join(parent, "index.json");
+  const id = "channel/slack";
+  const run = vi.fn(async () => 0);
+  await mkdir(facts);
+  await mkdir(peer, { recursive: true });
+  await writeFile(join(project, "package.json"), JSON.stringify({ dependencies: { eve: "^1.30.0" } }));
+  const install = () => installIntegration(id, facts, project, run, file);
+  await writeFile(join(peer, "package.json"), JSON.stringify({ name: "eve", version: "1.30.0" }));
+  const other = { name: "tool/latest", meta: { eve: { requires: ">=9.0.0" } } };
+  for (const item of [undefined, { name: id, meta: { eve: { hidden: true } } },
+    { name: id, meta: { eve: { requires: "private" } } }, { name: id, meta: { eve: { requires: ">=1.31.0" } } }]) {
+    await writeFile(file, JSON.stringify({ name: "eve", items: item ? [other, item] : [other] }));
+    await expect(install()).rejects.toThrow("compatibility review");
+  }
+  expect(run).not.toHaveBeenCalled();
+  await writeFile(join(peer, "package.json"), JSON.stringify({ name: "eve", version: "1.32.0" }));
+  expect((await install()).status).toBe("installed");
+  expect(run).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/eve[\\/]bin[\\/]eve.js$/),
+    ["add", id, "--non-interactive", "--skip-setup"], expect.any(String));
 });

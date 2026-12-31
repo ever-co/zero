@@ -1,5 +1,6 @@
 /** 057 FR-001/002. Only an explicit operator command may run an optional installer. */
 import { spawn } from "node:child_process";
+import { providerSupported, registryCompatibility, stableRuntimeVersion } from "./registry-compatibility.js";
 import { lstat, open, readFile, realpath, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join, relative, isAbsolute, sep } from "node:path";
@@ -86,15 +87,23 @@ const launch: Installer = async (cli, args, cwd) => {
 };
 
 /** No shell, overwrite, deploy, implicit install, arbitrary URL or token arguments. */
-export async function installIntegration(id: string, cwd: string, target: string, run: Installer = launch) {
+export async function installIntegration(id: string, cwd: string, target: string, run: Installer = launch, registryIndex?: string) {
   const plan = planIntegration(id);
   if (plan.action !== "install") return { ...plan, status: "operator-setup" as const };
   const project = await checkProject(cwd, target);
   const local = createRequire(join(project, "package.json"));
   const file = local.resolve("eve/package.json");
   const pkg = JSON.parse(await readFile(file, "utf8"));
-  if (pkg.name !== "eve" || !/^1\.(?:3[0-9]|[4-9][0-9]|[1-9]\d{2,})\.\d+$/.test(pkg.version)) {
+  if (pkg.name !== "eve" || !providerSupported(pkg.version)) {
     throw new Error("Install a compatible 1.x provider (minimum 1.30.0) in the target workspace.");
+  }
+  if (registryIndex !== undefined) {
+    const report = await inspectRegistryFile(registryIndex, pkg.version);
+    const check = report.compatibility;
+    if (!check?.supported || report.missing.includes(id) || check.incompatible.includes(id) ||
+        check.unrecognized.includes(id) || check.setupChanged.includes(id)) {
+      throw new Error("Selected integration requires compatibility review.");
+    }
   }
   const exit = await run(join(dirname(file), "bin", "eve.js"), plan.args, project);
   if (exit !== 0 && exit !== 2) throw new Error("Provider installation failed. Review the build project before retrying.");
@@ -102,7 +111,7 @@ export async function installIntegration(id: string, cwd: string, target: string
 }
 
 /** 057 FR-006. Report provider ID drift. No registry content is executable or persisted. */
-export function checkRegistry(index: unknown) {
+export function checkRegistry(index: unknown, runtimeVersion?: string) {
   function invalid(): never { throw new Error("Invalid service registry index."); }
   if (!index || typeof index !== "object" || !("name" in index) || index.name !== "eve" ||
       !("items" in index) || !Array.isArray(index.items) || !index.items.length || index.items.length > 4096) {
@@ -120,8 +129,14 @@ export function checkRegistry(index: unknown) {
   const expected = new Set(comparable.map(item => item.id));
   const added = [...supplied].filter(name => !expected.has(name)).sort();
   const missing = [...expected].filter(name => !supplied.has(name)).sort();
+  const compatibility = runtimeVersion === undefined ? undefined : registryCompatibility(
+    index.items, runtimeVersion, new Set(comparable.filter(item => item.installation === "configure").map(item => item.id)),
+  );
+  const changed = compatibility && (!compatibility.supported || compatibility.incompatible.length ||
+    compatibility.unrecognized.length || compatibility.setupChanged.length);
   return {
-    provider: "eve", status: added.length || missing.length ? "changed" : "current",
+    ...(compatibility && { compatibility }),
+    provider: "eve", status: added.length || missing.length || changed ? "changed" : "current",
     supplied: supplied.size, expected: expected.size, external: directory.length - expected.size,
     installable: comparable.filter(item => item.installation === "registry").length,
     configuration: comparable.filter(item => item.installation === "configure").length,
@@ -129,7 +144,10 @@ export function checkRegistry(index: unknown) {
   } as const;
 }
 
-export async function inspectRegistryFile(filename: string) {
+export async function inspectRegistryFile(filename: string, runtimeVersion?: string) {
+  if (runtimeVersion !== undefined && !stableRuntimeVersion(runtimeVersion)) {
+    throw new Error("Expected a stable runtime version such as 1.32.0.");
+  }
   const maxBytes = 2 * 1024 * 1024;
   const invalid = () => new Error("Expected a local service registry JSON file up to 2 MiB.");
   if (/^[\\/]{2}/.test(filename)) throw invalid();
@@ -147,7 +165,7 @@ export async function inspectRegistryFile(filename: string) {
     }
     if (used !== stat.size) throw invalid();
     const json = new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, used));
-    return checkRegistry(JSON.parse(json));
+    return checkRegistry(JSON.parse(json), runtimeVersion);
   } catch {
     // JSON parse errors can include the operator's input, which is not a diagnostic.
     throw invalid();

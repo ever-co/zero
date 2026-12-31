@@ -10,3 +10,6 @@
 
 - [x] T008 List concrete host bindings and driver interfaces offline. Filter by language, capability and local operation. Verify TypeScript exports and Rust features against the actual workspaces.
 - [x] T009 Exercise exact plans, unavailable targets, installer isolation and the built CLI. Keep the provider index and public integration counts stable.
+
+- [x] T010 Check a supplied runtime version, lower and upper bounds, setup drift, malformed metadata, safe reporting and legacy ID-only output.
+- [x] T011 Reject incompatible or missing selections before launching a provider installer. Exercise the built CLI on an operator-supplied index.

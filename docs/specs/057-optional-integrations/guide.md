@@ -248,3 +248,21 @@ Save the optional Eve provider's [registry index](https://eve.dev/r/registry.jso
 ```
 
 The check compares 150 provider IDs, including four setup variants, and excludes two external projects. Exit code 0 means the sets match. Exit code 2 reports added and missing identifiers for review. Exit code 1 indicates an unreadable or malformed index. The command accepts a regular local file up to 2 MiB. It neither downloads packages nor runs setup. A match says nothing about changed code within a module. Review package versions, permissions and the provider project separately.
+
+### Check runtime requirements
+
+Use an explicit stable runtime version when checking a provider update. The optional Eve provider can declare requirements per item. The directory check reports which entries need review without executing them.
+
+```sh
+0 integrations check ./registry.json --runtime-version 1.32.0 --json
+```
+
+The `compatibility` section reports the supported runtime line, counts of declared and unspecified requirements, incompatible IDs, unrecognized declarations and changes in hidden setup entries. The supported runtime line is stable 1.x starting at 1.30.0. Use a release number with three numeric components. The checker accepts exact versions and a conjunction of up to eight space-separated comparisons using `=`, `>`, `>=`, `<` or `<=`. An unsupported expression requires review. An unspecified requirement gives no version assurance. A version or setup mismatch returns exit code 2. Invalid command input or an unreadable index returns 1.
+
+An operator can opt into a check at installation time. This command can change files in the separate provider project.
+
+```sh
+0 integrations install channel/slack --project ../agent-build --registry-index ./registry.json
+```
+
+The installer reads the installed package version in that project. A missing, hidden, incompatible or unrecognized selection stops before the provider runs. A change to an unrelated item does not block the selected one. The local index cannot override the command, destination or granted credentials. It describes compatibility at a point in time. Inspect the resulting diff and dependencies before activation, since a remote service can change the content behind an ID.
