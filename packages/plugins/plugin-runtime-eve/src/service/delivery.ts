@@ -3,7 +3,7 @@
  * public SDK. Its types stay private to the adapter and emit no runtime imports.
  */
 import {
-  progressCursor, conversationTextTypes, prepareConversationFiles, describeInteraction, type InteractionPrompt,
+  SessionRecoveryRequiredError, progressCursor, conversationTextTypes, prepareConversationFiles, describeInteraction, type InteractionPrompt,
   type ConversationControls, type ConversationReply, type ConversationSendOptions, type ConversationObservation,
 } from "@ever-zero/core";
 import { createHash } from "node:crypto";
@@ -13,6 +13,34 @@ import type { EveEvent, EveSession, EveStreamOptions } from "./eve-client.js";
 import type { ClientSession as SessionHandle } from "eve/client";
 
 type Receipt = Awaited<ReturnType<SessionHandle["send"]>>;
+
+type RecoveryPhase = SessionRecoveryRequiredError["phase"];
+
+function sessionFailure(error: unknown, phase: RecoveryPhase): never {
+  if (error instanceof Error && "status" in error && error.status === 409 &&
+      "code" in error && error.code === "session_stranded") {
+    throw new SessionRecoveryRequiredError(phase);
+  }
+  throw error;
+}
+
+// Classify only SDK calls. Host callbacks and independent validation errors
+// must keep their original meaning, even after a delivery was accepted.
+async function serviceCall<T>(phase: RecoveryPhase, run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    return sessionFailure(error, phase);
+  }
+}
+
+async function* follow<T>(open: () => AsyncIterable<T>) {
+  try {
+    yield* open();
+  } catch (error) {
+    sessionFailure(error, "delivery");
+  }
+}
 
 const outputSchema = {
   type: "object",
@@ -31,7 +59,7 @@ const outputSchema = {
 };
 
 async function readReply(receipt: Receipt, signal?: AbortSignal): Promise<ConversationReply> {
-  const result = await receipt.result({ signal });
+  const result = await serviceCall("delivery", () => receipt.result({ signal }));
   return {
     receipt: receipt.deliveryId,
     status: result.status,
@@ -44,7 +72,7 @@ async function readReply(receipt: Receipt, signal?: AbortSignal): Promise<Conver
 }
 
 async function applyControl(receipt: Receipt): Promise<void> {
-  const result = await receipt.result();
+  const result = await serviceCall("delivery", () => receipt.result());
   if (result.outcome !== "applied" && result.outcome !== "handled") {
     throw new Error("Session control was not applied: " + result.outcome);
   }
@@ -56,7 +84,7 @@ async function observe(session: SessionHandle, signal?: AbortSignal) {
   signal?.throwIfAborted();
   const projection = ["eve", "events"].join("/");
   const events = await import(/* @vite-ignore */ projection) as typeof import("eve/events");
-  const snapshot = await session.snapshot({ signal });
+  const snapshot = await serviceCall("inspection", () => session.snapshot({ signal }));
   signal?.throwIfAborted();
   if (snapshot.session.sessionId !== session.id) throw new Error("Session changed during inspection.");
   const view = events.foldEvents(events.emptySessionView(), snapshot.events);
@@ -127,11 +155,11 @@ function controls(session: SessionHandle, tenantId: string, replay?: ReplayHandl
     const target = options.idempotencyKey !== undefined && replay && session.state?.streamIndex > 0
       ? replay(session.id) : session;
     if (target.id !== session.id) throw new Error("Session changed during submission.");
-    const receipt = await target.send(message, {
+    const receipt = await serviceCall("submission", () => target.send(message, {
       signal: options.signal,
       idempotencyKey: options.idempotencyKey,
       turnPolicy: policy ?? "steer",
-    });
+    }));
     await options.onAccepted?.(receipt.deliveryId);
     return readReply(receipt, options.signal);
   }
@@ -239,17 +267,17 @@ function controls(session: SessionHandle, tenantId: string, replay?: ReplayHandl
         if (text === undefined && valid(optionId, 128)) return { interactionId, optionId };
         throw invalid();
       });
-      const receipt = await session.respond(checked, { signal });
+      const receipt = await serviceCall("submission", () => session.respond(checked, { signal }));
       await onAccepted?.(receipt.deliveryId);
       return readReply(receipt, signal);
     },
     async cancel(turnId) {
       if (!turnId?.trim()) throw new Error("Cancellation requires a turn ID.");
-      await applyControl(await session.cancel({ turnId }));
+      await applyControl(await serviceCall("submission", () => session.cancel({ turnId })));
     },
-    async compact() { await applyControl(await session.compact()); },
-    async clear() { await applyControl(await session.clear()); },
-    async prewarm() { await session.prewarm(); },
+    async compact() { await applyControl(await serviceCall("submission", () => session.compact())); },
+    async clear() { await applyControl(await serviceCall("submission", () => session.clear())); },
+    async prewarm() { await serviceCall("submission", () => session.prewarm()); },
   };
 }
 
@@ -257,12 +285,12 @@ function controls(session: SessionHandle, tenantId: string, replay?: ReplayHandl
  * Only committed reply parts survive retries, forks and aborted model attempts. */
 async function* render(session: SessionHandle, opts: EveStreamOptions, tenantId: string): AsyncIterable<EveEvent> {
   const { signal, context } = opts;
-  const delivery = await session.send(opts.message, {
+  const delivery = await serviceCall("submission", () => session.send(opts.message, {
     signal,
     outputSchema,
     turnPolicy: "queue",
     ...(context === undefined ? {} : { clientContext: { grounding: JSON.stringify(context) } }),
-  });
+  }));
   const results = new Map<string, unknown>();
   const textParts = new Set<string>();
   // Sequence numbers describe normalized frames. The SDK owns the wire cursor.
@@ -271,7 +299,7 @@ async function* render(session: SessionHandle, opts: EveStreamOptions, tenantId:
   let sequence = 0;
   let handled = false;
   let reply: readonly string[] | undefined;
-  for await (const event of delivery.stream({ signal })) {
+  for await (const event of follow(() => delivery.stream({ signal }))) {
     if (signal?.aborted) return;
     if (event.type === "delivery.consumed" && event.data.deliveryId === delivery.deliveryId) {
       if (receipt) throw new Error("Duplicate delivery admission.");
@@ -334,7 +362,7 @@ export function adaptSession(session: SessionHandle, tenantId: string, replay?: 
       // before the local worker journals the accepted end.
       const startIndex = session.state.streamIndex;
       const signal = AbortSignal.timeout(15_000);
-      const accepted = await session.end({ signal });
+      const accepted = await serviceCall("submission", () => session.end({ signal }));
       try {
         for await (const event of session.stream({ startIndex, follow: true, signal })) {
           if (event.type !== "delivery.settled" || event.data.deliveryId !== accepted.deliveryId) continue;
@@ -348,7 +376,7 @@ export function adaptSession(session: SessionHandle, tenantId: string, replay?: 
         // Never suppress a rejected submission or a different control/read error.
         if (error instanceof Error && "status" in error && error.status === 410 &&
             "code" in error && error.code === "session_expired") return;
-        throw error;
+        sessionFailure(error, "delivery");
       }
     },
   };

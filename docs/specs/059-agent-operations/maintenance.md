@@ -10,6 +10,16 @@ With the [shared native journal](../062-rust-agent/shared-sessions.md), include 
 
 The optional Eve provider can leave a session active when an earlier provider version owns a stranded run. For example, the 1.32.0 local host can skip automatic replay of work owned by 1.30.0 or 1.31.0. Preserve the journal and original deployment binding. Reconcile accepted receipts and external effects before deciding whether to wait for the next ordinary channel message or the session timeout. An explicit reset is a separate operator decision that can affect conversation history. Never send a synthetic user message to force recovery.
 
+When a provider refuses a session because of version ownership, catch `SessionRecoveryRequiredError` from `@ever-zero/core`. Its code is `session-recovery-required` and `retryable` is false. Use the phase to decide what to reconcile.
+
+| Phase | Meaning | Next action |
+|---|---|---|
+| `submission` | The provider rejected this operation before returning a receipt. | Keep the prior session binding and reconcile earlier work before offering a new conversation. |
+| `delivery` | A receipt was returned before following the result failed. | Keep the receipt captured by `onAccepted`. Check the journal and downstream effects before deciding whether work finished. |
+| `inspection` | The provider refused a historical read. | Preserve the saved cursor. Ask the deployment owner to check access and retention. |
+
+The diagnostic omits identifiers, raw headers, version strings, server text and nested exceptions. A provider with a different retention policy might still allow a historical read on a session that rejects new input. The [Eve service provider](https://eve.dev/docs/concepts/execution-model-and-durability) reports this condition with `409 session_stranded`. Other conflicts and expired journals have different meanings. Continue routing in-flight sessions to compatible workers where the deployment supports that.
+
 [Compare accepted receipts](./receipt-check.md) against the last authorized view after the upgrade. Use a [private view](./views.md) to distinguish a waiting prompt, an active turn and an existing answer. A successful new-session smoke test cannot establish that an old run resumed. Include pre-upgrade receipts in the release drill and record their individual outcomes.
 
 ## Before the release

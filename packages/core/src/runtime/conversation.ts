@@ -8,6 +8,17 @@ export interface InteractionAnswer {
   readonly text?: string;
 }
 
+/** The current deployment cannot execute or read this session. Keep its original binding. */
+export class SessionRecoveryRequiredError extends Error {
+  readonly code = "session-recovery-required";
+  readonly retryable = false;
+
+  constructor(readonly phase: "submission" | "delivery" | "inspection") {
+    super("Session recovery required. Check the original session and its delivery receipts before continuing.");
+    this.name = "SessionRecoveryRequiredError";
+  }
+}
+
 export interface ConversationReply {
   readonly receipt: string;
   readonly status: "completed" | "awaiting-input" | "failed" | "cancelled";

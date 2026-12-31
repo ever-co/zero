@@ -7,4 +7,6 @@
 - [ ] T005 Exercise live credentials separately from mandatory offline CI.
 - [x] T006 Check provider package entry points on upgrade, including experimental modules. Classify them by owner and keep the client adapter narrow.
 
+- [x] T007 Exercise incompatible session ownership through the installed service client. Verify redaction, no automatic retry or replacement, and access to recorded history.
+
 [Host support and release gates](./delivery.md)

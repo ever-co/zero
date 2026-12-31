@@ -1,6 +1,8 @@
 /** 056 FR-001–004. Use the actual installed client against a deterministic wire transport. */
 import { describe, expect, it } from "vitest";
-import { unwrap, type RuntimeCtx } from "@ever-zero/core";
+import { SessionRecoveryRequiredError, unwrap, type RuntimeCtx } from "@ever-zero/core";
+import type { ClientSession } from "eve/client";
+import { adaptSession } from "../src/service/delivery.js";
 import { createEveRuntime, loadEveClient } from "../src/index.js";
 import type { EveClientOptions } from "../src/index.js";
 
@@ -302,4 +304,83 @@ it("advertises steering, preserves the default policy and rejects unknown intent
     await controls.send("accepted");
     expect(calls.find(c => c.body.message)?.body.turnPolicy).toBe("steer");
   } finally { await runtime.teardown(handle); }
+});
+
+describe("sessions owned by an earlier release", () => {
+  const refusal = (status = 409, code = "session_stranded") => Response.json({
+    code, error: "private diagnostic", eveVersion: "private build",
+  }, { status, headers: { "x-private": "sensitive" } });
+
+  it("reports a refused operation once and still reads the original recorded history", async () => {
+    const { transport } = scenario("interactive");
+    let upgraded = false;
+    const rejected: string[] = [];
+    const client = await loadEveClient({
+      baseUrl: origin, authHeaders: { authorization: "Bearer fixture" },
+      async fetch(input, init) {
+        const path = new URL(input instanceof Request ? input.url : String(input)).pathname;
+        if (!upgraded || path.endsWith("/stream")) return transport(input, init);
+        rejected.push(path);
+        return refusal();
+      },
+    });
+    const first = await client.createSession();
+    const paused = await first.controls!.send("Read");
+    upgraded = true;
+    const session = await client.createSession(first.id);
+    const controls = session.controls!;
+    const accepted: string[] = [];
+    const attempts = [
+      () => controls.send("Continue", { onAccepted: id => { accepted.push(id); } }),
+      () => controls.respond([{ interactionId: "review", text: "OK" }]),
+      () => controls.clear!(),
+      async () => { for await (const _event of session.stream({ message: "Read" })) throw new Error("unexpected plan"); },
+    ];
+    for (const [index, run] of attempts.entries()) {
+      const error = await run().then(() => undefined, cause => cause);
+      expect(error).toBeInstanceOf(SessionRecoveryRequiredError);
+      expect(error).toMatchObject({ code: "session-recovery-required", phase: "submission", retryable: false });
+      expect(error.cause).toBeUndefined();
+      expect(String(error) + JSON.stringify(error)).not.toMatch(/sensitive|private|s1|session_stranded/);
+      expect(rejected).toHaveLength(index + 1);
+    }
+    expect(accepted).toEqual([]);
+    const path = "/proxy/eve/v1/session/s1";
+    expect(rejected).toEqual([path, path, path + "/clear", path]);
+    const history = await controls.inspect!();
+    expect(history.turns).toMatchObject([{ receipts: [paused.receipt], pending: ["review"] }]);
+  });
+
+  it("keeps the accepted receipt when a result cannot be followed and preserves host errors", async () => {
+    const failed = () => Object.assign(new Error("provider text"), { status: 409, code: "session_stranded" });
+    const session = adaptSession({
+      id: "s1",
+      async send() {
+        return {
+          deliveryId: "accepted",
+          async result() { throw failed(); },
+          async *stream() { throw failed(); },
+        };
+      },
+      async snapshot() { throw failed(); },
+    } as unknown as ClientSession, "tenant");
+    const received: string[] = [];
+    await expect(session.controls!.send("Read", {
+      onAccepted: id => { received.push(id); },
+    })).rejects.toMatchObject({ phase: "delivery", retryable: false });
+    expect(received).toEqual(["accepted"]);
+    await expect(session.stream({ message: "Read" })[Symbol.asyncIterator]().next())
+      .rejects.toMatchObject({ phase: "delivery" });
+    await expect(session.controls!.inspect!()).rejects.toMatchObject({ phase: "inspection" });
+    const hostError = failed();
+    await expect(session.controls!.send("Read", { onAccepted: () => { throw hostError; } })).rejects.toBe(hostError);
+  });
+
+  it.each([[409, "conflict"], [403, "session_stranded"]] as const)(
+    "preserves other provider errors (%s %s)", async (status, code) => {
+      const client = await loadEveClient({ baseUrl: origin, fetch: async () => refusal(status, code) });
+      const session = await client.createSession("s1");
+      await expect(session.controls!.send("Read")).rejects.toMatchObject({ status, code });
+    },
+  );
 });
