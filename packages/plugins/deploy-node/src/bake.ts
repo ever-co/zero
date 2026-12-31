@@ -89,6 +89,44 @@ function absolutize(p: string, cwd: string): string {
 }
 
 /**
+ * Nitro serves public files before route middleware. Its request hook runs first,
+ * so an agent can ask for the same URL as a browser and get the recorded body.
+ * Only snapshot keys select a response. Serialize the data as entries to preserve arbitrary keys.
+ */
+function surfacePlugin(artifact: BuildArtifact): string {
+  return `const surfaces = new Map(${JSON.stringify(Object.entries(artifact.surfaces ?? {}))});
+const routes = new Map(${JSON.stringify(Object.entries(artifact.routeAudiences ?? {}))});
+
+export default function install(app) {
+  app.hooks.hook("request", (event) => {
+    const { req, res } = event.node;
+    if (req.method !== "GET" && req.method !== "HEAD") return;
+    const url = event.path;
+    const path = url.split("?", 1)[0];
+    const route = routes.get(path);
+    let response = surfaces.get(url);
+    if (!response && route) {
+      const vary = res.getHeader("Vary");
+      res.setHeader("Vary", vary ? vary + ", Accept" : "Accept");
+      const types = String(req.headers.accept || "").toLowerCase().split(",")
+        .map(item => item.split(";").map(part => part.trim()))
+        .filter(([, ...params]) => !params.some(param => /^q=0(?:\\.0*)?$/.test(param)))
+        .map(([type]) => type);
+      if (types.includes("text/html")) return;
+      if (types.includes("application/json")) response = surfaces.get(route.json);
+      else if (types.includes("text/markdown") || types.includes("text/x-markdown")) {
+        response = surfaces.get(route.markdown);
+      }
+    }
+    if (!response) return;
+    res.setHeader("Content-Type", response.contentType);
+    res.end(req.method === "HEAD" ? undefined : response.body);
+  });
+}
+`;
+}
+
+/**
  * Scaffold a minimal, VALID Nitro source project from the committed artifact so the real Nitro
  * build has something to bundle. The scaffold is derived entirely from the artifact (determinism,
  * NFR-002) and touches only the throwaway `rootDir` — no DB, no network (FR-013).
@@ -212,6 +250,12 @@ export async function bakeNitroBundle(
 
   // Build the committed Nitro source tree, then run the REAL Nitro pipeline against it.
   await scaffoldNitroSource(scaffoldDir, artifact);
+  const plugins: string[] = [];
+  if (artifact.surfaces && Object.keys(artifact.surfaces).length > 0) {
+    const file = join(scaffoldDir, "ever-surfaces.mjs");
+    await writeFile(file, surfacePlugin(artifact), "utf8");
+    plugins.push(file);
+  }
 
   // Import nitropack lazily so merely loading the plugin never pulls in the heavy build toolchain;
   // the import resolves the package's pinned nitropack (~2.13.4) from node_modules.
@@ -219,6 +263,7 @@ export async function bakeNitroBundle(
 
   const nitro = await createNitro({
     rootDir: scaffoldDir,
+    plugins,
     dev: false,
     preset: nitroPreset,
     compatibilityDate: compatibilityDate as NonNullable<Parameters<typeof createNitro>[0]>["compatibilityDate"],

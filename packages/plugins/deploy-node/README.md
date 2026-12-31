@@ -11,6 +11,16 @@ per environment**, selected in `ever.yml` and resolved once at boot by `@ever-ze
 (Constitution Principle 8: swap it, never fork the core). It is scoped `apply: "deploy"`, so
 develop/build can never accidentally apply target packaging (FR-008/FR-017).
 
+## Baked responses for agents
+
+When the build provides `surfaces` and `routeAudiences`, the Nitro server can
+serve a recorded response at its own path, such as `/llms-full.txt` or
+`/api/openapi.json`. On a mapped page, a GET or HEAD request can select
+JSON or Markdown with the `Accept` header. The server sets `Vary: Accept`
+so caches keep those responses separate from the static HTML. An explicit
+HTML preference keeps the browser version. Only responses present in the
+build are available. The baked MCP response is GET discovery only.
+
 ## What ships here (IMPLEMENTED)
 
 - **`NodeDeployTarget`** (`createNodeDeployTarget()`) — packages the committed `BuildArtifact`
