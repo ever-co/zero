@@ -100,7 +100,11 @@ it("checks provider inventory without activating unreviewed content or exposing 
 it("keeps all host plans separate from project installers and service setup", async () => {
   const launch = vi.fn(async () => 0);
   const items = listHostProviders();
-  expect(items).toHaveLength(75);
+  expect(items).toHaveLength(76);
+  expect(listHostProviders("agent/editor", { local: true })[0]?.bindings).toMatchObject([
+    { module: "@ever-zero/plugin-agent-protocols/acp", symbol: "connectNativeEditor" },
+    { symbol: "editor::Editor::serve", feature: "editor" },
+  ]);
   expect(listHostProviders("web/progress-card", { local: true })[0]?.bindings).toMatchObject([
     { symbol: "createConversationEndpoint" }, { symbol: "conversation::ProgressCard::read", feature: "progress-card" },
   ]);

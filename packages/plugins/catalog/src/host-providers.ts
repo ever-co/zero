@@ -72,6 +72,8 @@ const providers: readonly HostProvider[] = Object.freeze([
     ts("plugin-runtime-eve", "createEveRuntime")),
   entry("agent/flue", "Flue runtime", "host", "Configure the optional runtime and the resources available to its project.",
     ts("plugin-runtime-flue", "makeFlueRuntime")),
+  entry("agent/editor", "Private editor sessions", "local", "Bind an authenticated local editor, a fixed workspace and a private native store. Grant transcript replay separately from resumption.",
+    ts("plugin-agent-protocols/acp", "connectNativeEditor"), rust("editor::Editor::serve", "editor")),
   entry("agent/embedded", "Embedded Eve runtime", "host", "Bring a browser-safe model or proxy, a storage namespace and a trusted tool list.",
     ts("plugin-runtime-eve/embedded", "embeddedAgent")),
   entry("tools/mounts", "Reusable tool extensions", "local", "Choose distinct namespaces and versions. Bind current membership separately from the grant to call each tool.",

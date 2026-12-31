@@ -8,6 +8,7 @@ description = "Scoped text conversations and local agent providers for Ever Zero
 
 [features]
 default = []
+editor = ["dep:serde_json"]
 session-data = ["dep:serde_json", "serde_json/float_roundtrip"]
 catalog = ["dep:serde_json"]
 chat = ["catalog"]
@@ -42,3 +43,7 @@ required-features = ["catalog"]
 [[example]]
 name = "preference"
 required-features = ["recall"]
+
+[[example]]
+name = "editor"
+required-features = ["editor", "sqlite"]

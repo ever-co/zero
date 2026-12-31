@@ -11,6 +11,8 @@ pub mod chat;
 pub mod controls;
 #[cfg(feature = "session-data")]
 pub mod data;
+#[cfg(feature = "editor")]
+pub mod editor;
 pub mod evaluations;
 pub mod events;
 mod files;

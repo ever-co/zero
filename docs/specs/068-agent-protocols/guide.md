@@ -47,6 +47,8 @@ The default request deadline is 30 seconds. Input is limited to 8 KiB, returned 
 
 ## Attach a local editor
 
+For [retained threads](./editor.md) use `connectNativeEditor` in TypeScript or `editor::Editor::serve` in Rust. Both hosts can restore the same private conversation. Use the temporary binding below for an editor that must release its session on disconnect.
+
 Install `@agentclientprotocol/sdk` alongside the optional package. Import the editor binding from `@ever-zero/plugin-agent-protocols/acp`. Create one connection per transport owner. Wrap the host's writable and readable byte streams in the SDK's `ndJsonStream`. Keep diagnostics off the outgoing protocol stream.
 
 ```ts

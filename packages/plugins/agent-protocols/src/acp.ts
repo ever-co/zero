@@ -3,6 +3,8 @@ import { randomUUID } from "node:crypto";
 import { isAbsolute } from "node:path";
 import { AgentApp, PROTOCOL_VERSION, RequestError, type Stream } from "@agentclientprotocol/sdk";
 import type { ConversationControls } from "@ever-zero/core";
+import { nativeAttachment, validText, type Attached, type Attachment, type Chunk, type NativeEditorHost } from "./editor-host.js";
+export type { EditorAccess, NativeEditorHost } from "./editor-host.js";
 
 export interface EditorSession {
   readonly conversation: Pick<ConversationControls, "send">;
@@ -38,12 +40,33 @@ async function release(slot: Slot) {
 }
 
 export function connectEditor(stream: Stream, host: EditorHost) {
-  const { workspace } = host;
-  if (!isAbsolute(workspace)) throw new Error("An absolute workspace is required");
+  return connect(stream, host.workspace, false, async (_, __, signal) => {
+    const session = await host.open(signal);
+    if (session) return { session, allowed: () => session.authorized() };
+  });
+}
+
+/** Release transport resources on close. A retained native session can be resumed on a different worker. */
+export function connectNativeEditor(stream: Stream, host: NativeEditorHost) {
+  return connect(stream, host.workspace, true, nativeAttachment(host));
+}
+
+interface Setup {
+  cwd: string;
+  sessionId?: string;
+  mcpServers?: readonly unknown[];
+  additionalDirectories?: readonly string[];
+  systemPrompt?: unknown;
+  configOptions?: readonly unknown[];
+}
+
+function connect(stream: Stream, workspace: string, retained: boolean,
+  bind: (id: string, mode: Attachment, signal: AbortSignal) => Promise<Attached | undefined>) {
+  if (!validText(workspace, 4096) || !isAbsolute(workspace)) throw new Error("An absolute workspace is required");
   const sessions = new Map<string, Slot>();
   let initialized = false;
   let closed = false;
-  const opening = new Set<Promise<void>>();
+  const opening = new Map<string, { abort: AbortController; pending: Promise<void> }>();
   const lifetime = new AbortController();
   const app = new AgentApp();
   app.onRequest("initialize", ({ params }) => {
@@ -51,42 +74,65 @@ export function connectEditor(stream: Stream, host: EditorHost) {
     initialized = true;
     return {
       protocolVersion: PROTOCOL_VERSION,
-      agentCapabilities: { sessionCapabilities: { close: {} } },
+      agentCapabilities: retained ? { loadSession: true, sessionCapabilities: { close: {}, resume: {} } }
+        : { sessionCapabilities: { close: {} } },
       authMethods: [],
     };
   });
 
-  app.onRequest("session/new", async ({ params, signal }) => {
+  async function attach(mode: Attachment, params: Setup, request: AbortSignal,
+    notify?: (sessionId: string, update: Chunk) => Promise<void>) {
+    const id = mode === "new" ? randomUUID() : params.sessionId;
     if (!initialized || closed || params.cwd !== workspace || params.additionalDirectories?.length ||
-        params.mcpServers.length || params.systemPrompt || params.configOptions?.length ||
-        sessions.size + opening.size >= 16) throw RequestError.invalidParams();
+        params.mcpServers?.length || params.systemPrompt != null || params.configOptions?.length ||
+        !id || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id) ||
+        sessions.has(id) || opening.has(id) || sessions.size + opening.size >= 16) throw RequestError.invalidParams();
     let done!: () => void;
     const pending = new Promise<void>(resolve => { done = resolve; });
-    opening.add(pending);
+    const abort = new AbortController();
+    const signal = AbortSignal.any([request, lifetime.signal, abort.signal]);
+    opening.set(id, { pending, abort });
     let slot: Slot | undefined;
     try {
-      const session = await host.open(AbortSignal.any([signal, lifetime.signal]));
-      if (!session) throw RequestError.authRequired();
-      slot = { session };
-      if (await session.authorized() !== true || signal.aborted || closed) throw RequestError.authRequired();
-      const sessionId = randomUUID();
-      sessions.set(sessionId, slot);
-      return { sessionId };
+      const bound = await bind(id, mode, signal);
+      if (!bound) throw RequestError.authRequired();
+      slot = { session: bound.session };
+      for (const chunk of bound.history ?? []) {
+        if (!notify || await bound.allowed() !== true || signal.aborted) throw RequestError.authRequired();
+        await notify(id, chunk);
+      }
+      if (await bound.allowed() !== true || signal.aborted || closed) throw RequestError.authRequired();
+      sessions.set(id, slot);
+      return id;
     } catch {
       if (slot) await release(slot);
       throw RequestError.authRequired();
     } finally {
       done();
-      opening.delete(pending);
+      opening.delete(id);
     }
-  });
+  }
+
+  app.onRequest("session/new", async ({ params, signal }) =>
+    ({ sessionId: await attach("new", params, signal) }));
+  if (retained) {
+    app.onRequest("session/load", async ({ params, client, signal }) => {
+      await attach("load", params, signal,
+        (sessionId, update) => client.notify("session/update", { sessionId, update }));
+      return {};
+    });
+    app.onRequest("session/resume", async ({ params, signal }) => {
+      await attach("resume", params, signal);
+      return {};
+    });
+  }
 
   app.onRequest("session/prompt", async ({ params, client, signal }) => {
     const { sessionId, prompt } = params;
     const slot = sessions.get(sessionId);
     if (!slot || slot.active || prompt.length !== 1) throw RequestError.invalidParams();
     const part = prompt[0];
-    if (part?.type !== "text" || !part.text.trim() || Buffer.byteLength(part.text) > 8192) {
+    if (part?.type !== "text" || !validText(part.text, 8192)) {
       throw RequestError.invalidParams();
     }
     const active: Active = { abort: new AbortController() };
@@ -107,8 +153,11 @@ export function connectEditor(stream: Stream, host: EditorHost) {
         },
       });
       if (stopped() || reply.status === "cancelled") return { stopReason: "cancelled" };
-      if (reply.status !== "completed" || !reply.text || Buffer.byteLength(reply.text) > 16_384) {
-        if (reply.status === "awaiting-input") await interrupt(slot, active);
+      if (reply.status !== "completed" || !validText(reply.text, 16_384)) {
+        if (reply.status === "awaiting-input") {
+          active.receipt ??= reply.receipt;
+          await interrupt(slot, active);
+        }
         return { stopReason: "refusal" };
       }
       if (await slot.session.authorized() !== true) throw RequestError.authRequired();
@@ -129,11 +178,18 @@ export function connectEditor(stream: Stream, host: EditorHost) {
 
   app.onNotification("session/cancel", async ({ params }) => {
     const slot = sessions.get(params.sessionId);
+    opening.get(params.sessionId)?.abort.abort();
     if (slot?.active) await interrupt(slot, slot.active);
   });
   app.onRequest("session/close", async ({ params }) => {
     const slot = sessions.get(params.sessionId);
-    if (!slot) throw RequestError.invalidParams();
+    if (!initialized) throw RequestError.invalidRequest();
+    const openingSlot = opening.get(params.sessionId);
+    if (openingSlot) {
+      openingSlot.abort.abort();
+      await openingSlot.pending;
+    }
+    if (!slot) return {};
     sessions.delete(params.sessionId);
     await release(slot);
     return {};
@@ -144,7 +200,7 @@ export function connectEditor(stream: Stream, host: EditorHost) {
     lifetime.abort();
     const slots = [...sessions.values()];
     sessions.clear();
-    await Promise.all([...opening, ...slots.map(release)]);
+    await Promise.all([...Array.from(opening.values(), item => item.pending), ...slots.map(release)]);
   });
   return { close: () => connection.close(), drained };
 }

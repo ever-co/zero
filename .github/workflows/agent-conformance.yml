@@ -54,6 +54,7 @@ on:
       - "docs/specs/070-release-controls/**"
       - "docs/specs/066-conversation-channels/**"
       - "docs/specs/067-conversation-clients/**"
+      - "docs/specs/068-agent-protocols/**"
       - "packages/plugins/agent-workspace/**"
       - "docs/specs/069-agent-workspace/**"
       - "packages/plugins/agent-protocols/**"
@@ -127,6 +128,7 @@ on:
       - "docs/specs/070-release-controls/**"
       - "docs/specs/066-conversation-channels/**"
       - "docs/specs/067-conversation-clients/**"
+      - "docs/specs/068-agent-protocols/**"
       - "packages/plugins/agent-workspace/**"
       - "docs/specs/069-agent-workspace/**"
       - "packages/plugins/agent-protocols/**"
@@ -218,6 +220,9 @@ jobs:
           cargo +stable test --locked --manifest-path rust/agent/Cargo.toml --features sqlite-schedules --test schedules -- --include-ignored
           pnpm --filter @ever-zero/plugin-agent-protocols typecheck
           pnpm --filter @ever-zero/plugin-agent-protocols test
+          pnpm --filter @ever-zero/plugin-agent-protocols build
+          cargo +stable test --locked --manifest-path rust/agent/Cargo.toml --features editor --test editor
+          node --import tsx packages/plugins/agent-protocols/test/editor-interop.mjs
           pnpm --filter '@ever-zero/plugin-api-accounts...' build
           pnpm --filter @ever-zero/proto-rest test
           pnpm --filter @ever-zero/plugin-api-accounts typecheck
