@@ -23,6 +23,8 @@ pub use recap::{Exchange, HistoryRecap};
 mod route;
 mod runtime;
 pub mod sandboxes;
+#[cfg(feature = "schedules")]
+pub mod schedules;
 #[cfg(feature = "catalog")]
 pub mod selection;
 #[cfg(feature = "sqlite")]

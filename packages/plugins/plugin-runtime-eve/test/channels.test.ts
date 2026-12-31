@@ -26,6 +26,7 @@ import {
   eveChannelDescriptors,
   eveConnectionDescriptors,
   eveScheduleDescriptors,
+  parseEveConfig,
 } from "../src/index.js";
 import type {
   ChannelProviderBridge,
@@ -142,6 +143,15 @@ describe("schedules — eveScheduleDescriptors (FR-009; surfaced honestly in eve
     expect(descriptors).toHaveLength(1);
     expect(descriptors[0]?.name).toBe("nightly");
     expect(descriptors[0]?.cron).toBe("0 0 * * *");
+  });
+
+  it("preserves declared calendar zones and rejects invalid service descriptors", () => {
+    const schedule = { name: "nightly", cron: "30 2 * * *" };
+    const read = (timezone: unknown) =>
+      eveScheduleDescriptors(parseEveConfig({ schedules: [{ ...schedule, timezone }] }));
+    expect(read("America/New_York")).toEqual([{ ...schedule, timezone: "America/New_York" }]);
+    expect(read("utc")).toEqual([{ ...schedule, timezone: "UTC" }]);
+    for (const zone of ["", 0, "Mars/New_York", "+03:00"]) expect(() => read(zone)).toThrow(/timezone/);
   });
 
   it("surfaces schedules in attach/remote too (never silently dropped — CL-4)", () => {

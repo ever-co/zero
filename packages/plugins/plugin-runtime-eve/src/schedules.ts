@@ -32,7 +32,7 @@ export function eveScheduleDescriptors(config: EveConfig): readonly ScheduleDesc
   //   attach/remote ⇒ host), NOT here. Revisit if the seam ever lets the plugin fire under attach.
   const declared = config.schedules ?? [];
   const descriptors = declared.map((s) =>
-    Object.freeze({ name: s.name, cron: s.cron } satisfies ScheduleDescriptor),
+    Object.freeze({ name: s.name, cron: s.cron, ...(s.timezone ? { timezone: s.timezone } : {}) } satisfies ScheduleDescriptor),
   );
   return Object.freeze(descriptors);
 }

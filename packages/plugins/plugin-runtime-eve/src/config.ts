@@ -32,6 +32,8 @@ export interface EveScheduleConfig {
   readonly name: string;
   /** The cron expression that fires it. */
   readonly cron: string;
+  /** Calendar zone configured in the provider project. */
+  readonly timezone?: string;
 }
 
 /**
@@ -201,7 +203,17 @@ function parseSchedules(value: unknown): readonly EveScheduleConfig[] | undefine
     if (typeof cron !== "string" || cron.trim() === "") {
       throw new EveConfigError(`runtime.eve.schedules[${index}].cron must be a non-empty string.`);
     }
-    return Object.freeze({ name, cron });
+    const timezone = raw["timezone"];
+    if (timezone === undefined) return Object.freeze({ name, cron });
+    if (typeof timezone !== "string" || !timezone.trim() || timezone.length > 128 || /^[+-]/.test(timezone)) {
+      throw new EveConfigError(`runtime.eve.schedules[${index}].timezone must be a named time zone.`);
+    }
+    try {
+      const zone = new Intl.DateTimeFormat("en", { timeZone: timezone }).resolvedOptions().timeZone;
+      return Object.freeze({ name, cron, timezone: zone });
+    } catch {
+      throw new EveConfigError(`runtime.eve.schedules[${index}].timezone must be a named time zone.`);
+    }
   });
   return Object.freeze(schedules);
 }

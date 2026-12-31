@@ -38,6 +38,7 @@ on:
       - "packages/core/test/context-window.test.ts"
       - "packages/core/test/receipt-check.test.ts"
       - "docs/specs/059-agent-operations/receipt-check-v1.json"
+      - "docs/specs/059-agent-operations/cadence-v1.json"
       - "packages/plugins/runtime-native/**"
       - "packages/plugins/provider-ai-sdk/**"
       - "packages/core/src/agent/**"
@@ -105,6 +106,7 @@ on:
       - "packages/core/test/context-window.test.ts"
       - "packages/core/test/receipt-check.test.ts"
       - "docs/specs/059-agent-operations/receipt-check-v1.json"
+      - "docs/specs/059-agent-operations/cadence-v1.json"
       - "packages/plugins/runtime-native/**"
       - "packages/plugins/provider-ai-sdk/**"
       - "packages/core/src/agent/**"
@@ -199,6 +201,8 @@ jobs:
           pnpm --filter @ever-zero-example/portable-app smoke
           pnpm --filter @ever-zero/core exec vitest run test/context-window.test.ts test/receipt-check.test.ts
           pnpm --filter @ever-zero/runtime-native test
+          cargo +stable test --locked --manifest-path rust/agent/Cargo.toml --features schedules --test schedules
+          cargo +stable test --locked --manifest-path rust/agent/Cargo.toml --features sqlite-schedules --test schedules -- --include-ignored
           pnpm --filter @ever-zero/plugin-agent-protocols typecheck
           pnpm --filter @ever-zero/plugin-agent-protocols test
           pnpm --filter '@ever-zero/plugin-api-accounts...' build

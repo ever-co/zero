@@ -13,9 +13,12 @@ chat = ["catalog"]
 tokenizer = ["dep:tiktoken-rs"]
 recall = ["dep:serde_json", "dep:unicode-normalization", "dep:unicode-properties"]
 subscriptions = ["dep:serde_json"]
+schedules = ["dep:serde_json", "dep:jiff"]
+sqlite-schedules = ["schedules", "sqlite"]
 sqlite = ["dep:rusqlite", "dep:serde_json", "subscriptions"]
 
 [dependencies]
+jiff = { version = "1.1.1", default-features = false, features = ["std", "tzdb-bundle-always"], optional = true }
 tiktoken-rs = { version = "0.12.1", optional = true }
 rusqlite = { version = "0.44.0", default-features = false, features = ["bundled"], optional = true }
 serde = { version = "1.0.230", features = ["derive"] }

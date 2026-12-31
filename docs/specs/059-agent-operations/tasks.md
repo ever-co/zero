@@ -26,6 +26,12 @@
 
 - [x] T015 Compare accepted receipts across releases in both hosts. Check the same cases, an interrupted worker and a restored question on the optional service.
 
+- [x] T016 Run the same cadence cases in Rust and TypeScript. Check leap years, deployment time zones, local clock changes, invalid schedules and existing UTC definitions.
+- [x] T017 Verify leases, scope, cancellation and repeated work through both implementations. Switch workers in each direction on one SQLite database after a failed or abandoned dispatch.
+- [x] T018 Preserve declared zones in optional service descriptors and verify native provider discovery and runtime behavior.
+
+- [x] T019 Pause and resume dynamic work in both directions. Check owner isolation, an in-flight lease, permanent cancellation, revoked creator and a temporary identity outage.
+
 ## Verification boundaries
 
 - T001 covers the shared conversational contract, [private file input](./conversation-input.md), session inspection and two runtime paths. Capability checks remain mandatory for optional controls.

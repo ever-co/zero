@@ -26,7 +26,7 @@ A host choice connects application code to a package or crate. Browse the choice
 0 integrations plan host/page-cache/sqlite
 ```
 
-The host directory contains 59 choices and 83 language bindings. Use `--host typescript` or `--host rust` to see only the selected binding. The CLI reports the import path or crate, symbol, any required Rust feature and setup guidance. A plan for an unavailable language or an incompatible `--local` request fails. An ID starting with `host/` never runs an installer. Add the selected dependency to the application, configure its binding and supply any live permissions in the host.
+The host directory contains 61 choices and 87 language bindings. Use `--host typescript` or `--host rust` to see only the selected binding. The CLI reports the import path or crate, symbol, any required Rust feature and setup guidance. A plan for an unavailable language or an incompatible `--local` request fails. An ID starting with `host/` never runs an installer. Add the selected dependency to the application, configure its binding and supply any live permissions in the host.
 
 | Task | Starting point | What to check |
 |---|---|---|

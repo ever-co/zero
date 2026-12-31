@@ -54,7 +54,7 @@ export { nativeCadence, type NativeCadence } from "./cadence.js";
 export { sqliteScheduleProvider, withNativeSchedules } from "./scheduler.js";
 export type {
   NativeSchedule, ScheduleEntry, ScheduleDelivery, TickResult, NativeScheduleFacet, NativeScheduler,
-  SchedulerOptions,
+  SchedulerOptions, ScheduleAuthority, ManagedScheduleFacet, ManagedScheduler,
 } from "./scheduler.js";
 
 // --- Reused from @ever-zero/core (re-exported for hosts/tests; logic lives in core, never duplicated) ---
