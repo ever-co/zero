@@ -19,3 +19,7 @@
 
 - [x] T014 Run [ranked catalog searches](./catalog.md) in both native hosts with the same names, denied entries, qualified queries, command corrections, limits and byte ceilings. Verify that only returned entries become callable.
 - [x] T015 Exercise a scoped Rust tool loop on a real reservation, including authorization after validation, approval, cancellation during a grant, replay, model routing, step changes and summary windows. Check the default Rust build without catalog dependencies.
+
+- [x] T016 Add [private selection inputs](./selection.md) to both native hosts. Test bounded data, isolation, races, failed loaders and revision changes.
+- [x] T017 Verify that fresh catalog grants and callbacks govern real turns on hits in both languages.
+- [x] T018 Exchange data and catalog snapshots in both directions across fresh SQLite workers.

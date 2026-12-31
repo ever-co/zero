@@ -135,13 +135,16 @@ fn text(s: &str, max: usize) -> bool {
     !s.trim().is_empty() && s.encode_utf16().count() <= max
 }
 
+pub(crate) fn qualified(name: &str) -> bool {
+    name.split_once('.')
+        .is_some_and(|(ns, local)| segment(ns) && segment(local))
+}
+
 fn valid(entries: &[Entry]) -> bool {
     let mut names = BTreeSet::new();
     entries.len() <= 128
         && entries.iter().all(|e| {
-            e.name
-                .split_once('.')
-                .is_some_and(|(ns, local)| segment(ns) && segment(local))
+            qualified(&e.name)
                 && names.insert(&e.name)
                 && text(&e.usage, 384)
                 && (e.description.is_empty() || text(&e.description, 384))

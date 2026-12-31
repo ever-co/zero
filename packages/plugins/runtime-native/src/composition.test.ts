@@ -1,5 +1,8 @@
 /** 063 FR-001–005. A catalog belongs to one admitted conversation turn. */
 import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
+import { sqliteRecords } from "./records.js";
+import { createSelectionCache } from "./selection.js";
 import { describe, expect, it, vi } from "vitest";
 import { makeOutput, type GenOpts, type ToolSet } from "@ever-zero/core";
 import {
@@ -358,4 +361,34 @@ it("withholds even an authorized name unless it fits in the search response", as
     expect(run).toHaveBeenCalledTimes(1);
   });
   expect((await (await sessions.openSession(handle)).conversation.send("lookup")).status).toBe("completed");
+});
+
+it("reuses inventory across turns while callbacks and authorization stay live", async () => {
+  const db = new DatabaseSync(":memory:");
+  try {
+    const cache = createSelectionCache(sqliteRecords(db, "guest"), "test");
+    const lookup = vi.fn(() => ["public.lookup"]);
+    const executed = vi.fn();
+    let turn = 0;
+    const { sessions } = launch({
+      async select(ctx) {
+        const generation = ++turn;
+        const tools = [entry("public", () => { executed(generation); return generation; }), entry("other", executed)];
+        return { catalog: await cache.catalog(ctx, { name: "desk", revision: "1", lifetime: "session" }, tools, lookup) };
+      },
+      authorize(_ctx, grant) { return grant.kind === "discover" ? turn !== 4 : turn <= 2; },
+    }, async tools => {
+      const hits = await tools.catalog_search!.execute!(topic);
+      expect(hits).toMatchObject({ ok: true, data: turn === 4 ? [] : [{ name: "public.lookup" }] });
+      const result = await tools.catalog_call!.execute!(invocation);
+      if (turn <= 2) expect(result).toEqual({ ok: true, data: turn });
+      else expect(result).toMatchObject({ ok: false });
+    });
+    const { conversation } = await sessions.openSession(handle);
+    for (const key of ["a","b","c","d"]) {
+      expect((await conversation.send("lookup", { idempotencyKey: key })).status).toBe("completed");
+    }
+    expect(lookup).toHaveBeenCalledOnce();
+    expect(executed.mock.calls).toEqual([[1], [2]]);
+  } finally { db.close(); }
 });

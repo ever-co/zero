@@ -224,7 +224,7 @@ jobs:
           pnpm --filter @ever-zero/plugin-agent-workspace test
           cargo +stable test --locked --all-features --manifest-path rust/agent/Cargo.toml --test workspace -- --ignored
           cargo +stable test --locked --all-features --manifest-path rust/agent/Cargo.toml --test tasks -- --ignored
-          cargo +stable test --locked --all-features --manifest-path rust/agent/Cargo.toml --test sandboxes --test records -- --ignored
+          cargo +stable test --locked --all-features --manifest-path rust/agent/Cargo.toml --test sandboxes --test records --test selection -- --ignored
           cargo +stable test --locked --all-features --manifest-path rust/agent/Cargo.toml --test shared_sessions -- --include-ignored
           pnpm --filter @ever-zero/plugin-conversation-channel build
           pnpm --filter @ever-zero/plugin-conversation-channel typecheck

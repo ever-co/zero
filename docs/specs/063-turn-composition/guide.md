@@ -59,3 +59,7 @@ Observers receive no prompt, input, result or caller identity. Use the provider'
 [Requirements](./spec.md) · [Acceptance tasks](./tasks.md)
 
 Call `catalog_search` with a keyword like `lookup` or the qualified name of a reviewed tool. If the query starts with the separate word `catalog_search` or `catalog_call`, the tool returns `catalog_command`. The command does not search for you again or reveal any tool. Resubmit only the relevant keywords within the remaining operation budget.
+
+## Keep a session inventory
+
+When resolving a remote registry is expensive, [cache the read-only input](./selection.md) to selection in private storage. Both native hosts can reopen the same inventory and still require live grants before discovery and execution.

@@ -30,3 +30,7 @@ Use this composition mechanism for reviewed, read-only tools or tools that enfor
 ## Discovery in both hosts
 
 The [catalog contract](./catalog.md) defines ranking, authorization, byte ceilings and the optional native Rust tool loop.
+
+## Optional private selection inputs
+
+[Private selection inputs](./selection.md) cover scoped reads (FR-018), portable data (FR-019), conditional publication (FR-020), live catalog authority (FR-021) and cross-host reuse (FR-022).

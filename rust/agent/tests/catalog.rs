@@ -394,3 +394,112 @@ fn require_unambiguous_admission_and_model_support() {
         Err(Error::Rejected)
     ));
 }
+
+/// The cached inventory supplies names only. Both authorization checks still run.
+#[cfg(feature = "sqlite")]
+#[test]
+fn refreshes_callbacks_and_revokes_grants_without_an_inventory_read() {
+    use ever_zero_agent::{
+        records::SqliteRecords,
+        selection::{Lifetime, SelectionCache, SelectionKey},
+    };
+    use rusqlite::Connection;
+    struct Current {
+        selected: Arc<AtomicUsize>,
+        fetched: Arc<AtomicUsize>,
+        called: Arc<AtomicUsize>,
+        cache: SelectionCache<SqliteRecords>,
+    }
+    impl Policy for Current {
+        fn select(&self, caller: Caller<'_>) -> Result<Vec<Entry>, GenerationFailed> {
+            let turn = self.selected.fetch_add(1, Ordering::SeqCst) + 1;
+            let called = self.called.clone();
+            let entries = vec![
+                Entry {
+                    name: "atlas.map".into(),
+                    description: "map".into(),
+                    usage: "Supply a code".into(),
+                    validate: Box::new(|_| Ok(json!({"code":11}))),
+                    execute: Box::new(move |_| {
+                        called.fetch_add(1, Ordering::SeqCst);
+                        Ok(json!(turn))
+                    }),
+                },
+                Entry {
+                    name: "atlas.mapping".into(),
+                    description: "map".into(),
+                    usage: "Other".into(),
+                    validate: Box::new(|_| panic!("excluded")),
+                    execute: Box::new(|_| panic!("excluded")),
+                },
+            ];
+            self.cache.catalog(
+                caller,
+                SelectionKey {
+                    name: "desk",
+                    revision: "1",
+                    lifetime: Lifetime::Session,
+                },
+                entries,
+                |_| {
+                    self.fetched.fetch_add(1, Ordering::SeqCst);
+                    Ok(vec!["atlas.map".into()])
+                },
+            )
+        }
+        fn authorize(&self, _: Caller<'_>, grant: Grant<'_>) -> bool {
+            let turn = self.selected.load(Ordering::SeqCst);
+            match grant {
+                Grant::Discover(_) => turn != 4,
+                Grant::Invoke(_, input) => {
+                    assert_eq!(input, &json!({"code":11}));
+                    turn <= 2
+                }
+            }
+        }
+    }
+    let selected = Arc::new(AtomicUsize::new(0));
+    let fetched = Arc::new(AtomicUsize::new(0));
+    let called = Arc::new(AtomicUsize::new(0));
+    let policy = Current {
+        selected: selected.clone(),
+        fetched: fetched.clone(),
+        called: called.clone(),
+        cache: SelectionCache::new(
+            SqliteRecords::new(Connection::open_in_memory().unwrap(), "inputs").unwrap(),
+            "blue",
+        )
+        .unwrap(),
+    };
+    let agent = CatalogAgent(move |step: Step<'_>| {
+        let turn = selected.load(Ordering::SeqCst);
+        Ok(match step.index {
+            0 => lookup(),
+            1 => {
+                let hits = last(&step)["data"].as_array().unwrap();
+                assert_eq!(hits.len(), usize::from(turn != 4));
+                invoke("atlas.map")
+            }
+            2 => {
+                assert_eq!(last(&step)["ok"], turn <= 2);
+                if turn <= 2 {
+                    assert_eq!(last(&step)["data"], turn);
+                }
+                done()
+            }
+            _ => panic!(),
+        })
+    });
+    let runtime = Runtime::new(agent, MemoryStore::default())
+        .with_catalog(Binding::new(policy))
+        .unwrap();
+    runtime.open(&owner(), "s").unwrap();
+    for key in ["a", "b", "c", "d"] {
+        assert_eq!(
+            runtime.send(&owner(), "s", "lookup", key).unwrap().status,
+            Status::Completed
+        );
+    }
+    assert_eq!(fetched.load(Ordering::SeqCst), 1);
+    assert_eq!(called.load(Ordering::SeqCst), 2);
+}
