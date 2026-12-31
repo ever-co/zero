@@ -2,21 +2,22 @@
  * Swappability & seam-resolution conformance (contracts/conformance.md §D).
  * @ever-zero/core · packages/core/test/swappability.test.ts
  *
- * D2s: two different fake AgentProviders (hosted-style → local-style) both pass A1–A5 and the
- * surrounding orchestration (resolve → ground → generate → validate → project, stubbed) is
- * behaviourally identical across the swap — only the resolved token differs (FR-015; §75.3).
+ * D2s: contracts.test.ts runs A1–A5 for both fakes. Here the caller sends the
+ * same grounded request to both and validates both responses (FR-015).
  * D3s: each seam is referenced by typed token, never a vendor identity on the request path.
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 
 import {
   AgentProviderRef,
   GroundingProviderRef,
   DecodeBackendRef,
   isPlanNode,
+  isSchemaSuccess,
+  validate,
 } from "../src/index.js";
-import type { AgentProvider, Output } from "../src/index.js";
+import type { AgentProvider } from "../src/index.js";
 import { makeFakeAgent, makeFakeGrounding } from "./fakes.js";
 
 /**
@@ -24,11 +25,24 @@ import { makeFakeAgent, makeFakeGrounding } from "./fakes.js";
  * generate, then assert the result is a structured Output. It NEVER reads a vendor identity —
  * only the typed `AgentProvider` surface (D3s).
  */
-async function orchestrate(agent: AgentProvider): Promise<Output> {
+async function orchestrate(agent: AgentProvider) {
   const grounding = makeFakeGrounding();
   const refs = await grounding.retrieve("conformance");
-  const output = await agent.generate({ intent: { kind: "probe" }, grounding: refs });
-  return output;
+  const generate = vi.spyOn(agent, "generate");
+  const output = await agent.generate(
+    { intent: { kind: "probe" }, grounding: refs },
+    { model: "test/probe", seed: 42 },
+  );
+  expect(isPlanNode(output.plan)).toBe(true);
+  expect(isSchemaSuccess(await validate(output.schema, output.plan))).toBe(true);
+  expect(generate).toHaveBeenCalledExactlyOnceWith(
+    { intent: { kind: "probe" }, grounding: [expect.objectContaining({ id: "fact-1" })] },
+    { model: "test/probe", seed: 42 },
+  );
+  return {
+    request: new TextEncoder().encode(JSON.stringify(generate.mock.calls[0])),
+    plan: output.plan,
+  };
 }
 
 describe("Seam swappability (§D)", () => {
@@ -40,14 +54,12 @@ describe("Seam swappability (§D)", () => {
     expect(ids.size).toBe(3);
   });
 
-  it("D2s: swapping the AgentProvider keeps orchestration behaviourally identical", async () => {
+  it("D2s: swapping the AgentProvider preserves the request bytes and each response", async () => {
     const hostedOut = await orchestrate(makeFakeAgent("hosted"));
     const localOut = await orchestrate(makeFakeAgent("local"));
-    // Both paths converge on a structured Output of the same KIND — only content differs.
-    expect(isPlanNode(hostedOut.plan)).toBe(true);
-    expect(isPlanNode(localOut.plan)).toBe(true);
+    expect(hostedOut.request).toEqual(localOut.request);
     expect(hostedOut.plan.type).toBe(localOut.plan.type);
-    expect(typeof hostedOut.schema).toBe("object");
-    expect(typeof localOut.schema).toBe("object");
+    expect(hostedOut.plan.props).toEqual({ label: "hosted" });
+    expect(localOut.plan.props).toEqual({ label: "local" });
   });
 });
