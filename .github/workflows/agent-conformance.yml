@@ -39,6 +39,7 @@ on:
       - "packages/core/test/receipt-check.test.ts"
       - "docs/specs/059-agent-operations/receipt-check-v1.json"
       - "docs/specs/059-agent-operations/cadence-v1.json"
+      - "docs/specs/059-agent-operations/session-events.md"
       - "packages/plugins/runtime-native/**"
       - "packages/plugins/provider-ai-sdk/**"
       - "packages/core/src/agent/**"
@@ -109,6 +110,7 @@ on:
       - "packages/core/test/receipt-check.test.ts"
       - "docs/specs/059-agent-operations/receipt-check-v1.json"
       - "docs/specs/059-agent-operations/cadence-v1.json"
+      - "docs/specs/059-agent-operations/session-events.md"
       - "packages/plugins/runtime-native/**"
       - "packages/plugins/provider-ai-sdk/**"
       - "packages/core/src/agent/**"
@@ -244,6 +246,7 @@ jobs:
           cargo +stable test --locked --all-features --manifest-path rust/agent/Cargo.toml --test tasks -- --ignored
           cargo +stable test --locked --all-features --manifest-path rust/agent/Cargo.toml --test sandboxes --test records --test selection -- --ignored
           cargo +stable test --locked --all-features --manifest-path rust/agent/Cargo.toml --test shared_sessions -- --include-ignored
+          cargo +stable test --locked --all-features --manifest-path rust/agent/Cargo.toml --test events -- --include-ignored
           pnpm --filter @ever-zero/plugin-conversation-channel build
           pnpm --filter @ever-zero/plugin-conversation-channel typecheck
           pnpm --filter @ever-zero/plugin-conversation-channel test

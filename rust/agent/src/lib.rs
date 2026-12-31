@@ -10,6 +10,7 @@ pub mod channel_documents;
 pub mod chat;
 pub mod controls;
 pub mod evaluations;
+pub mod events;
 mod files;
 mod interaction;
 #[cfg(feature = "catalog")]

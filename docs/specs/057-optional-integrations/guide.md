@@ -26,7 +26,7 @@ A host choice connects application code to a package or crate. Browse the choice
 0 integrations plan host/page-cache/sqlite
 ```
 
-The host directory contains 68 choices and 98 language bindings. Use `--host typescript` or `--host rust` to see only the selected binding. The CLI reports the import path or crate, symbol, any required Rust feature and setup guidance. A plan for an unavailable language or an incompatible `--local` request fails. An ID starting with `host/` never runs an installer. Add the selected dependency to the application, configure its binding and supply any live permissions in the host.
+The host directory contains 71 choices and 104 language bindings. Use `--host typescript` or `--host rust` to see only the selected binding. The CLI reports the import path or crate, symbol, any required Rust feature and setup guidance. A plan for an unavailable language or an incompatible `--local` request fails. An ID starting with `host/` never runs an installer. Add the selected dependency to the application, configure its binding and supply any live permissions in the host.
 
 | Task | Starting point | What to check |
 |---|---|---|
@@ -34,6 +34,7 @@ The host directory contains 68 choices and 98 language bindings. Use `--host typ
 | Continue a conversation in either native host | `host/session/shared-sqlite` | Use a [private journal](../062-rust-agent/shared-sessions.md) on one machine. Choose the same identity and approval policy in both applications. |
 | Reuse a tool package | `host/tools/mounts` | [Mount reviewed tools](../063-turn-composition/mounts.md) with a separate namespace and permission check for each instance. |
 | Dispatch scheduled work | `host/schedule/sqlite`, `host/schedule/route`, `host/queue/sqlite` | [Exchange scheduled jobs](../061-portable-queues/mixed-workers.md) across hosts. A [managed timer](../061-portable-queues/scheduled-providers.md) needs its own credential and verified consumer. |
+| Subscribe to a private conversation | `host/session/journal`, `host/session/event-source`, `host/session/hooks` | [Deliver committed events](../059-agent-operations/session-events.md) with a checkpoint per subscriber and an idempotent destination. |
 | Reuse an inventory | `host/session/selection`, `host/records/sqlite`, `host/records/memory` | [Reuse private selection inputs](../063-turn-composition/selection.md) across turns or workers. Refresh permissions on each operation. |
 | Keep private notes | `host/memory/sqlite`, `host/memory/redis`, `host/memory/blob` | Select a scoped read-write store. Use `host/memory/custom` to supply a driver. |
 | Find earlier evidence | `host/recall/lexical`, `host/recall/hindsight`, `host/recall/mem0`, `host/recall/supermemory` | [Read-only retrieval](../064-scoped-recall/providers.md) requires current grants. For remote search Rust delegates HTTPS to the host. |

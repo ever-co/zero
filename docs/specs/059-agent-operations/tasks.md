@@ -32,6 +32,10 @@
 
 - [x] T019 Pause and resume dynamic work in both directions. Check owner isolation, an in-flight lease, permanent cancellation, revoked creator and a temporary identity outage.
 
+- [x] T020 Capture [committed events](./session-events.md) in both native hosts. Cover conflicting writes, duplicate submissions, rollback, approvals, coalesced progress, pruning, expiry and close. A plain writer must not create holes.
+- [x] T021 Poll independent named hooks with current grants, durable cursors and a stable delivery key. Check failure, retry, lease takeover, late acknowledgement and revocation without changing a conversation.
+- [x] T022 Alternate TypeScript and Rust writers and consumers across real process exits on one database. Exercise a pending approval and an interrupted handler. Verify scoped isolation and no retained message content in the feed.
+
 ## Verification boundaries
 
 - T001 covers the shared conversational contract, [private file input](./conversation-input.md), session inspection and two runtime paths. Capability checks remain mandatory for optional controls.

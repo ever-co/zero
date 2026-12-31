@@ -92,7 +92,7 @@ impl Scope {
         &self.principal
     }
 
-    fn key(&self, session: &str) -> Result<[u8; 32], Error> {
+    pub(crate) fn key(&self, session: &str) -> Result<[u8; 32], Error> {
         checked(session, 256)?;
         let mut hash = Sha256::new();
         for field in [

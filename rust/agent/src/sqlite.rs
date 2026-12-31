@@ -1,5 +1,6 @@
 //! Optional SQLite session adapter. No transaction spans a model callback.
 use crate::{Error, SessionRecord, SessionStore};
+mod events;
 mod shared;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 use std::path::Path;
@@ -9,6 +10,7 @@ use std::time::Duration;
 pub struct SqliteStore {
     db: Mutex<Connection>,
     shared: bool,
+    journaled: bool,
 }
 
 impl SqliteStore {
@@ -55,6 +57,14 @@ impl SqliteStore {
         Ok(store)
     }
 
+    /// Enrol newly created sessions in a private event journal shared by native hosts.
+    pub fn open_journaled(path: impl AsRef<Path>) -> Result<Self, Error> {
+        let mut store = Self::open_shared(path)?;
+        events::prepare(store.db.get_mut().map_err(|_| Error::Storage)?)?;
+        store.journaled = true;
+        Ok(store)
+    }
+
     /// Open a host-owned private file. The SQLite schema is specific to this
     /// adapter. The shared contract defines observable outcomes.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, Error> {
@@ -82,6 +92,7 @@ impl SqliteStore {
         Ok(Self {
             db: Mutex::new(db),
             shared: false,
+            journaled: false,
         })
     }
 }
@@ -89,21 +100,23 @@ impl SqliteStore {
 impl SessionStore for SqliteStore {
     fn load(&self, key: &[u8; 32]) -> Result<Option<SessionRecord>, Error> {
         let db = self.db.lock().map_err(|_| Error::Storage)?;
+        let sql = if self.journaled {
+            "SELECT revision,record FROM ever_zero_agent_sessions_v1 s WHERE key=?1 AND EXISTS
+               (SELECT 1 FROM zero_session_heads_v1 h WHERE h.key=s.key AND h.revision=s.revision)"
+        } else {
+            "SELECT revision, record FROM ever_zero_agent_sessions_v1 WHERE key = ?1"
+        };
         let result = db
-            .query_row(
-                "SELECT revision, record FROM ever_zero_agent_sessions_v1 WHERE key = ?1",
-                [key.as_slice()],
-                |row| {
-                    let bytes = row
-                        .get_ref(1)?
-                        .as_blob()
-                        .map_err(|_| rusqlite::Error::InvalidQuery)?;
-                    if self.shared && bytes.len() > shared::MAX_BYTES {
-                        return Err(rusqlite::Error::InvalidQuery);
-                    }
-                    Ok((row.get::<_, i64>(0)?, bytes.to_vec()))
-                },
-            )
+            .query_row(sql, [key.as_slice()], |row| {
+                let bytes = row
+                    .get_ref(1)?
+                    .as_blob()
+                    .map_err(|_| rusqlite::Error::InvalidQuery)?;
+                if self.shared && bytes.len() > shared::MAX_BYTES {
+                    return Err(rusqlite::Error::InvalidQuery);
+                }
+                Ok((row.get::<_, i64>(0)?, bytes.to_vec()))
+            })
             .optional()
             .map_err(|_| Error::Storage)?;
         let Some((revision, bytes)) = result else {
@@ -140,21 +153,43 @@ impl SessionStore for SqliteStore {
         if self.shared && bytes.len() > shared::MAX_BYTES {
             return Err(Error::Storage);
         }
-        let db = self.db.lock().map_err(|_| Error::Storage)?;
-        let changed = if expected == 0 {
-            db.execute(
-                "INSERT INTO ever_zero_agent_sessions_v1 (key, revision, record)
-                 VALUES (?1, ?2, ?3) ON CONFLICT(key) DO NOTHING",
-                params![key.as_slice(), revision, bytes],
-            )
-        } else {
-            db.execute(
-                "UPDATE ever_zero_agent_sessions_v1 SET revision = ?2, record = ?3
-                 WHERE key = ?1 AND revision = ?4",
-                params![key.as_slice(), revision, bytes, expected],
-            )
+        let mut db = self.db.lock().map_err(|_| Error::Storage)?;
+        if self.journaled {
+            let tx = db
+                .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+                .map_err(|_| Error::Storage)?;
+            if !events::advance(&tx, key, expected, revision, next)?
+                || !write_record(&tx, key, expected, revision, &bytes)?
+            {
+                return Ok(false);
+            }
+            tx.commit().map_err(|_| Error::Storage)?;
+            return Ok(true);
         }
-        .map_err(|_| Error::Storage)?;
-        Ok(changed == 1)
+        write_record(&db, key, expected, revision, &bytes)
     }
+}
+
+fn write_record(
+    db: &Connection,
+    key: &[u8; 32],
+    expected: i64,
+    revision: i64,
+    bytes: &[u8],
+) -> Result<bool, Error> {
+    let changed = if expected == 0 {
+        db.execute(
+            "INSERT INTO ever_zero_agent_sessions_v1 (key, revision, record)
+                 VALUES (?1, ?2, ?3) ON CONFLICT(key) DO NOTHING",
+            params![key.as_slice(), revision, bytes],
+        )
+    } else {
+        db.execute(
+            "UPDATE ever_zero_agent_sessions_v1 SET revision = ?2, record = ?3
+                 WHERE key = ?1 AND revision = ?4",
+            params![key.as_slice(), revision, bytes, expected],
+        )
+    }
+    .map_err(|_| Error::Storage)?;
+    Ok(changed == 1)
 }

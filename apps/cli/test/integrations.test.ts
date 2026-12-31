@@ -100,7 +100,14 @@ it("checks provider inventory without activating unreviewed content or exposing 
 it("keeps all host plans separate from project installers and service setup", async () => {
   const launch = vi.fn(async () => 0);
   const items = listHostProviders();
-  expect(items).toHaveLength(68);
+  expect(items).toHaveLength(71);
+  expect(listHostProviders("session/journal", { local: true })[0]?.bindings).toMatchObject([
+    { symbol: "journaledSqliteSessionStore" }, { symbol: "SqliteStore::open_journaled", feature: "sqlite" },
+  ]);
+  expect(listHostProviders("session/event-source", { host: "rust" })[0]?.kind).toBe("interface");
+  expect(listHostProviders("session/hooks")[0]?.bindings).toMatchObject([
+    { symbol: "bindSessionHook" }, { symbol: "events::SessionHook::poll" },
+  ]);
   expect(listHostProviders("tools/mounts", { local: true })[0]?.bindings).toEqual([
     { host: "typescript", module: "@ever-zero/runtime-native", symbol: "mountToolExtensions" },
     { host: "rust", module: "ever-zero-agent", feature: "catalog", symbol: "mounts::MountedPolicy::new" },

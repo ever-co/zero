@@ -47,3 +47,7 @@ Before admitting a second host, drain older writers, take and validate a [backup
 ## Release tests
 
 Run the native package tests and the Rust `shared_sessions` integration test, including its ignored cross-process scenarios with Node available. The [handoff fixture](./shared-sessions-v1.json) contains synthetic messages only. The worker must read records actually written by the opposite host, retain IDs through recovery and produce new commits that the first worker can read. A test that translates both records inside one process cannot establish this property.
+
+## Optional event history
+
+Choose [journaled sessions](../059-agent-operations/session-events.md) at creation to retain committed transitions and process them from either host. Deploy journal-aware writers for that session. Existing ordinary sessions keep using the shared store without event history.

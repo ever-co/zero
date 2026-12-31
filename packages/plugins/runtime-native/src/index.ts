@@ -39,7 +39,12 @@ export { createSelectionCache, selectionPrefix, type SelectionKey, type Selectio
 export { memorySessionStore, sqliteSessionStore, type SqliteSessionStore } from "./session-store.js";
 export type { Exchange, HistoryRecap, ContextInput } from "./history.js";
 export type { NativeSteering } from "./steering.js";
-export { sharedSqliteSessionStore } from "./shared-sessions.js";
+export { bindSessionHook, type HookResult, type SessionHook } from "./session-hooks.js";
+export { sharedSqliteSessionStore, journaledSqliteSessionStore } from "./shared-sessions.js";
+export {
+  sessionEventKinds, type JournaledSessionStore, type SessionEvent, type SessionEventKind,
+  type SessionEventPage, type SessionEventSource,
+} from "./session-events.js";
 export type { NativeSessionStore, NativeTurn, SessionRecord, StoredTurn, SessionFingerprints } from "./session-store.js";
 export type {
   NativeConversation, NativeSession, NativeSessionScope, NativeSessionOptions, NativeSessionRuntime,
