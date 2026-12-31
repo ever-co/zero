@@ -1,8 +1,9 @@
 import { once } from "node:events";
 import { createServer, type IncomingMessage } from "node:http";
+import { writeNodeResponse } from "@ever-zero/runtime/node";
 import { application, reply } from "./app.js";
 
-async function dispatch(input: IncomingMessage, origin: string, app: ReturnType<typeof application>) {
+async function dispatch(input: IncomingMessage, origin: string, app: ReturnType<typeof application>, signal: AbortSignal) {
   const { method, url } = input;
   if (input.headersDistinct.host?.length !== 1 || input.headers.host !== new URL(origin).host ||
     !url || !url.startsWith("/") || url.startsWith("//") || url.includes("\\") ||
@@ -25,7 +26,7 @@ async function dispatch(input: IncomingMessage, origin: string, app: ReturnType<
     }
   }
   const body = method === "POST" ? Buffer.concat(chunks) : undefined;
-  return app.handle(new Request(origin + url, { method, headers, body }));
+  return app.handle(new Request(origin + url, { method, headers, body, signal }));
 }
 
 export async function listen(port = 0) {
@@ -39,15 +40,16 @@ export async function listen(port = 0) {
 
   server.on("request", async (input, output) => {
     try {
-      const result = await dispatch(input, origin, app);
-      const body = Buffer.from(await result.arrayBuffer());
-      result.headers.append("content-security-policy",
-        "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
-      result.headers.set("x-content-type-options", "nosniff");
-      result.headers.set("referrer-policy", "same-origin");
-      output.writeHead(result.status, Object.fromEntries(result.headers));
-      output.end(input.method === "HEAD" ? undefined : body);
+      await writeNodeResponse(output, async signal => {
+        const result = await dispatch(input, origin, app, signal);
+        result.headers.append("content-security-policy",
+          "default-src 'none'; style-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+        result.headers.set("x-content-type-options", "nosniff");
+        result.headers.set("referrer-policy", "same-origin");
+        return result;
+      });
     } catch {
+      if (output.headersSent || output.destroyed) return;
       output.writeHead(500, { "cache-control": "private, no-store" }).end("Guide unavailable");
     }
   });

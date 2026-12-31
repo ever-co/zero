@@ -17,7 +17,7 @@ Accept up to sixteen additional sections with one heading of up to 256 UTF-8 byt
 ## Acceptance
 
 - T013. Compare both hosts against the same navigation, section and failure output. Check public path admission and static export. Read through the first article before producing a delayed section. Exercise cancellation, failure, method and credential boundaries.
-- T014. Check navigation and delayed sections in a browser with scripts disabled. Verify full delivery through a real deployment adapter with streaming enabled before promising first-byte timing.
+- T014. Check navigation and delayed sections in a browser with scripts disabled. Run the same check through the [packaged Node application](./http-stream.md#fr-025-package-a-dynamic-application). Verify buffering separately before promising first-byte timing.
 
 ## Host integration
 
@@ -36,4 +36,4 @@ return app.handleProgressive(request, async signal => {
 
 Create a new source for each response. Never share a cursor between users. Return `undefined` when done. A failed read renders fixed error copy. Always pass the signal into any slow operation.
 
-In Rust, `handle_progressive(&request, actor, sections)` takes an iterator of `Result<PageSection, DocumentError>`. Write each item of the response body as a separate UTF-8 chunk. Stop polling and drop the body when the connection closes. A blocking reader belongs on a worker with a deadline. See [the executable example](https://github.com/ever-co/zero/blob/34295e1af1d268a2172073f7ebbb387138c92ec3/rust/web/tests/rendered.rs). Neither host promises how long a proxy or browser will buffer a chunk.
+In Rust, `handle_progressive(&request, actor, sections)` takes an iterator of `Result<PageSection, DocumentError>`. Write each item of the response body as a separate UTF-8 chunk. Stop polling and drop the body when the connection closes. A blocking reader belongs on a worker with a deadline. See [the executable example](https://github.com/ever-co/zero/blob/34295e1af1d268a2172073f7ebbb387138c92ec3/rust/web/tests/rendered.rs). The [HTTP adapters](./http-stream.md) let Node and Rust stream through an accepted connection. Check buffering separately at every intermediary.

@@ -30,8 +30,13 @@
 - [ ] T012 Verify cache hits, credential bypass, preview routing and purge propagation on two isolated live deployments.
 
 - [x] T013 Verify [navigation and progressive delivery](./progressive.md) on both hosts.
-- [ ] T014 Verify a script-free browser and an isolated streaming deployment.
+- [x] T014 Verify a script-free browser and an isolated streaming deployment with the packaged Node server on loopback.
 
 - [x] T015 Check immutable asset URLs, validators, methods, byte limits, image markup and font preloads with shared TypeScript and Rust fixtures.
 - [x] T016 Stage the same image and font bytes with both static publishers. Check local image policy and two replaceable transformation providers without a remote account.
 - [ ] T017 Verify deployed caching, browser font use, responsive image selection and remote optimization on isolated targets.
+
+- [x] T018 Implement [HTTP stream delivery](./http-stream.md) in both hosts. Verify backpressure, late failure, disconnect, request cancellation and the async section contract.
+- [x] T019 Run both HTTP adapters in isolated processes with Chromium scripts disabled. Prove the document is visible before a second request releases the source.
+
+- [x] T020 Build and run an opt-in standalone Node application. Check the trusted build setting, routing, failure handling and script-free streaming through the packaged server.

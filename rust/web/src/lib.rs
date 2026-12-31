@@ -11,6 +11,8 @@ pub mod changes;
 #[cfg(feature = "conversation")]
 pub mod conversation;
 pub mod forms;
+#[cfg(feature = "http1")]
+pub mod http1;
 #[cfg(feature = "sqlite")]
 pub mod ledger;
 #[cfg(feature = "page")]

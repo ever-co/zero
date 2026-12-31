@@ -11,6 +11,6 @@ ever-zero-web = { path = "../../web", features = ["conversation"] }
 ever-zero-agent = { path = "../../agent" }
 http = "1.6.0"
 serde = { version = "1.0.230", features = ["derive"] }
-serde_json = "1.0.157"
+serde_json = "1.0.158"
 tiny_http = "0.12.2"
 uuid = { version = "1.30.0", features = ["v4"] }

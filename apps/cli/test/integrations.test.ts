@@ -87,7 +87,7 @@ it("checks provider inventory without activating unreviewed content or exposing 
 it("keeps all host plans separate from project installers and service setup", async () => {
   const launch = vi.fn(async () => 0);
   const items = listHostProviders();
-  expect(items).toHaveLength(43);
+  expect(items).toHaveLength(44);
   expect(new Set(items.map(item => item.id)).size).toBe(items.length);
   for (const item of items) {
     expect(item.id).toMatch(/^host\/[a-z-]+\/[a-z0-9-]+$/);
@@ -110,6 +110,12 @@ it("narrows concrete and application-supplied bindings without widening capabili
   expect(local.every(p => p.kind === "adapter" && p.access === "local" &&
     p.bindings.every(b => b.host === "rust"))).toBe(true);
   expect(local.map(p => p.id)).toContain("host/recall/lexical");
+  expect(listHostProviders("web/http1", { local: true })).toMatchObject([{
+    id: "host/web/http1", bindings: [
+      { host: "typescript", module: "@ever-zero/runtime/node", symbol: "writeNodeResponse" },
+      { host: "rust", module: "ever-zero-web", feature: "http1", symbol: "http1::serve_http1" },
+    ],
+  }]);
   expect(listHostProviders("session/shared-sqlite", { local: true })).toMatchObject([{
     id: "host/session/shared-sqlite", bindings: [
       { host: "typescript", module: "@ever-zero/runtime-native", symbol: "sharedSqliteSessionStore" },

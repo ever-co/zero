@@ -77,3 +77,5 @@ Enable `page` for [conditional public page publication](../../docs/specs/058-por
 Use `DocumentApplication::with_navigation` after installing the site to validate public links for dynamic and static HTML. Use `handle_progressive` to send delayed sections after the main article. The [delivery contract](../../docs/specs/058-portable-web/progressive.md) defines the limits, cache policy and cancellation model.
 
 Use `assets::AssetCatalog` with the `page` feature to build immutable public image and font addresses. Call `DocumentApplication::handle_with_assets` to route binary responses before document loading. See [public media](../../docs/specs/058-portable-web/assets.md) for conditional delivery, static export and responsive image markup.
+
+Use the optional `stream` feature for `DocumentApplication::handle_stream`. Its response implements `http_body::Body` with at most one pending section. For an accepted Tokio socket, enable `http1` and call `http1::serve_http1`. See [HTTP streaming](../../docs/specs/058-portable-web/http-stream.md) for a host example, browser tests and the Windows GNU linker setup.

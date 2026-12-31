@@ -96,6 +96,11 @@ impl PageSection {
     }
 }
 
+#[cfg(feature = "stream")]
+mod stream;
+#[cfg(feature = "stream")]
+pub use stream::SectionStream;
+
 pub(crate) const END: &str = "</body></html>";
 
 /// Forward each chunk on demand. Drop the body on disconnect to release the source.
@@ -139,19 +144,28 @@ impl<I: Iterator<Item = Result<PageSection, DocumentError>>> Iterator for Sectio
         if let Some(first) = self.first.take() {
             return Some(first);
         }
-        if let Some(source) = &mut self.source {
-            if let Some(result) = source.next() {
-                if self.remaining > 0
-                    && let Some(section) = result.ok().and_then(|s| s.render(&mut self.bytes))
-                {
-                    self.remaining -= 1;
-                    return Some(section);
-                }
-                self.source = None;
-                return Some(std::mem::take(&mut self.failure));
+        let result = self.source.as_mut().and_then(Iterator::next);
+        self.accept(result)
+    }
+}
+
+impl<I> SectionBody<I> {
+    fn accept(&mut self, result: Option<Result<PageSection, DocumentError>>) -> Option<String> {
+        if let Some(result) = result {
+            if self.remaining > 0
+                && let Some(section) = result.ok().and_then(|s| s.render(&mut self.bytes))
+            {
+                self.remaining -= 1;
+                return Some(section);
             }
             self.source = None;
+            return Some(std::mem::take(&mut self.failure));
         }
+        self.source = None;
+        self.end()
+    }
+
+    fn end(&mut self) -> Option<String> {
         std::mem::take(&mut self.finish).then(|| END.to_string())
     }
 }

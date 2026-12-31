@@ -21,8 +21,7 @@ on:
       - "examples/portable-app/**"
       - "docs/specs/058-portable-web/forms*"
       - "docs/specs/058-portable-web/assets.md"
-      - "packages/plugins/deploy-node/src/*stag*"
-      - "packages/plugins/deploy-node/src/static-documents*"
+      - "packages/plugins/deploy-node/src/**"
       - "packages/plugins/deploy-vercel/src/*stag*"
       - "packages/plugins/deploy-vercel/src/static-documents*"
       - "packages/plugins/deploy-vercel/src/build-output.ts"
@@ -64,6 +63,8 @@ on:
       - "packages/runtime/src/actions/**"
       - "docs/specs/058-portable-web/library-site-v1.json"
       - "packages/runtime/src/web/**"
+      - "packages/runtime/src/node.ts"
+      - "packages/runtime/package.json"
       - "packages/runtime/test/web/**"
       - "packages/core/src/runtime/**"
       - ".github/workflows/agent-conformance.yml"
@@ -86,8 +87,7 @@ on:
       - "examples/portable-app/**"
       - "docs/specs/058-portable-web/forms*"
       - "docs/specs/058-portable-web/assets.md"
-      - "packages/plugins/deploy-node/src/*stag*"
-      - "packages/plugins/deploy-node/src/static-documents*"
+      - "packages/plugins/deploy-node/src/**"
       - "packages/plugins/deploy-vercel/src/*stag*"
       - "packages/plugins/deploy-vercel/src/static-documents*"
       - "packages/plugins/deploy-vercel/src/build-output.ts"
@@ -129,6 +129,8 @@ on:
       - "packages/runtime/src/actions/**"
       - "docs/specs/058-portable-web/library-site-v1.json"
       - "packages/runtime/src/web/**"
+      - "packages/runtime/src/node.ts"
+      - "packages/runtime/package.json"
       - "packages/runtime/test/web/**"
       - "packages/core/src/runtime/**"
       - ".github/workflows/agent-conformance.yml"
@@ -235,11 +237,14 @@ jobs:
           pnpm --filter @ever-zero/plugin-conversation-client exec playwright install --with-deps chromium --only-shell
           pnpm --filter @ever-zero/plugin-conversation-client run test:browser
           pnpm --filter @ever-zero/plugin-conversation-client exec tsx test/browser/sections.mjs
+          cargo +stable test --locked --all-features --manifest-path rust/web/Cargo.toml --test http_stream -- --include-ignored
           pnpm --filter @ever-zero/plugin-conversation-client exec node test/browser/embedded.mjs
           pnpm --filter @ever-zero/plugin-conversation-client exec node test/browser/assets.mjs
-          pnpm --filter @ever-zero/runtime exec vitest run test/web/rendered.test.ts test/web/assets.test.ts
+          pnpm --filter @ever-zero/runtime exec vitest run test/web/node.test.ts test/web/rendered.test.ts test/web/assets.test.ts
           cargo +stable test --locked --manifest-path rust/web/Cargo.toml --features page --test assets
           pnpm --filter '@ever-zero/deploy-node...' --filter '@ever-zero/deploy-vercel...' --filter '@ever-zero/deploy-cloudflare...' build
+          pnpm --filter @ever-zero/deploy-node exec vitest run src/bake.test.ts
+          node --import tsx packages/plugins/conversation-client/test/browser/stream-http.mjs --packaged
           pnpm --filter @ever-zero/deploy-vercel --filter @ever-zero/deploy-node exec vitest run src/asset-staging.test.ts src/static-documents.test.ts
           pnpm --filter @ever-zero/deploy-cloudflare exec vitest run src/images.test.ts
           cargo +stable test --locked --manifest-path rust/web/Cargo.toml --test rendered

@@ -72,6 +72,32 @@ impl<S: DocumentSource> DocumentApplication<S> {
         actor: Option<&S::Principal>,
         sections: I,
     ) -> Result<Response<SectionBody<I>>, &'static str> {
+        self.sections(request, actor, sections)
+    }
+
+    /// The HTTP server pulls each section independently. Use a fresh closure
+    /// per request and recheck the caller's grant in each future.
+    #[cfg(feature = "stream")]
+    pub fn handle_stream<B, Next, Read>(
+        &self,
+        request: &Request<B>,
+        actor: Option<&S::Principal>,
+        next: Next,
+    ) -> Result<Response<crate::progressive::SectionStream<Next, Read>>, &'static str>
+    where
+        Next: FnMut() -> Read,
+        Read: std::future::Future<Output = Option<Result<PageSection, DocumentError>>>,
+    {
+        self.sections(request, actor, Box::new(next))
+            .map(|response| response.map(crate::progressive::SectionStream::new))
+    }
+
+    fn sections<B, I>(
+        &self,
+        request: &Request<B>,
+        actor: Option<&S::Principal>,
+        sections: I,
+    ) -> Result<Response<SectionBody<I>>, &'static str> {
         let site = self
             .site
             .as_ref()

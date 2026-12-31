@@ -108,6 +108,8 @@ const providers: readonly HostProvider[] = Object.freeze([
   entry("client-sandbox/quickjs", "QuickJS browser sandbox", "local", "Bind the client execution policy. Use only for approved client work.",
     ts("plugin-client-sandbox-quickjs", "createQuickJsClientSandbox")),
 
+  entry("web/http1", "Streaming HTTP responses", "local", "Pass a Node response or an accepted Tokio socket. Set request deadlines and verify identity in the host.",
+    ts("runtime/node", "writeNodeResponse"), web("http1::serve_http1", "http1")),
   entry("web/documents", "Document application", "local", "Provide a route table, content resolver and request identity.",
     ts("runtime", "createDocumentApplication"), web("application::DocumentApplication")),
   entry("page-cache/memory", "In-process public pages", "local", "Bind public content only. Bypass shared caches on private requests.",

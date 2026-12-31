@@ -102,3 +102,9 @@ The [progressive page contract](./progressive.md) covers a site-owned menu (FR-0
 ## Optional public media
 
 The [public media contract](./assets.md) covers a reviewed asset list (FR-019), conditional delivery (FR-020), responsive images and font preloads (FR-021), and staging on selected targets (FR-022).
+
+## Optional HTTP streaming
+
+The [HTTP delivery contract](./http-stream.md) covers response delivery and termination (FR-023) and asynchronous section readers in Rust (FR-024).
+
+- FR-025. Allow a trusted host to [package a dynamic application](./http-stream.md#fr-025-package-a-dynamic-application) with the standalone Node deployment provider. Verify the built output in a separate process.

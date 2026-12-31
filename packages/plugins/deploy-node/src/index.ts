@@ -153,7 +153,7 @@ export type { NodeDeployTargetOptions, PackagedBundle } from "./target.js";
 export type { Tier0Head } from "./target.js";
 // --- Real Nitro BAKE seam (re-audit gap #4): produce a deployable bundle on disk -----------------
 export { bakeNitroBundle, assertNonEmptyBundle } from "./bake.js";
-export type { BakeOptions, BakedBundle } from "./bake.js";
+export type { BakeOptions, BakedBundle, NodeApplication } from "./bake.js";
 // --- Real LOCAL START seam (re-audit gap #6): spawn the baked bundle + serve it ------------------
 export { startLocalNitroServer, findFreePort, parseListeningUrl } from "./serve.js";
 export type { LocalServerHandle, StartLocalServerOptions } from "./serve.js";
