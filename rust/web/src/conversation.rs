@@ -87,6 +87,33 @@ fn view<P: AgentProvider, S: SessionStore>(
     Ok(display(snapshot.by_receipt(id)))
 }
 
+#[cfg(feature = "progress-card")]
+mod card;
+#[cfg(feature = "progress-card")]
+pub use card::ProgressCard;
+
+fn require_grant(auth: &ActionAuthorization<'_>, scope: &Scope, grant: &str) -> Result<(), u16> {
+    let status = authorize_action(auth);
+    if status != 200 {
+        return Err(status);
+    }
+    if auth.action != grant
+        || !auth.identity.as_ref().is_some_and(|actor| {
+            actor.principal_id == scope.principal() && actor.tenant_id == scope.tenant()
+        })
+    {
+        return Err(403);
+    }
+    Ok(())
+}
+
+fn valid_key(key: &str) -> bool {
+    (1..=128).contains(&key.len())
+        && key
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"._:-".contains(&b))
+}
+
 impl ConversationAction {
     pub fn grant(self) -> &'static str {
         match self {
@@ -99,18 +126,7 @@ impl ConversationAction {
     }
 
     fn authorize(self, auth: &ActionAuthorization<'_>, scope: &Scope) -> Result<(), u16> {
-        let status = authorize_action(auth);
-        if status != 200 {
-            return Err(status);
-        }
-        if auth.action != self.grant()
-            || !auth.identity.as_ref().is_some_and(|actor| {
-                actor.principal_id == scope.principal() && actor.tenant_id == scope.tenant()
-            })
-        {
-            return Err(403);
-        }
-        Ok(())
+        require_grant(auth, scope, self.grant())
     }
 
     /// The host verifies a CSRF and retry key from exactly one source and checks the content
@@ -203,11 +219,7 @@ impl ConversationAction {
                 .map_err(|_| 422u16)?
                 .operation
         };
-        if !(1..=128).contains(&key.len())
-            || !key
-                .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b"._:-".contains(&b))
-        {
+        if !valid_key(&key) {
             return Err(422);
         }
         if self == Self::View {

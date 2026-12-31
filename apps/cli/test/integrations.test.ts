@@ -100,7 +100,10 @@ it("checks provider inventory without activating unreviewed content or exposing 
 it("keeps all host plans separate from project installers and service setup", async () => {
   const launch = vi.fn(async () => 0);
   const items = listHostProviders();
-  expect(items).toHaveLength(74);
+  expect(items).toHaveLength(75);
+  expect(listHostProviders("web/progress-card", { local: true })[0]?.bindings).toMatchObject([
+    { symbol: "createConversationEndpoint" }, { symbol: "conversation::ProgressCard::read", feature: "progress-card" },
+  ]);
   expect(listHostProviders("session/data", { local: true })[0]?.bindings).toMatchObject([
     { symbol: "bindSessionData" }, { symbol: "data::SessionData::bind", feature: "session-data" },
   ]);

@@ -95,6 +95,8 @@ const providers: readonly HostProvider[] = Object.freeze([
     ts("runtime-native", "bindSessionHook"), rust("events::SessionHook::poll")),
   entry("session/service-follow-up", "Eve completion hook", "host", "Select an authenticated channel in the service project, a fixed message, a turn limit and a live grant to start another turn.",
     ts("plugin-runtime-eve/hooks", "followUpHook")),
+  entry("web/progress-card", "Private progress card", "local", "Choose one named report per turn. Check the original operation, a separate action grant and live data permission.",
+    ts("runtime", "createConversationEndpoint"), web("conversation::ProgressCard::read", "progress-card")),
   entry("session/data", "Private application data", "local", "Bind a retained session, a private record store, a schema and separate read and write grants.",
     ts("runtime-native", "bindSessionData"), rust("data::SessionData::bind", "session-data")),
   entry("session/service-data", "Eve application data", "host", "Select an authenticated channel, approved schema and service timeline. Read through a caller-bound runtime.",

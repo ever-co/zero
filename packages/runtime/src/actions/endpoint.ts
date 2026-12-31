@@ -2,12 +2,17 @@
  * 067 FR-002–004. A browser names a prior operation. The authenticated server
  * resolves the delivery and current turn. No provider session ID crosses the wire.
  */
-import { conversationView, type ConversationControls, type ConversationSnapshot } from "@ever-zero/core";
+import { applicationDataName, conversationView, type ApplicationDataReader, type ConversationControls, type ConversationSnapshot } from "@ever-zero/core";
 import { z } from "zod";
 import { createConversationAction, deliveryKey, type ConversationAction } from "./conversation.js";
 import { createServerAction, type ActionContext } from "./handler.js";
 
 export interface ConversationEndpoint extends ConversationAction {
+  /** Select one approved item on the retained turn. Enforce an independent data grant. */
+  readonly card?: {
+    readonly id: string;
+    reader(actor: ActionContext, turnId: string): ApplicationDataReader | Promise<ApplicationDataReader>;
+  };
   /** Mount /steer for hosts that support exclusive, named corrections. Disabled by default. */
   readonly steering?: boolean;
   /** Look up an admission only within this actor's tenant, principal and current binding. */
@@ -18,6 +23,13 @@ export interface ConversationEndpoint extends ConversationAction {
 }
 
 const lookup = z.strictObject({ operation: z.string().regex(/^[a-zA-Z0-9._:-]{1,128}$/) });
+// Deliberately strip extra fields from the application value.
+const cardValue = z.object({
+  label: z.string().max(256).refine(label => !/^[\s\u0085]*$/u.test(label) &&
+    !/[\0-\x1f\x7f\u0085\u2028\u2029\ud800-\udfff]/u.test(label) && new TextEncoder().encode(label).length <= 256),
+  completed: z.number().int().min(0),
+  total: z.number().int().min(1).max(1_000_000_000),
+}).refine(value => value.completed <= value.total);
 const correction = lookup.extend({
   message: z.string().min(1).max(8192).refine(s => !!s.trim() &&
     !/[\0\ud800-\udfff]/u.test(s) && new TextEncoder().encode(s).length <= 8192),
@@ -72,7 +84,7 @@ async function view(controls: ConversationControls, chain: readonly string[], st
   };
 }
 
-/** Mount at the configured URL and its /view, /cancel, /respond and optional /steer children. */
+/** Mount at the configured URL and its /view, /cancel, /respond and optional /steer and /card children. */
 export function createConversationEndpoint(options: ConversationEndpoint): (request: Request) => Promise<Response> {
   const { url, action, binding, resolve, receipts, continued, ledger, invalidateControl } = options;
   if (url.endsWith("/")) throw new TypeError("Conversation endpoint must end in a route name");
@@ -97,6 +109,28 @@ export function createConversationEndpoint(options: ConversationEndpoint): (requ
     async execute({ operation }, actor) {
       const match = await find(actor, operation);
       return { ok: true, data: match ? await view(match.controls, match.chain, !!steer) : { status: "missing" } };
+    },
+  });
+  const cardId = options.card?.id;
+  const reader = options.card?.reader.bind(options.card);
+  if (options.card && (!applicationDataName(cardId) || !reader)) throw new TypeError("Invalid card binding");
+  const card = reader && cardId && createServerAction<z.infer<typeof lookup>>({
+    ...writes, url: url + "/card", action: action + ".card", input: lookup,
+    ledger: { run: operation => operation.mutate() },
+    async execute({ operation }, actor) {
+      const match = await find(actor, operation);
+      const turn = match && await current(match.controls, match.chain);
+      const missing = { ok: true, data: { status: "missing" } } as const;
+      if (!turn) return missing;
+      try {
+        const feed = await reader(actor, turn.turnId);
+        const item = await feed.latest(cardId);
+        if (!item) return missing;
+        if (item.id !== cardId) return refused;
+        const parsed = cardValue.safeParse(item.value);
+        if (!parsed.success) return refused;
+        return { ok: true, data: { status: "available", ...parsed.data } };
+      } catch { return refused; }
     },
   });
   const steer = options.steering === true && createServerAction<z.infer<typeof correction>>({
@@ -147,6 +181,7 @@ export function createConversationEndpoint(options: ConversationEndpoint): (requ
   });
   return request => {
     if (request.url === url + "/view") return read(request);
+    if (card && request.url === url + "/card") return card(request);
     if (steer && request.url === url + "/steer") return steer(request);
     if (request.url === url + "/cancel") return cancel(request);
     if (request.url === url + "/respond") return respond(request);

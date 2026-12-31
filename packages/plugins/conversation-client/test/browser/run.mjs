@@ -9,6 +9,7 @@ import { chromium } from "playwright";
 import { compile } from "svelte/compiler";
 import { makeOutput } from "@ever-zero/core";
 import { createConversationEndpoint, createMemoryActionLedger } from "@ever-zero/runtime";
+import { memoryRecords } from "@ever-zero/runtime-native/records";
 import { makeNativeRuntime, memorySessionStore } from "@ever-zero/runtime-native";
 
 const frameworks = ["plain", "react", "vue", "svelte", "solid"];
@@ -52,6 +53,9 @@ async function exercise(browser, name, steering = false) {
         await new Promise(resolve => signal.addEventListener("abort", resolve, { once: true }));
         throw new Error("Discarded");
       }
+      await report(session.conversation.transcript().activeTurnId).emit({
+        key: "first", id: "index", value: { label: "<b>Indexed</b>", completed: 1, total: 2, internal: "omit" },
+      });
       return makeOutput({
         plan: { type: "text", props: { text: answer } },
         schema: { "~standard": { version: 1, vendor: "fixture", validate: value => ({ value }) } },
@@ -63,15 +67,22 @@ async function exercise(browser, name, steering = false) {
     steering: steering ? { id: "reader-v1", repeatable: true, authorize: () => true } : undefined,
   });
   const session = await runtime.sessions.openSession({ kind: "in-process" });
+  const records = memoryRecords();
+  function report(turnId) {
+    assert(turnId);
+    return session.conversation.data({ records, kind: "report", turnId,
+      authorize: ({ scope }) => scope.principal === "reader", validate: value => typeof value.label === "string" });
+  }
   const receipts = new Map();
   const server = createServer();
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const origin = "http://127.0.0.1:" + server.address().port;
   const endpoint = createConversationEndpoint({
+    card: { id: "index", reader: (_, turnId) => report(turnId) },
     steering, url: origin + "/ask", action: "ask", binding: randomUUID(), ledger: createMemoryActionLedger(),
     authenticate: req => req.headers.get("cookie") === cookie
-      ? { tenantId: "org", principalId: "reader", grants: ["ask", "ask.view", "ask.steer"] } : null,
+      ? { tenantId: "org", principalId: "reader", grants: ["ask", "ask.view", "ask.steer", "ask.card"] } : null,
     verifyCsrf: token => token === csrf,
     resolve: async () => session.conversation,
     accepted: (actor, id) => { receipts.set(actor.idempotencyKey, [id]); },
@@ -94,14 +105,14 @@ async function exercise(browser, name, steering = false) {
       response.end('<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Reading desk</title>' +
         '<meta name="csrf-token" content="' + csrf + '"></head><body><main><h1>Reading desk</h1>' +
         '<form method="post"><label>Question <input required name="message"></label><button>Ask</button></form>' +
-        '<output id="result" aria-live="polite"></output></main><script type="module" src="/app.js"></script></body></html>');
+        '<output id="result" aria-live="polite"></output><output id="report"></output></main><script type="module" src="/app.js"></script></body></html>');
       return;
     }
     if (request.method === "GET" && request.url === "/app.js") {
       response.writeHead(200, { "content-type": "text/javascript" }).end(js);
       return;
     }
-    if (request.method !== "POST" || !["/ask", "/ask/view", "/ask/steer"].includes(request.url)) {
+    if (request.method !== "POST" || !["/ask", "/ask/view", "/ask/steer", "/ask/card"].includes(request.url)) {
       response.writeHead(404).end();
       return;
     }
@@ -131,7 +142,14 @@ async function exercise(browser, name, steering = false) {
       await page.getByRole("button", { name: "Ask" }).click();
     }
     await page.getByText(answer, { exact: true }).waitFor();
+    await page.getByText("<b>Indexed</b> (1/2)", { exact: true }).waitFor();
+    assert.equal(await page.locator("output b").count(), 0);
+    const [turn] = (await session.conversation.inspect()).turns;
+    await report(turn.turnId).emit({
+      key: "next", id: "index", expected: 1, value: { label: "Indexed", completed: 2, total: 2 },
+    });
     await page.reload();
+    await page.getByText("Indexed (2/2)", { exact: true }).waitFor();
     await page.getByText(answer, { exact: true }).waitFor();
     assert.equal(await page.locator("output b").count(), 0);
     assert.equal(posts, 1);
@@ -143,7 +161,7 @@ async function exercise(browser, name, steering = false) {
     assert.equal(turns[0].receipts.length, steering ? 2 : 1);
     assert.equal(receipts.size, 1);
     assert.deepEqual(errors, []);
-    console.log(name + (steering ? " passed correction and reload." : " passed submission, literal text and reload."));
+    console.log(name + (steering ? " passed correction and card refresh." : " passed submission, literal text and card refresh."));
   } finally {
     await page.close();
     server.close();

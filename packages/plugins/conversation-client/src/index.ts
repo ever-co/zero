@@ -3,7 +3,7 @@ import { ConversationError, operationKey, projectView } from "./transport.js";
 import type { Answer, ConversationTransport, ConversationView } from "./transport.js";
 
 export { actionTransport, ConversationError } from "./transport.js";
-export type { ActionTransportOptions, Answer, ConversationTransport, ConversationView, Prompt } from "./transport.js";
+export type { ActionTransportOptions, Answer, ConversationTransport, ConversationView, ProgressCard, Prompt } from "./transport.js";
 
 export type ConversationState =
   | { readonly status: "idle" }

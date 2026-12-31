@@ -65,6 +65,8 @@ The example assumes the TypeScript write committed in session `loan`. If acknowl
 
 For shared storage, use the shared session store with the same private SQLite records namespace on both sides. Memory implementations are process-local. The feed and session are separate records. A concurrent revocation can deny a receipt after the write commits. Recheck access before retrying. Never recycle session IDs within a scope. The host must expire stored values and backups according to its retention policy. Closing the session or pruning a turn stops access through these bindings and does not erase the underlying bytes.
 
+A [private browser action](../067-conversation-clients/cards.md) can render one turn-bound card on both web hosts without sending the rest of the feed to a browser.
+
 ## Show progress from a service
 
 Choose `0 integrations plan host/session/service-data --host typescript` for the optional Eve provider. Export a reviewed callback in the provider project's `agent/hooks` directory. The host supplies the channel, policy and schema.

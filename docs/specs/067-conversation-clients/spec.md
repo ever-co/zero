@@ -11,6 +11,7 @@ A web application needs to ask an agent a question, show progress and reconnect 
 | FR-005 Presentation | Project the same state through plain JavaScript, React, Vue, Svelte and Solid. Subscribe within the view lifetime. Use text rendering and keep credentials and provider internals outside state. | Listeners survive disposal, data crosses readers or a browser follows a redirect with credentials. |
 | FR-006 Interoperability | Accept both the typed action envelope and the Rust reading desk's direct reply. Require explicit routes for capabilities beyond a basic send. | A client assumes a server supports cancellation or recovery based on the provider brand. |
 | FR-007 Private corrections | Opt in to a distinct amend action. Bind a correction to the original browser operation and a fresh retry key. Require authenticated permission, an exact server target and a repeatable generator. Keep receipt ownership and restart recovery intact. | A stale correction is queued, a client controls another operation, an unrelated receipt grants access, a file can be amended or a late answer wins. |
+| FR-008 Private progress card | Read one [approved progress card](./cards.md) through a separate action. A browser supplies only its original operation key. Both hosts must resolve the owner's retained turn and isolate the read from conversation controls. | A reader can select a session, retrieve a different turn, reuse stale permissions, publish data or see unrelated fields. |
 
 [Host setup and browser lifecycle](./guide.md) · [Acceptance tasks](./tasks.md)
 

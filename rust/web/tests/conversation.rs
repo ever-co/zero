@@ -364,3 +364,81 @@ fn view_requires_one_storage_revision() {
     assert_eq!(visible, json!({"status":"completed","text":"done"}));
     assert_eq!(loads.load(Ordering::SeqCst), 1);
 }
+
+#[cfg(feature = "progress-card")]
+#[test]
+fn card_belongs_to_the_original_operation_and_requires_separate_grants() {
+    use ever_zero_agent::{
+        data::{Access, SessionData, Target},
+        records::MemoryRecords,
+    };
+    use ever_zero_web::conversation::ProgressCard;
+    use std::cell::Cell;
+
+    let host = Runtime::new(|_: Turn<'_>| Ok("private".into()), MemoryStore::default());
+    let owner = actor();
+    host.open(&owner, "thread").unwrap();
+    let first = host.send(&owner, "thread", "Review", "operation").unwrap();
+    host.send(&owner, "thread", "Different", "next").unwrap();
+    let mut records = MemoryRecords::default();
+    let target = Target {
+        scope: &owner,
+        session: "thread",
+        turn: Some(&first.receipt),
+        kind: "report",
+    };
+    let publish = |records: &mut MemoryRecords, key, n| {
+        let mut feed = SessionData::bind(&host, target, records, &|_, _| true, &|_| true).unwrap();
+        feed.emit(
+            key,
+            Some("index"),
+            None,
+            json!({"label":"Reading","completed":n,"total":2,"secret":"omit"}),
+        )
+        .unwrap();
+    };
+    publish(&mut records, "a", 1u32);
+    let allowed = Cell::new(true);
+    let mut grant = auth(View);
+    grant.action = "ask.card";
+    grant.identity.as_mut().unwrap().grants = &["ask.card"];
+    let read = |records: &mut MemoryRecords, auth: &ActionAuthorization<'_>, body: Value| {
+        ProgressCard {
+            scope: &owner,
+            session: "thread",
+            kind: "report",
+            id: "index",
+            records,
+            authorize: &|_, action| allowed.get() && action == Access::Read,
+            validate: &|_| true,
+        }
+        .read(auth, &host, &serde_json::to_vec(&body).unwrap())
+    };
+    let expected = |n: u32| json!({"status":"available","label":"Reading","completed":n,"total":2});
+    assert_eq!(read(&mut records, &grant, lookup()), Ok(expected(1)));
+    assert_eq!(read(&mut records, &auth(View), lookup()), Err(403));
+    assert_eq!(
+        read(&mut records, &grant, json!({"operation":"next"})),
+        Ok(json!({"status":"missing"}))
+    );
+    for body in [
+        json!({"operation":"operation","id":"other"}),
+        json!(["operation"]),
+        json!({"operation":"!"}),
+    ] {
+        assert_eq!(read(&mut records, &grant, body), Err(422));
+    }
+    publish(&mut records, "b", 2);
+    assert_eq!(read(&mut records, &grant, lookup()), Ok(expected(2)));
+    allowed.set(false);
+    assert_eq!(read(&mut records, &grant, lookup()), Err(403));
+    allowed.set(true);
+    grant.identity.as_mut().unwrap().principal_id = "another";
+    assert_eq!(read(&mut records, &grant, lookup()), Err(403));
+    grant.identity.as_mut().unwrap().principal_id = "reader";
+    host.clear(&owner, "thread").unwrap();
+    assert_eq!(
+        read(&mut records, &grant, lookup()),
+        Ok(json!({"status":"missing"}))
+    );
+}

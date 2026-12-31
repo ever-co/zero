@@ -1,7 +1,9 @@
 /** 067 FR-002–004. A browser request adapter over actual authorized native sessions. */
+import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
 import { makeOutput, type ConversationControls } from "@ever-zero/core";
 import { createConversationEndpoint, createMemoryActionLedger } from "@ever-zero/runtime";
+import { memoryRecords } from "@ever-zero/runtime-native/records";
 import { makeNativeRuntime, memorySessionStore } from "@ever-zero/runtime-native";
 import { actionTransport, createConversationStore } from "../src/index.js";
 
@@ -37,7 +39,13 @@ async function setup(pause = false, steering = false) {
   const shared = { value: false };
   const extraRead = vi.fn();
   const mode: { read: "single" | "legacy" | "foreign" } = { read: "single" };
+  const records = memoryRecords();
+  const report = (turnId: string) => session.conversation.data({
+    records, kind: "report", turnId, validate: () => true,
+    authorize: request => request.action === "write" || access.grants.includes("read-report"),
+  });
   const endpoint = createConversationEndpoint({
+    card: { id: "index", reader: (_, turnId) => report(turnId) },
     url, binding: "desk", action: "ask", steering, ledger: createMemoryActionLedger(),
     authenticate: () => ({ tenantId: "org", principalId: access.actor, grants: access.grants }),
     verifyCsrf: token => token === "verified",
@@ -69,7 +77,7 @@ async function setup(pause = false, steering = false) {
     },
   });
   const transport = actionTransport({
-    url, csrf: () => access.csrf, controls: ["view", "respond", "cancel", "steer"],
+    url, csrf: () => access.csrf, controls: ["view", "respond", "cancel", "steer", "card"],
     async fetch(request) {
       request.headers.set("origin", access.origin);
       const response = await endpoint(request);
@@ -78,7 +86,7 @@ async function setup(pause = false, steering = false) {
     },
   });
   const open = () => createConversationStore(transport, { pollMs: 100 });
-  return { access, work, store, session, receipts, transport, open, generate, shared, extraRead, mode };
+  return { report, endpoint, access, work, store, session, receipts, transport, open, generate, shared, extraRead, mode };
 }
 
 it("resumes a single private approval with a fresh store, refuses stale input and rechecks every grant", async () => {
@@ -243,4 +251,82 @@ it("falls back only for a provider that omits observations and refuses a mismatc
     expect(await view()).toEqual({ status: "completed", text: "done" });
     expect(extraRead).toHaveBeenCalledOnce();
   } finally { client.dispose(); store.close(); }
+});
+
+const projections = JSON.parse(readFileSync(new URL(
+  "../../../../docs/specs/067-conversation-clients/progress-cards-v1.json", import.meta.url,
+), "utf8")) as { input: import("@ever-zero/core").ApplicationValue; output?: unknown }[];
+
+it("reads a fresh authorized card through an operation without delivering another turn", async () => {
+  const { open, transport, report, endpoint, receipts, access, session, store, generate } = await setup();
+  const client = open();
+  const signal = new AbortController().signal;
+  const read = () => transport.card!(operation, signal);
+  try {
+    await client.send("Review", operation);
+    expect(client.getSnapshot().status).toBe("awaiting-input");
+    await expect(read()).rejects.toMatchObject({ code: "denied" });
+    access.grants = ["ask.card", "read-report"];
+    expect(await read()).toEqual({ status: "missing" });
+    const data = report(receipts.get("reader/" + operation)!);
+    expect(projections).toHaveLength(23);
+    for (const [i, { input, output }] of projections.entries()) {
+      await data.emit({ key: String(i), id: "index", value: input });
+      if (output) expect(await read()).toEqual(output);
+      else await expect(read()).rejects.toMatchObject({ code: "denied" });
+    }
+    await data.emit({ key: "final", id: "index", value: projections[0]!.input });
+    access.grants = ["ask.card"];
+    await expect(read()).rejects.toMatchObject({ code: "denied" });
+    access.grants.push("read-report");
+    access.actor = "other";
+    expect(await read()).toEqual({ status: "missing" });
+    access.actor = "reader";
+    expect(await read()).toEqual(projections[0]!.output);
+    const bad = await endpoint(new Request(url + "/card", {
+      method: "POST", headers: { origin, "content-type": "application/json",
+        "x-csrf-token": "verified", "idempotency-key": "x" },
+      body: JSON.stringify({ operation, turnId: "foreign" }),
+    }));
+    expect(bad.status).toBe(422);
+    expect(generate).not.toHaveBeenCalled();
+    expect(receipts.size).toBe(1);
+    const snapshot = await session.conversation.inspect!();
+    expect(snapshot.turns).toHaveLength(1);
+    expect(snapshot.turns[0]!.status).toBe("awaiting-input");
+    await session.conversation.cancel(snapshot.turns[0]!.turnId);
+    await session.conversation.clear();
+    expect(await read()).toEqual({ status: "missing" });
+  } finally { client.dispose(); store.close(); }
+});
+
+it("validates direct and wrapped card replies and drops late results after abort", async () => {
+  const controller = new AbortController();
+  const missing = { status: "missing" };
+  let reply: unknown = missing, abort = false;
+  const transport = actionTransport({
+    url, controls: ["card"], csrf: () => "test",
+    async fetch(request) {
+      expect(request.url).toBe(url + "/card");
+      expect(await request.json()).toEqual({ operation });
+      if (abort) controller.abort();
+      return Response.json(reply);
+    },
+  });
+  const read = () => transport.card!(operation, controller.signal);
+  expect(actionTransport({ url, csrf: () => "test" }).card).toBeUndefined();
+  expect(await read()).toEqual(missing);
+  for (const { input, output } of projections) {
+    const raw = { status: "available", ...(input as object) };
+    for (reply of [raw, { data: raw }]) {
+      if (output) {
+        const card = await read();
+        expect(card).toEqual(output);
+        expect(Object.isFrozen(card)).toBe(true);
+      } else await expect(read()).rejects.toMatchObject({ code: "invalid" });
+    }
+  }
+  abort = true;
+  reply = missing;
+  await expect(read()).rejects.toMatchObject({ code: "unavailable" });
 });

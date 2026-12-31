@@ -15,7 +15,12 @@ export type ConversationView =
   | { readonly status: "awaiting-input"; readonly prompts: readonly Prompt[] }
   | { readonly status: "cancelled" | "failed" | "missing" };
 
+export type ProgressCard =
+  | { readonly status: "missing" }
+  | { readonly status: "available"; readonly label: string; readonly completed: number; readonly total: number };
+
 export interface ConversationTransport {
+  card?(operation: string, signal: AbortSignal): Promise<ProgressCard>;
   send(operation: string, message: string, signal: AbortSignal): Promise<ConversationView>;
   upload?(operation: string, message: string, files: readonly File[], signal: AbortSignal): Promise<ConversationView>;
   view?(operation: string, signal: AbortSignal): Promise<ConversationView>;
@@ -79,7 +84,18 @@ export function operationKey(value: string) {
   return value;
 }
 
-async function body(response: Response) {
+function projectCard(raw: unknown): ProgressCard {
+  const { status, label, completed, total } = object(raw);
+  if (status === "missing") return Object.freeze({ status });
+  if (status !== "available" || typeof label !== "string" || label.length > 256 ||
+      /^[\s\u0085]*$/u.test(label) || /[\0-\x1f\x7f\u0085\u2028\u2029\ud800-\udfff]/u.test(label) ||
+      new TextEncoder().encode(label).length > 256 || typeof completed !== "number" ||
+      !Number.isInteger(completed) || typeof total !== "number" || !Number.isInteger(total) ||
+      total < 1 || total > 1_000_000_000 || completed < 0 || completed > total) return invalid();
+  return Object.freeze({ status, label, completed, total });
+}
+
+async function body(response: Response): Promise<unknown> {
   if (!response.body) invalid();
   const reader = response.body.getReader();
   const content = new Uint8Array(65_536);
@@ -98,7 +114,7 @@ async function body(response: Response) {
   } finally { reader.releaseLock(); }
   try {
     const raw = object(JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(content.subarray(0, length))));
-    return projectView(Object.hasOwn(raw, "data") ? raw.data : raw);
+    return Object.hasOwn(raw, "data") ? raw.data : raw;
   } catch { return invalid(); }
 }
 
@@ -107,7 +123,7 @@ export interface ActionTransportOptions {
   readonly url: string;
   readonly csrf: (signal: AbortSignal) => string | Promise<string>;
   readonly fetch?: (request: Request) => Promise<Response>;
-  readonly controls?: readonly ("view" | "cancel" | "respond" | "upload" | "steer")[];
+  readonly controls?: readonly ("view" | "card" | "cancel" | "respond" | "upload" | "steer")[];
 }
 
 /** Cookie authentication stays in the browser. Refresh CSRF for each observation and command. */
@@ -118,7 +134,7 @@ export function actionTransport(options: ActionTransportOptions): ConversationTr
   if ((globalThis.location && globalThis.location.origin !== target.origin) ||
       (target.protocol !== "https:" && !(target.protocol === "http:" && local)) ||
       target.href !== target.origin + target.pathname || target.pathname.endsWith("/")) invalid();
-  const post = async (path: string, data: object, key: string, signal: AbortSignal, files?: readonly File[]) => {
+  const request = async (path: string, data: object, key: string, signal: AbortSignal, files?: readonly File[]) => {
     try {
       signal.throwIfAborted();
       operationKey(key);
@@ -154,13 +170,20 @@ export function actionTransport(options: ActionTransportOptions): ConversationTr
         if ([400, 413, 415, 422].includes(result.status)) invalid();
         throw new ConversationError("unavailable");
       }
-      return await body(result);
+      const parsed = await body(result);
+      signal.throwIfAborted();
+      return parsed;
     } catch (error) {
       if (error instanceof ConversationError) throw error;
       throw new ConversationError("unavailable");
     }
   };
+  const post = async (...args: Parameters<typeof request>) => projectView(await request(...args));
   return {
+    ...(controls.includes("card") && {
+      card: async (op: string, signal: AbortSignal) =>
+        projectCard(await request("/card", { operation: operationKey(op) }, crypto.randomUUID(), signal)),
+    }),
     send: (op, message, signal) => post("", { message: value(message, 8192) }, op, signal),
     ...(controls.includes("upload") && {
       upload: (op, message, files, signal) => post("", { message }, op, signal, files),

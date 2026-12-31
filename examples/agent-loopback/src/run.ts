@@ -357,7 +357,7 @@ try {
   await reader.run("reader", verifyReader);
   await reader.run("reader", verifyWorkspace);
   await reader.run("reader", verifyTransfer);
-  await reader.run("reader", () => browserScenario(runtime.sessions, handle));
+  await reader.run("reader", () => browserScenario(runtime, handle));
   await scenario(runtime.sessions, handle);
   console.log("Passed 17 reading desk requests with service sessions.");
 } finally {

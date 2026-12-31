@@ -53,6 +53,7 @@ on:
       - "docs/specs/071-operational-telemetry/**"
       - "docs/specs/070-release-controls/**"
       - "docs/specs/066-conversation-channels/**"
+      - "docs/specs/067-conversation-clients/**"
       - "packages/plugins/agent-workspace/**"
       - "docs/specs/069-agent-workspace/**"
       - "packages/plugins/agent-protocols/**"
@@ -125,6 +126,7 @@ on:
       - "docs/specs/071-operational-telemetry/**"
       - "docs/specs/070-release-controls/**"
       - "docs/specs/066-conversation-channels/**"
+      - "docs/specs/067-conversation-clients/**"
       - "packages/plugins/agent-workspace/**"
       - "docs/specs/069-agent-workspace/**"
       - "packages/plugins/agent-protocols/**"
@@ -208,6 +210,7 @@ jobs:
           pnpm --filter '@ever-zero-example/portable-app^...' build
           pnpm --filter @ever-zero/runtime exec vitest run test/evaluations.test.ts test/action-form.test.ts test/uploads.test.ts
           cargo +stable test --locked --manifest-path rust/web/Cargo.toml --features conversation --test forms --test uploads --test conversation
+          cargo +stable test --locked --manifest-path rust/web/Cargo.toml --features progress-card --lib --test conversation
           pnpm --filter @ever-zero-example/portable-app smoke
           pnpm --filter @ever-zero/core exec vitest run test/context-window.test.ts test/receipt-check.test.ts test/application-data.test.ts
           pnpm --filter @ever-zero/runtime-native test

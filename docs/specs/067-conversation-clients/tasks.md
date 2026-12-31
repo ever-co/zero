@@ -9,3 +9,6 @@
 - [x] T007 Build plain JavaScript, React, Vue, Svelte and Solid clients against the published entry points. Run each in Chromium on loopback with an authenticated action, escaped text and recovery after reload.
 - [x] T009 Check opt-in corrections through the typed client, a separate grant and the authenticated TypeScript and Rust actions. Exercise operation ownership, revocation, replay, detached observation, correction limits and unrelated deliveries.
 - [ ] T008 Verify hosted application routing and identity with isolated test accounts.
+
+- [x] T010 Implement a private operation-bound card action in TypeScript and Rust with a shared set of output cases. Test missing and cleared operations, separate grants, strict input and fresh updates.
+- [x] T011 Add the opt-in browser transport. Verify native access while paused and a live service timeline after reconnect. Confirm that reads cannot submit questions or reveal provider metadata.

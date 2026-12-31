@@ -1,12 +1,14 @@
 /** 067 FR-002–004. A browser transport over authenticated application requests. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import type { RuntimeHandle, SessionFacet } from "@ever-zero/core";
+import type { RuntimeHandle } from "@ever-zero/core";
+import type { EveRuntimeProvider } from "@ever-zero/plugin-runtime-eve";
 import { createConversationEndpoint, createMemoryActionLedger } from "@ever-zero/runtime";
 import { actionTransport, createConversationStore } from "@ever-zero/plugin-conversation-client";
 import { principal, reader } from "./library.js";
 
-export async function browserScenario(sessions: SessionFacet, handle: RuntimeHandle) {
+export async function browserScenario(runtime: EveRuntimeProvider, handle: RuntimeHandle) {
+  const { sessions } = runtime;
   const session = await sessions.openSession(handle);
   const receipts = new Map<string, string[]>();
   const csrf = randomUUID();
@@ -15,9 +17,18 @@ export async function browserScenario(sessions: SessionFacet, handle: RuntimeHan
   const endpoint = createConversationEndpoint({
     url, action: "ask", binding: randomUUID(), ledger: createMemoryActionLedger(),
     authenticate: () => principal() === "reader" ? {
-      tenantId: "local", principalId: principal(), grants: ["ask", "ask.view", "ask.respond", "ask.upload"],
+      tenantId: "local", principalId: principal(), grants: ["ask", "ask.view", "ask.respond", "ask.upload", "ask.card"],
     } : null,
     verifyCsrf: token => token === csrf,
+    card: {
+      id: "progress",
+      reader: (actor, turnId) => runtime.applicationData(session, {
+        kind: "answer", turnId,
+        authorize: ({ scope, action }) => action === "read" && scope.principal === actor.principalId &&
+          scope.tenant === actor.tenantId && principal() === actor.principalId,
+        validate: value => !!value && typeof value === "object" && "label" in value && value.label === "Answer ready",
+      }),
+    },
     uploads: {
       mediaTypes: ["text/plain"], maxBytes: 65_536,
       verify(actor, files) {
@@ -39,7 +50,7 @@ export async function browserScenario(sessions: SessionFacet, handle: RuntimeHan
     audit() {}, invalidate() {}, invalidateControl() {},
   });
   const transport = actionTransport({
-    url, csrf: () => csrf, controls: ["view", "respond", "upload"],
+    url, csrf: () => csrf, controls: ["view", "respond", "upload", "card"],
     fetch(request) {
       request.headers.set("origin", origin);
       return endpoint(request);
@@ -65,9 +76,15 @@ export async function browserScenario(sessions: SessionFacet, handle: RuntimeHan
     assert.equal(resumed.getSnapshot().status, "denied");
     await resumed.resume(operation);
     assert.deepEqual(resumed.getSnapshot(), { status: "completed", operation, text: "Reading room open." });
+    const card = (op: string) => transport.card!(op, new AbortController().signal);
+    const ready = { status: "available", label: "Answer ready", completed: 1, total: 1 };
+    assert.deepEqual(await card(operation), ready);
+    await reader.run("guest", () => assert.rejects(card(operation)));
     await resumed.send("choose-library");
     const paused = resumed.getSnapshot();
     assert(paused.status === "awaiting-input");
+    assert.deepEqual(await card(paused.operation), { status: "missing" });
+    assert.deepEqual(await card(operation), ready);
     const prompt = paused.prompts[0];
     assert(prompt?.allowFreeform);
     assert.equal(prompt.prompt, "Which library?");
@@ -80,6 +97,8 @@ export async function browserScenario(sessions: SessionFacet, handle: RuntimeHan
     const reconnected = open();
     await reconnected.resume(paused.operation);
     assert.deepEqual(reconnected.getSnapshot(), final);
+    assert.deepEqual(await card(paused.operation), ready);
+    console.log("Read private answer cards by operation across a pause and reconnect.");
     const upload = randomUUID();
     assert(reconnected.upload);
     const file = new File(["Approved local attachment"], "field.txt", { type: "text/plain" });
