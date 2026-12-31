@@ -6,12 +6,14 @@ import type { AssetCatalog } from "./assets.js";
 import { siteHandler, type DocumentSite, type SectionReader } from "./site.js";
 import type { ResolvedProviders } from "../providers.js";
 import { createRuntime, type Runtime, type RuntimeConfig } from "../runtime.js";
-import { compileDocumentRoutes, type DocumentMatch, type DocumentRoute } from "./routes.js";
+import { discoveryHandler, type DocumentDiscovery } from "./discovery.js";
+import { compileDocumentRoutes, portablePath, type DocumentMatch, type DocumentRoute } from "./routes.js";
 
 export interface DocumentApplicationOptions<Path extends string> {
   readonly routes: readonly DocumentRoute<Path>[];
   readonly version?: string;
   readonly assets?: AssetCatalog;
+  readonly discovery?: DocumentDiscovery;
   readonly site?: DocumentSite<NoInfer<Path>>;
   readonly authorize?: (request: Request, match: DocumentMatch<Path>) => boolean | Promise<boolean>;
   readonly runtime?: Omit<RuntimeConfig, "manifest" | "webRoutes" | "documents" | "shadow">;
@@ -28,6 +30,7 @@ export function createDocumentApplication<const Path extends string>(
   options: DocumentApplicationOptions<Path>,
 ) {
   const table = compileDocumentRoutes(options.routes, options.version);
+  const discovery = options.discovery && discoveryHandler(options.discovery, table, options.site?.redirects ?? []);
   const authorize = options.authorize;
   const runtime = createRuntime(providers, {
     ...options.runtime,
@@ -38,16 +41,18 @@ export function createDocumentApplication<const Path extends string>(
   });
   const site = options.site && siteHandler(options.site, table, options.routes, runtime.handle);
   const assets = options.assets;
-  const application = site || assets ? {
-    ...runtime,
-    async handle(request: Request) {
-      return assets?.serve(request) ?? (site ? site(request) : runtime.handle(request));
-    },
+  function serve(request: Request, next?: SectionReader) {
+    const render = (target: Request) => site ? site(target, next) : runtime.handle(target);
+    const file = assets?.serve(request);
+    if (file) return Promise.resolve(file);
+    return discovery ? discovery.handle(request, render) : render(request);
+  }
+  const application = site || assets || discovery ? {
+    ...runtime, handle: (request: Request) => serve(request),
   } : runtime;
   function handleProgressive(request: Request, next: SectionReader) {
     if (!site || typeof next !== "function") throw new TypeError("A site and section reader are required");
-    const file = assets?.serve(request);
-    return file ? Promise.resolve(file) : site(request, next);
+    return serve(request, next);
   }
   async function exportStatic(paths: readonly string[]): Promise<DocumentArtifact> {
     const targets = [...new Set(paths)].sort();
@@ -88,15 +93,12 @@ export function createDocumentApplication<const Path extends string>(
     return Object.fromEntries(Object.keys(files).sort().map(key => [key, files[key]!]));
   }
 
-  return Object.assign(application, { resolve: table.resolve, exportStatic, exportStaticFiles, handleProgressive });
+  return Object.assign(application, { resolve: table.resolve, exportStatic, exportStaticFiles, handleProgressive,
+    discoveryFiles: (): Readonly<Record<string, string>> => discovery?.files() ?? {},
+  });
 }
 
-export function portablePath(path: string) {
-  return path === "/" || (path.length <= 1024 && path.startsWith("/") &&
-    path.slice(1).split("/").every(part =>
-      /^[a-z0-9][a-z0-9_-]{0,63}$/.test(part) &&
-      !/^(?:con|nul|aux|prn|com[1-9]|lpt[1-9])$/.test(part)));
-}
+export { portablePath } from "./routes.js";
 
 async function render(runtime: Runtime, route: string, accept: string) {
   const response = await runtime.handle(new Request("https://export.invalid" + route, { headers: { accept } }));

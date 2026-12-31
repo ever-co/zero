@@ -112,3 +112,7 @@ The [HTTP delivery contract](./http-stream.md) covers response delivery and term
 ## Optional grounded planning
 
 [Grounded pages](./grounded-pages.md) cover a private input snapshot (FR-026), complete layout decisions (FR-027), projection in both languages (FR-028) and independent planners (FR-029).
+
+## Optional document discovery
+
+[Public discovery](./discovery.md) covers reviewed document selection (FR-030), site and agent discovery over HTTP (FR-031) and independent static publishing (FR-032).

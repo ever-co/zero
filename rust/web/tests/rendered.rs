@@ -602,3 +602,199 @@ fn progressive_site() {
         assert!(res.ends_with(&format!("{}</body></html>", data.failure)));
     }
 }
+
+#[test]
+fn discovery_v1() {
+    use ever_zero_web::discovery::DocumentDiscovery;
+    let data: Value = serde_json::from_str(include_str!(
+        "../../../packages/runtime/test/web/discovery-v1.json"
+    ))
+    .unwrap();
+    let fixture: Fixture = serde_json::from_str(include_str!(
+        "../../../packages/runtime/test/web/rendered-v1.json"
+    ))
+    .unwrap();
+    let site: Value = serde_json::from_str(include_str!(
+        "../../../packages/runtime/test/web/site-v1.json"
+    ))
+    .unwrap();
+    let mut site: DocumentSite = serde_json::from_value(site["site"].clone()).unwrap();
+    let settings: DocumentDiscovery = serde_json::from_value(data["settings"].clone()).unwrap();
+    let calls = Cell::new(0);
+    let shared = Cell::new(false);
+    let make = |routes| {
+        DocumentApplication::new(
+            DocumentTable::compile(routes).unwrap(),
+            Source {
+                plan: serde_json::to_vec(&fixture.plan).unwrap(),
+                calls: &calls,
+                shared: &shared,
+            },
+        )
+    };
+    let build = || make(fixture.routes.clone());
+    assert!(build().discovery_files().is_empty());
+    let app = build()
+        .with_site(site.clone())
+        .unwrap()
+        .with_discovery(settings.clone())
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(app.discovery_files()).unwrap(),
+        data["files"]
+    );
+    for (name, body) in app.discovery_files() {
+        let path = format!("/{name}");
+        let get = app.handle(
+            &Request::get(&path)
+                .header(header::HOST, "unrelated.test")
+                .body(())
+                .unwrap(),
+            None,
+        );
+        assert_eq!(get.status(), 200);
+        let media = if name.ends_with(".xml") {
+            "application/xml"
+        } else {
+            "text/plain"
+        };
+        assert_eq!(
+            get.headers()[header::CONTENT_TYPE],
+            format!("{media}; charset=utf-8")
+        );
+        assert_eq!(get.headers()[header::X_CONTENT_TYPE_OPTIONS], "nosniff");
+        assert_eq!(get.headers()[header::CACHE_CONTROL], "no-cache");
+        assert_eq!(
+            get.headers()[header::CONTENT_LENGTH],
+            body.len().to_string()
+        );
+        assert_eq!(get.body(), &body);
+        let head = app.handle(
+            &Request::head(&path)
+                .header(header::COOKIE, "")
+                .body(())
+                .unwrap(),
+            None,
+        );
+        assert_eq!(head.headers()[header::CACHE_CONTROL], "private, no-store");
+        assert_eq!(
+            head.headers()[header::CONTENT_LENGTH],
+            body.len().to_string()
+        );
+        assert!(head.body().is_empty());
+    }
+    for path in [
+        "/index.md",
+        "/articles/press_1-a/index.md",
+        "/sitemap.xml",
+        "/robots.txt",
+        "/llms.txt",
+    ] {
+        let query = Request::get(format!("{path}?private=1")).body(()).unwrap();
+        assert_eq!(app.handle(&query, None).status(), 404);
+        let post = app.handle(&Request::post(path).body(()).unwrap(), None);
+        assert_eq!(post.status(), 405);
+        assert_eq!(post.headers()[header::ALLOW], "GET, HEAD");
+        assert!(post.body().is_empty());
+    }
+    assert_eq!(calls.get(), 0);
+    let exported = app
+        .export_static_files(&["/", "/articles/press_1-a"])
+        .unwrap();
+    for page in &settings.pages {
+        let md = format!("{}/index.md", page.path.trim_end_matches('/'));
+        let get = app.handle(
+            &Request::get(&page.path)
+                .header(header::ACCEPT, "text/html")
+                .body(())
+                .unwrap(),
+            None,
+        );
+        assert_eq!(
+            get.headers()[header::LINK],
+            format!(
+                "<https://library.example/llms.txt>; rel=\"describedby\", <{}{md}>; rel=\"alternate\"; type=\"text/markdown\"",
+                settings.origin
+            )
+        );
+        let alias = app.handle(
+            &Request::get(&md)
+                .header(header::AUTHORIZATION, "")
+                .header(header::ACCEPT, "text/html")
+                .body(())
+                .unwrap(),
+            None,
+        );
+        assert_eq!(
+            alias.headers()[header::CONTENT_TYPE],
+            "text/markdown; charset=utf-8"
+        );
+        assert_eq!(alias.headers()[header::CACHE_CONTROL], "private, no-store");
+        assert!(
+            alias.headers()[header::LINK]
+                .to_str()
+                .unwrap()
+                .ends_with(&format!(
+                    "<{}{}>; rel=\"canonical\"",
+                    settings.origin, page.path
+                ))
+        );
+        assert_eq!(alias.body(), &exported[&md[1..]]);
+        assert!(!shared.get());
+        assert!(
+            app.handle(&Request::head(&md).body(()).unwrap(), None)
+                .body()
+                .is_empty()
+        );
+    }
+    assert!(
+        !app.handle(&Request::get("/articles/other").body(()).unwrap(), None)
+            .headers()
+            .contains_key(header::LINK)
+    );
+    calls.set(0);
+    for field in ["badOrigin", "badDate", "badPath"] {
+        for case in data[field].as_array().unwrap() {
+            let mut cfg = settings.clone();
+            let bad = case.as_str().unwrap().to_string();
+            match field {
+                "badOrigin" => cfg.origin = bad,
+                "badDate" => cfg.pages[0].modified = Some(bad),
+                _ => cfg.pages[0].path = bad,
+            }
+            assert!(build().with_discovery(cfg).is_err(), "{field} {case}");
+        }
+    }
+    let mut duplicate = settings.clone();
+    duplicate.pages.push(settings.pages[0].clone());
+    assert!(build().with_discovery(duplicate).is_err());
+    site.redirects.push(Redirect {
+        from: "/llms.txt".into(),
+        to: "/".into(),
+        status: 308,
+    });
+    assert!(
+        build()
+            .with_site(site.clone())
+            .unwrap()
+            .with_discovery(settings.clone())
+            .is_err()
+    );
+    assert!(
+        build()
+            .with_discovery(settings.clone())
+            .unwrap()
+            .with_site(site)
+            .is_err()
+    );
+    for pattern in ["/robots.txt", "/articles/:book/index.md", "/:file"] {
+        let mut routes = fixture.routes.clone();
+        routes.push(DocumentRoute {
+            pattern: pattern.into(),
+            access: ever_zero_web::routes::Access::Private,
+            layouts: vec![],
+        });
+        assert!(make(routes).with_discovery(settings.clone()).is_err());
+    }
+    assert_eq!(calls.get(), 0);
+}

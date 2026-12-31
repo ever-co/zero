@@ -44,3 +44,7 @@
 - [x] T021 Compile [grounded pages](./grounded-pages.md) from approved references and verify all three projections and rejection cases across TypeScript and Rust.
 - [x] T022 Exercise the optional model planners through their actual request boundaries, including budget, failure and cancellation behavior.
 - [x] T023 Verify a fresh authorized service session, the final decision and reuse through the other language without a new model call.
+
+- [x] T024 Compile a reviewed public discovery set in both languages and share byte fixtures, including an explicit Markdown link for each document. Reject origins, paths, dates and conflicts before publication.
+- [x] T025 Serve the [discovery views](./discovery.md) and Markdown aliases on TypeScript and Rust applications. Check method and credential isolation, response links and zero source reads for the discovery files.
+- [x] T026 Stage the same discovery bytes on both static publishers, reject destinations outside the approved export and preserve the original three-file contract.

@@ -276,7 +276,7 @@ jobs:
           cargo +stable test --locked --all-features --manifest-path rust/web/Cargo.toml --test http_stream -- --include-ignored
           pnpm --filter @ever-zero/plugin-conversation-client exec node test/browser/embedded.mjs
           pnpm --filter @ever-zero/plugin-conversation-client exec node test/browser/assets.mjs
-          pnpm --filter @ever-zero/runtime exec vitest run test/web/node.test.ts test/web/rendered.test.ts test/web/assets.test.ts test/web/grounded.test.ts
+          pnpm --filter @ever-zero/runtime exec vitest run test/web/node.test.ts test/web/rendered.test.ts test/web/discovery.test.ts test/web/assets.test.ts test/web/grounded.test.ts
           cargo +stable test --locked --manifest-path rust/web/Cargo.toml --features page --test assets
           pnpm --filter '@ever-zero/deploy-node...' --filter '@ever-zero/deploy-vercel...' --filter '@ever-zero/deploy-cloudflare...' build
           pnpm --filter @ever-zero/deploy-node exec vitest run src/bake.test.ts

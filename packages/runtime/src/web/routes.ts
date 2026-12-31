@@ -123,3 +123,10 @@ export function compileDocumentRoutes<const Path extends string>(
     },
   });
 }
+
+export function portablePath(path: string) {
+  return path === "/" || (path.length <= 1024 && path.startsWith("/") &&
+    path.slice(1).split("/").every(part =>
+      /^[a-z0-9][a-z0-9_-]{0,63}$/.test(part) &&
+      !/^(?:con|nul|aux|prn|com[1-9]|lpt[1-9])$/.test(part)));
+}

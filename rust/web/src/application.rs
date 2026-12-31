@@ -1,6 +1,7 @@
 //! Document application and tier-zero export, spec 058 FR-006.
 use crate::{
     Representation, WebDecision, WebRequest, decide_web_request,
+    discovery::{DocumentDiscovery, Index},
     plan::{Document, DocumentError},
     progressive::{PageSection, SectionBody, SiteNavigation},
     routes::{Access, DocumentMatch, DocumentTable},
@@ -36,6 +37,7 @@ pub struct DocumentApplication<S> {
     source: S,
     site: Option<DocumentSite>,
     navigation: Option<SiteNavigation>,
+    discovery: Option<Index>,
 }
 
 impl<S: DocumentSource> DocumentApplication<S> {
@@ -45,14 +47,36 @@ impl<S: DocumentSource> DocumentApplication<S> {
             source,
             site: None,
             navigation: None,
+            discovery: None,
         }
     }
 
     /// Enable host-owned HTML presentation after validating the entire site.
     pub fn with_site(mut self, site: DocumentSite) -> Result<Self, &'static str> {
         site.validate(&self.routes)?;
+        if let Some(index) = &self.discovery {
+            index.check_site(&site)?;
+        }
         self.site = Some(site);
         Ok(self)
+    }
+
+    /// Publish only the configured concrete public pages. No document is read here.
+    pub fn with_discovery(mut self, settings: DocumentDiscovery) -> Result<Self, &'static str> {
+        let index = Index::compile(settings, &self.routes)?;
+        if let Some(site) = &self.site {
+            index.check_site(site)?;
+        }
+        self.discovery = Some(index);
+        Ok(self)
+    }
+
+    /// Separate root files. Keep the existing three-file document contract intact.
+    pub fn discovery_files(&self) -> BTreeMap<String, String> {
+        self.discovery
+            .as_ref()
+            .map(|index| index.files.clone())
+            .unwrap_or_default()
     }
 
     /// Add public, canonical links to the site's ordinary and static HTML.
@@ -164,6 +188,20 @@ impl<S: DocumentSource> DocumentApplication<S> {
         request: &Request<B>,
         actor: Option<&S::Principal>,
     ) -> Response<String> {
+        if let Some(index) = &self.discovery {
+            if let Some(response) = index.serve(request, actor.is_some(), |target| {
+                self.document(target, actor)
+            }) {
+                return response;
+            }
+            let mut response = self.present(request, actor);
+            index.link(&mut response, request.uri().path());
+            return response;
+        }
+        self.present(request, actor)
+    }
+
+    fn present<B>(&self, request: &Request<B>, actor: Option<&S::Principal>) -> Response<String> {
         let Some(site) = &self.site else {
             return self.document(request, actor);
         };

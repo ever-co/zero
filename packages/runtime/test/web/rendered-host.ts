@@ -3,7 +3,7 @@ import { z } from "zod";
 import { project } from "../../../plugins/kit-html/src/engine/project.js";
 import type { UINode, UIPlan } from "../../../plugins/kit-html/src/ir/ir-types.js";
 import { makeFakeAgent, makeFakeGrounding, makeProviders, planFor } from "../fakes.js";
-import { createDocumentApplication, type DocumentRoute, type DocumentSite } from "../../src/index.js";
+import { createDocumentApplication, type DocumentRoute, type DocumentSite, type DocumentDiscovery } from "../../src/index.js";
 
 // Bridge the runtime's type field and the kit's component field at the provider boundary.
 const schema = z.strictObject({
@@ -23,6 +23,7 @@ function kitNode(value: unknown): UINode {
 
 export function renderedHost(
   fixture: { plan: UIPlan; routes: DocumentRoute[] }, actor?: string, site?: DocumentSite, onRetrieve?: () => void,
+  discovery?: DocumentDiscovery,
 ) {
   return createDocumentApplication(makeProviders({
     agent: makeFakeAgent({ plan: { ...planFor("article"), ir: runtimeNode(fixture.plan.root) } }),
@@ -41,7 +42,7 @@ export function renderedHost(
     },
   }), {
     ...(site ? { site } : {}),
-    routes: fixture.routes,
+    routes: fixture.routes, discovery,
     authorize: (_, match) => !!actor && match.params.team === actor,
   });
 }

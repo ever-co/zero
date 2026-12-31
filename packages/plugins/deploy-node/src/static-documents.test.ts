@@ -30,3 +30,18 @@ it("stages public documents for a directory server", async () => {
   }
   expect(existsSync(join(root, "server"))).toBe(false);
 });
+
+it("checks discovery against the approved paths before staging the three public indexes", async () => {
+  using parent = mkdtempDisposableSync(join(tmpdir(), "zero-discovery-"));
+  const target = join(parent.path, "public");
+  const { settings, files: expected } = JSON.parse(readFileSync(
+    new URL("../../../runtime/test/web/discovery-v1.json", import.meta.url), "utf8",
+  ));
+  const discovery = { ...settings, pages: [{ ...settings.pages[0], path: "/desk" }] };
+  await expect(stageStaticDocuments(files, paths, target, { discovery })).rejects.toThrow();
+  expect(existsSync(target)).toBe(false);
+  const root = await stageStaticDocuments(files, paths, target, { discovery: settings });
+  for (const [path, body] of Object.entries(expected)) {
+    expect(readFileSync(join(root, path), "utf8")).toBe(body);
+  }
+});

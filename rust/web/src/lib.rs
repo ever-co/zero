@@ -10,6 +10,7 @@ pub mod assets;
 pub mod changes;
 #[cfg(feature = "conversation")]
 pub mod conversation;
+pub mod discovery;
 pub mod forms;
 pub mod grounded;
 #[cfg(feature = "http1")]

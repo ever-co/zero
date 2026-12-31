@@ -1,0 +1,58 @@
+{
+  "settings": {
+    "origin": "https://library.example",
+    "title": "West Library",
+    "description": "Public guides for 東京.",
+    "pages": [
+      {
+        "path": "/articles/press_1-a",
+        "title": "News [2028]",
+        "description": "Reader's picks & updates."
+      },
+      {
+        "path": "/",
+        "title": "Library",
+        "description": "Start here.",
+        "modified": "2028-02-29"
+      }
+    ]
+  },
+  "files": {
+    "llms.txt": "# West Library\n> Public guides for 東京.\n\n## Content\n- [Library](https://library.example/index.md): Start here.\n- [News \\[2028\\]](https://library.example/articles/press_1-a/index.md): Reader's picks \\& updates.\n",
+    "sitemap.xml": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n  <url><loc>https://library.example/</loc><lastmod>2028-02-29</lastmod></url>\n  <url><loc>https://library.example/articles/press_1-a</loc></url>\n</urlset>\n",
+    "robots.txt": "User-agent: *\nDisallow: /\nAllow: /llms.txt$\nAllow: /sitemap.xml$\nAllow: /$\nAllow: /index.md$\nAllow: /articles/press_1-a$\nAllow: /articles/press_1-a/index.md$\n\nSitemap: https://library.example/sitemap.xml\n"
+  },
+  "badOrigin": [
+    "https://library.example/",
+    "http://library.example",
+    "https://library.example?x=9",
+    "https://other@library.example",
+    "https://a.com\n",
+    "https://INVALID.example",
+    "https://a..example",
+    "https://example.com:8888",
+    "https://127.0.0.1",
+    "https://a.com#summary",
+    "https://xn--bad.test"
+  ],
+  "badDate": [
+    "2026-02-29",
+    "1900-02-29",
+    "2000-00-01",
+    "2026-11-31",
+    "0000-01-01",
+    "2026-1-1",
+    "2026-01-01Z"
+  ],
+  "badPath": [
+    "/workspace/blue",
+    "/not-found",
+    "/articles/:slug",
+    "/articles/press_1-a?secret",
+    "/articles/..",
+    "/articles/con",
+    "/index.md",
+    "/articles/%C3%A9",
+    "/articles/"
+  ]
+}

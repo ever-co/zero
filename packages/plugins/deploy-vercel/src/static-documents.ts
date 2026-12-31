@@ -1,7 +1,7 @@
 /** 058 FR-007, FR-022. Static-only Build Output v3 with explicit media types. */
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { compileAssets, imageProvider, planStaticDocuments, type ImageSettings, type PublicAsset } from "@ever-zero/runtime";
+import { compileAssets, imageProvider, planStaticDocuments, planDiscovery, type DocumentDiscovery, type ImageSettings, type PublicAsset } from "@ever-zero/runtime";
 import { writeBuildOutput, type VercelRoute } from "./build-output.js";
 
 export function vercelImages(settings: ImageSettings) {
@@ -11,9 +11,12 @@ export function vercelImages(settings: ImageSettings) {
 
 export async function stageStaticDocuments(
   files: Readonly<Record<string, string>>, approved: readonly string[], directory: string,
-  media?: { readonly assets: readonly PublicAsset[]; readonly images?: ImageSettings },
+  media?: { readonly assets?: readonly PublicAsset[]; readonly discovery?: DocumentDiscovery; readonly images?: ImageSettings },
 ): Promise<string> {
   const plan = planStaticDocuments(files, approved);
+  for (const file of media?.discovery ? planDiscovery(media.discovery, approved) : []) {
+    plan.push({ ...file, route: "/" + file.path });
+  }
   const settings = media?.images && { widths: media.images.widths, quality: media.images.quality };
   const transform = settings && vercelImages(settings);
   const catalog = await compileAssets(media?.assets ?? []);
