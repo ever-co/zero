@@ -130,3 +130,7 @@ See the [capability map](../specs/056-portable-agent-runtime/capabilities.md) fo
 ## Bind an isolated environment
 
 The [optional sandbox entry](../specs/069-agent-workspace/service.md) configures the environment and selector in the service project. Keep the chosen environment consistent with the boot preference. Selecting a runtime, attaching a client or publishing a tool grants no additional host file access.
+
+## Bind an isolated program
+
+A service project can [review the program catalog](../specs/063-turn-composition/programs.md) before registering a workflow tool. The provider needs a project build with the isolated runtime, plus a durable worker for resumable operations. Keep direct tool grants independent.

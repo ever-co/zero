@@ -38,3 +38,7 @@ The [catalog contract](./catalog.md) defines ranking, authorization, byte ceilin
 ## Tool extensions
 
 [Reusable tool mounts](./mounts.md) define namespaced selection (FR-023), live authority (FR-024) and private, versioned state (FR-025). They use the existing native catalog. They cannot choose a model, install code, declare an extra grant or change the turn budget.
+
+## Optional isolated programs
+
+[Program review](./programs.md) covers an explicit execution mode and child budget (FR-026), reconciliation against a reviewed static inventory (FR-027) and a separate service adapter (FR-028). Both native hosts retain the [scoped catalog](./catalog.md) when a program runtime is unavailable.

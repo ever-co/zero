@@ -52,6 +52,11 @@
       "types": "./dist/hooks.d.ts",
       "import": "./dist/hooks.js",
       "default": "./dist/hooks.js"
+    },
+    "./programs": {
+      "types": "./dist/programs.d.ts",
+      "import": "./dist/programs.js",
+      "default": "./dist/programs.js"
     }
   },
   "files": [
@@ -165,6 +170,11 @@
         "types": "./dist/hooks.d.ts",
         "import": "./dist/hooks.js",
         "default": "./dist/hooks.js"
+      },
+      "./programs": {
+        "types": "./dist/programs.d.ts",
+        "import": "./dist/programs.js",
+        "default": "./dist/programs.js"
       }
     }
   }

@@ -207,7 +207,7 @@ jobs:
           pnpm --filter @ever-zero/sandbox-hosted test
           pnpm --filter @ever-zero/plugin-sandbox-e2b exec vitest run test/provider.test.ts test/sessions.test.ts
           pnpm --filter @ever-zero/plugin-sandbox-daytona exec vitest run test/provider.test.ts test/sessions.test.ts
-          pnpm --filter @ever-zero/plugin-runtime-eve exec vitest run test/sandbox.test.ts test/sessions.test.ts test/embedded.test.ts test/transport.test.ts test/progress.test.ts test/hooks.test.ts test/memory.test.ts test/evals.test.ts test/slack.test.ts
+          pnpm --filter @ever-zero/plugin-runtime-eve exec vitest run test/sandbox.test.ts test/sessions.test.ts test/embedded.test.ts test/transport.test.ts test/progress.test.ts test/hooks.test.ts test/memory.test.ts test/evals.test.ts test/slack.test.ts test/programs.test.ts
           pnpm --filter @ever-zero-example/agent-loopback typecheck
           pnpm --filter '@ever-zero-example/portable-app^...' build
           pnpm --filter @ever-zero/runtime exec vitest run test/evaluations.test.ts test/action-form.test.ts test/uploads.test.ts

@@ -27,3 +27,7 @@
 - [x] T019 Mount the same reviewed tool extension twice on the TypeScript and Rust hosts. Test qualified calls, namespace collisions, duplicate tools, invalid revisions and hidden mounts.
 - [x] T020 Cover revocation during selection, approval and execution, a step narrowing its namespaces and receipt replay. Suppress late results without replaying an effect.
 - [x] T021 Reopen a private state slot across processes using the same scope, session, mount and release. Verify isolation by caller, mount, package, revision and session.
+
+- [x] T022 Match a fixed tool and child inventory against a complete review. Exercise additions, removals, duplicates, malformed names, disjoint grants, mutation and the child budget.
+- [x] T023 Bind the three opt-in execution modes using the public service constructor. Check the installed input schema, foreground and background shapes, both package export maps and an engine-free default entry.
+- [ ] T024 Verify an isolated project build, a program that reads two approved tools, a suspended human decision, a denied call, cancellation and recovery on the selected durable worker before enabling it.
