@@ -87,7 +87,10 @@ it("checks provider inventory without activating unreviewed content or exposing 
 it("keeps all host plans separate from project installers and service setup", async () => {
   const launch = vi.fn(async () => 0);
   const items = listHostProviders();
-  expect(items).toHaveLength(48);
+  expect(items).toHaveLength(49);
+  expect(listHostProviders("records/memory", { local: true })).toMatchObject([{
+    bindings: [{ symbol: "memoryRecords" }, { symbol: "records::MemoryRecords" }],
+  }]);
   expect(listHostProviders("session/selection", { local: true })).toMatchObject([{
     bindings: [{ symbol: "createSelectionCache" }, { symbol: "selection::SelectionCache", feature: "catalog" }],
   }]);

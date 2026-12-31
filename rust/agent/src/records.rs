@@ -35,6 +35,38 @@ pub trait Records {
     fn remove_prefix(&mut self, prefix: &str) -> Result<(), RecordError>;
 }
 
+fn check(s: &str, limit: usize, allow_empty: bool) -> Result<(), RecordError> {
+    if (!allow_empty && s.is_empty()) || s.contains('\0') {
+        return Err(RecordError::Invalid);
+    }
+    if s.len() > limit {
+        return Err(RecordError::Limit);
+    }
+    Ok(())
+}
+
+fn validate_batch(writes: &[Write<'_>]) -> Result<(), RecordError> {
+    if writes.len() > 1024 {
+        return Err(RecordError::Limit);
+    }
+    let mut bytes = 0;
+    for w in writes {
+        check(w.key, 2048, false)?;
+        if let Some(v) = w.expected {
+            check(v, 512, true)?;
+        }
+        check(w.value, 8388608, true)?;
+        bytes += w.value.len();
+        if bytes > 16777216 {
+            return Err(RecordError::Limit);
+        }
+    }
+    Ok(())
+}
+
+mod memory;
+pub use memory::MemoryRecords;
+
 #[cfg(feature = "sqlite")]
 mod sqlite;
 #[cfg(feature = "sqlite")]

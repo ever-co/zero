@@ -67,6 +67,8 @@ const providers: readonly HostProvider[] = Object.freeze([
     ts("runtime-native", "sharedSqliteSessionStore"), rust("SqliteStore::open_shared", "sqlite")),
   entry("session/selection", "Private selection inputs", "local", "Bind private records and a deployment ID. Recheck tool access and load only read-only data.",
     ts("runtime-native", "createSelectionCache"), rust("selection::SelectionCache", "catalog")),
+  entry("records/memory", "In-memory session records", "local", "Give each private namespace its own store. Set byte and record limits. State expires with the instance.",
+    ts("runtime-native/records", "memoryRecords"), rust("records::MemoryRecords")),
   entry("records/sqlite", "Shared SQLite session records", "local", "Open a private connection and bind a compatible record namespace.",
     ts("runtime-native/records", "sqliteRecords"), rust("records::SqliteRecords", "sqlite")),
   entry("memory/sqlite", "SQLite private notes", "local", "Choose the sqlite driver and a private filename. Bind the verified owner.",

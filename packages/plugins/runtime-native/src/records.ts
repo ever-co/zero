@@ -56,6 +56,83 @@ function protect<T>(fn: () => T): T {
   }
 }
 
+function prepare(ops: readonly ConditionalWrite[]) {
+  if (!Array.isArray(ops)) throw new RecordFailure("invalid");
+  if (ops.length > 1024) throw new RecordFailure("limit");
+  let size = 0;
+  return Array.from(ops, op => {
+    if (!op) throw new RecordFailure("invalid");
+    const { key, expectedVersion, value } = op;
+    size += checked(value, 8 * 1024 * 1024, true);
+    if (size > 16 * 1024 * 1024) throw new RecordFailure("limit");
+    if (expectedVersion !== null) checked(expectedVersion, 512, true);
+    return { key: keyBytes(key), expectedVersion, value };
+  });
+}
+
+/** 073 FR-007. A private instance for one process lifetime. Never evicts a receipt. */
+export function memoryRecords(
+  { maxBytes = 64 * 1024 * 1024, maxRecords = 10_000 }: { maxBytes?: number; maxRecords?: number } = {},
+): Required<SessionRecords> {
+  if (!Number.isSafeInteger(maxBytes) || maxBytes < 1 || maxBytes > 0x7fff_ffff ||
+      !Number.isSafeInteger(maxRecords) || maxRecords < 1 || maxRecords > 10_000) {
+    throw new RecordFailure("invalid");
+  }
+  const rows = new Map<string, RecordEntry>();
+  let size = 0;
+  async function batch(ops: readonly ConditionalWrite[]): Promise<readonly WriteResult[]> {
+    const writes = prepare(ops);
+    return protect(() => {
+      // Stage only changed keys. Repeated operations observe earlier writes in this batch.
+      const pending = new Map<string, RecordEntry>();
+      let bytes = size;
+      let count = rows.size;
+      const results = writes.map(({ key, expectedVersion, value }): WriteResult => {
+        const name = key.toString("utf8");
+        const old = pending.get(name) ?? rows.get(name);
+        if ((old?.version ?? null) !== expectedVersion) return { ok: false };
+        if (old) bytes -= Buffer.byteLength(old.value);
+        else { bytes += key.length; count++; }
+        bytes += Buffer.byteLength(value);
+        if (bytes > maxBytes || count > maxRecords) throw new RecordFailure("limit");
+        const version = randomUUID();
+        pending.set(name, { value, version });
+        return { ok: true, version };
+      });
+      for (const [key, row] of pending) rows.set(key, row);
+      size = bytes;
+      return results;
+    });
+  }
+  function remove(key: string) {
+    const row = rows.get(key);
+    if (!row) return;
+    size -= Buffer.byteLength(key) + Buffer.byteLength(row.value);
+    rows.delete(key);
+  }
+  const store: Required<SessionRecords> = {
+    async get(key) {
+      checked(key, 2048);
+      const row = rows.get(key);
+      return row && { ...row };
+    },
+    async cas(key, expectedVersion, value) { return (await batch([{ key, expectedVersion, value }]))[0]!; },
+    casMany: batch,
+    async list(prefix) {
+      checked(prefix, 2048, true);
+      const keys = [];
+      for (const key of rows.keys()) if (key.startsWith(prefix)) keys.push(Buffer.from(key));
+      return keys.sort(Buffer.compare).map(key => key.toString("utf8"));
+    },
+    async delete(key) { checked(key, 2048); remove(key); },
+    async deletePrefix(prefix) {
+      checked(prefix, 2048);
+      for (const key of rows.keys()) if (key.startsWith(prefix)) remove(key);
+    },
+  };
+  return Object.freeze(store);
+}
+
 export function sqliteRecords(db: DatabaseSync, scope: string): Required<SessionRecords> {
   if (typeof scope !== "string" || !/^[a-zA-Z0-9._-]{1,128}$/.test(scope)) throw new RecordFailure("invalid");
   return protect(() => {
@@ -70,18 +147,8 @@ export function sqliteRecords(db: DatabaseSync, scope: string): Required<Session
     const removePrefix = db.prepare("DELETE FROM zero_record_v1 WHERE scope=? AND key>=? AND key<?");
 
     async function batch(ops: readonly ConditionalWrite[]): Promise<readonly WriteResult[]> {
-      if (!Array.isArray(ops)) throw new RecordFailure("invalid");
-      if (ops.length > 1024) throw new RecordFailure("limit");
-      if (!ops.length) return [];
-      let size = 0;
-      const writes = Array.from(ops, op => {
-        if (!op) throw new RecordFailure("invalid");
-        const { key, expectedVersion, value } = op;
-        size += checked(value, 8 * 1024 * 1024, true);
-        if (size > 16 * 1024 * 1024) throw new RecordFailure("limit");
-        if (expectedVersion !== null) checked(expectedVersion, 512, true);
-        return { key: keyBytes(key), expectedVersion, value };
-      });
+      const writes = prepare(ops);
+      if (!writes.length) return [];
       return protect(() => {
         db.exec("BEGIN IMMEDIATE");
         try {

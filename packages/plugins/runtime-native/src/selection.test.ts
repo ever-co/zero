@@ -2,7 +2,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, expect, it, vi } from "vitest";
 import { createSelectionCache, selectionPrefix, type SelectionKey } from "./selection.js";
-import { sqliteRecords } from "./records.js";
+import { memoryRecords, sqliteRecords } from "./records.js";
 
 const ctx = {
   scope: { application: "desk", tenant: "north", principal: "reader" },
@@ -103,4 +103,14 @@ it("fails closed on corrupted records without leaking storage or invoking the lo
   await records.cas(slot!, record.version, "private malformed data");
   await expect(cache.read(ctx, key, loader)).rejects.toThrow(message);
   expect(loader).toHaveBeenCalledOnce();
+});
+
+it("reuses a selection in one process without opening a database", async () => {
+  const records = memoryRecords();
+  const read = vi.fn(() => ["atlas.lookup"]);
+  await createSelectionCache(records, "blue").read(ctx, key, read);
+  expect(await createSelectionCache(records, "blue").read(ctx, key, read)).toEqual(["atlas.lookup"]);
+  expect(read).toHaveBeenCalledOnce();
+  await createSelectionCache(memoryRecords(), "blue").read(ctx, key, read);
+  expect(read).toHaveBeenCalledTimes(2);
 });

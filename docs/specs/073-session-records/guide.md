@@ -2,6 +2,32 @@
 
 Use a conversation provider for ordinary sends, questions and replies. Use conditional records when implementing a storage adapter or embedding a runtime with its own event format. Both native hosts can operate on the same [SQLite layout](./rows.md). Keep independent applications and incompatible event formats in separate scopes.
 
+## Choose the storage lifetime
+
+Choose `host/records/memory` for one process and `host/records/sqlite` for restart recovery. Both native hosts also accept an application-provided store. A private instance is one namespace. Keep it alive across reads and across any service handle replacements that require replay. Create a separate instance for each independent tenant. A new instance starts empty.
+
+For an in-process TypeScript agent, select the store without opening a database.
+
+```ts
+import { createSelectionCache } from "@ever-zero/runtime-native";
+import { memoryRecords } from "@ever-zero/runtime-native/records";
+
+const records = memoryRecords({ maxBytes: 4 * 1024 * 1024, maxRecords: 500 });
+const inputs = createSelectionCache(records, "library.v2");
+```
+
+The Rust implementation of `Records` is available in the default build. Enable `catalog` to bind [dynamic selection](../063-turn-composition/selection.md) to it.
+
+```rust
+use ever_zero_agent::records::{MemoryRecords, RecordError};
+
+fn inputs() -> Result<MemoryRecords, RecordError> {
+    MemoryRecords::new(4 * 1024 * 1024, 500)
+}
+```
+
+The defaults are 64 MiB of UTF-8 keys and values and 10,000 live records. Configure 1 to 2,147,483,647 bytes and 1 to 10,000 entries. These limits exclude versions, runtime overhead and temporary copies. Each successful operation must fit at its position in the batch. If a batch exceeds either limit, the store rejects it without publishing any changes. Release expired entries explicitly under the host's retention policy. A lost process loses its receipts, so choose durable storage when a retry can repeat an external effect.
+
 ## Conditional writes
 
 The host opens the database and supplies the authorized namespace. Keep that namespace stable through upgrades. Do not select it from a message or URL parameter. For example, an indexing worker can attempt two inserts together.

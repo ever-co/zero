@@ -11,16 +11,6 @@ fn opaque(_: rusqlite::Error) -> RecordError {
     RecordError::Unavailable
 }
 
-fn check(s: &str, limit: usize, allow_empty: bool) -> Result<(), RecordError> {
-    if (!allow_empty && s.is_empty()) || s.contains('\0') {
-        return Err(RecordError::Invalid);
-    }
-    if s.len() > limit {
-        return Err(RecordError::Limit);
-    }
-    Ok(())
-}
-
 fn upper(prefix: &str, allow_empty: bool) -> Result<Vec<u8>, RecordError> {
     check(prefix, 2048, allow_empty)?;
     let mut end = prefix.as_bytes().to_vec();
@@ -75,23 +65,9 @@ impl Records for SqliteRecords {
     }
 
     fn batch(&mut self, writes: &[Write<'_>]) -> Result<Vec<Written>, RecordError> {
-        if writes.len() > 1024 {
-            return Err(RecordError::Limit);
-        }
+        validate_batch(writes)?;
         if writes.is_empty() {
             return Ok(Vec::new());
-        }
-        let mut bytes = 0;
-        for w in writes {
-            check(w.key, 2048, false)?;
-            if let Some(v) = w.expected {
-                check(v, 512, true)?;
-            }
-            check(w.value, 8388608, true)?;
-            bytes += w.value.len();
-            if bytes > 16777216 {
-                return Err(RecordError::Limit);
-            }
         }
         let tx = self
             .db

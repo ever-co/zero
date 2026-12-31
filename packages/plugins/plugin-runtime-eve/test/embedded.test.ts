@@ -5,12 +5,16 @@ import { simulateReadableStream } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { defineTool } from "eve/tools";
 import { verifySessionStorage } from "eve/experimental/agent/storage";
-import { sqliteRecords } from "@ever-zero/runtime-native/records";
+import { memoryRecords, sqliteRecords } from "@ever-zero/runtime-native/records";
 import { embeddedAgent, sessionOffer } from "../src/embedded.js";
 
-it.each([true, false])("passes public session storage conformance with batch enabled = %s", async enabled => {
+const storage = [
+  ["sqlite", true], ["sqlite", false], ["memory", true], ["memory", false],
+] as const;
+
+it.each(storage)("passes public %s storage conformance with batch enabled = %s", async (kind, enabled) => {
   using db = new DatabaseSync(":memory:");
-  const { casMany, ...store } = sqliteRecords(db, "conformance");
+  const { casMany, ...store } = kind === "memory" ? memoryRecords() : sqliteRecords(db, "conformance");
   await verifySessionStorage(() => enabled ? { ...store, casMany } : store);
 });
 
@@ -20,9 +24,9 @@ const usage = {
 };
 const finishReason = { unified: "stop", raw: "stop" } as const;
 
-it.each([true, false])("replays without repeating inference or widening the menu, single writes = %s", async singleWrites => {
+it.each(storage)("replays %s without repeating inference or widening the menu, single writes = %s", async (kind, singleWrites) => {
   using db = new DatabaseSync(":memory:");
-  const store = sqliteRecords(db, "application");
+  const store = kind === "memory" ? memoryRecords() : sqliteRecords(db, "application");
   const casMany = vi.fn(store.casMany);
   const observed: string[][] = [];
   const model = new MockLanguageModelV4({

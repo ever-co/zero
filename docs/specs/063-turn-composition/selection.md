@@ -26,7 +26,7 @@ Payloads allow null, booleans, well-formed Unicode strings, safe integers, array
 
 ## Use a host store
 
-Run `0 integrations plan host/session/selection --host typescript` or `--host rust` to see the binding. SQLite is one [record provider](../073-session-records/rows.md). In TypeScript a host can also supply just the `get` and `cas` operations. In Rust, a record store can be any implementation of `Records`. Use a private database or a dedicated namespace. The host must authenticate every caller before cache access.
+Run `0 integrations plan host/session/selection --host typescript` or `--host rust` to see the binding. Choose a [process-local store](../073-session-records/guide.md#choose-the-storage-lifetime) or [shared SQLite records](../073-session-records/rows.md). In TypeScript a host can also supply just the `get` and `cas` operations. In Rust, a record store can be any implementation of `Records`. Use a private database or a dedicated namespace. The host must authenticate every caller before cache access.
 
 ### TypeScript
 

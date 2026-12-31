@@ -29,3 +29,9 @@ In an embedded application the host can mount a reviewed tool set and discover a
 ## FR-006. Local browser storage
 
 Allow a public application to select transient memory or a named IndexedDB database instead of a server store. Require an explicit selection. Test a reload, a previous delivery ID and a fresh user scope with a self-contained browser bundle and no remote model. Cache only data suitable for every script on the origin. A browser account change must use a separate namespace and a separate session.
+
+## FR-007. Process-local conditional records
+
+Supply an in-memory adapter for both hosts. Each instance owns an isolated namespace until the host drops it. Require no database or filesystem access. Preserve the same batch, version, prefix, byte-order and per-operation limits as the persistent store. A failed operation due to malformed input or capacity must leave the entire batch unchanged. Account for keys and values in UTF-8 bytes and also cap the number of records. Reject excess writes before committing them. Never evict a live receipt implicitly. Do not promise restart recovery with this adapter.
+
+Use the same [selection contract](../063-turn-composition/selection.md) with either storage provider. Exercise the service provider's single and batched conditional writes against both. Application shutdown, authorization, retention and any transition to durable storage remain host decisions.

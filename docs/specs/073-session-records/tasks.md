@@ -9,3 +9,6 @@
 - [x] T006 Exercise an embedded dynamic tool across repeated turns, a second session and a revoked grant. Confirm a cached discovery cannot reopen an offer.
 
 - [x] T007 Bundle the optional provider for a browser and run against disposable local storage in Chromium. Check replay after reload and isolation of a new namespace.
+
+- [x] T008 Implement bounded in-memory records in TypeScript and Rust. Verify order, Unicode prefixes, conflicts, capacity, stale versions, failed batches and isolation.
+- [x] T009 Run selection without a database in both languages and verify both service storage paths against the in-memory provider.
