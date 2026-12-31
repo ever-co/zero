@@ -67,3 +67,7 @@ pnpm --filter @ever-zero/queue test
 ```
 
 The offline suite uses real in-memory and file-backed databases. See [spec 061](../../../docs/specs/061-portable-queues/spec.md) and [Node SQLite](https://nodejs.org/api/sqlite.html).
+
+## Scheduled delivery
+
+Use [scoped schedule delivery](../../../docs/specs/061-portable-queues/scheduled-providers.md) to bind a verified occurrence to a saved task or page and a queue with the same scope. The optional `/schedules` entry imports no hosted SDK.

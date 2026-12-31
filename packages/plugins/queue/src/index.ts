@@ -41,6 +41,11 @@ export interface JobQueue {
   poll(handle: JobHandler): Promise<PollResult>;
 }
 
+/** Carries a scope check without exposing the bound identity on the wire. */
+export interface ScopedJobQueue extends JobQueue {
+  matchesScope(expected: QueueScope): boolean;
+}
+
 export interface Receipt {
   readonly partition: string;
   readonly operationId: string;
@@ -106,7 +111,7 @@ function decode(body: Uint8Array | string, partition: string): QueueJob | "malfo
 /** Bind only authenticated host configuration. All body fields stay untrusted. */
 export function createQueue(
   grant: QueueGrant, transport: QueueTransport, journal: DeliveryJournal,
-): JobQueue {
+): ScopedJobQueue {
   const { application, tenant, principal, queue } = grant.scope ?? {};
   const { allow, maxAttempts = 5, retrySeconds = 30 } = grant;
   if (![application, tenant, principal, queue].every(token) || typeof allow !== "function" ||
@@ -122,6 +127,10 @@ export function createQueue(
   }
 
   return {
+    matchesScope(expected) {
+      return application === expected.application && tenant === expected.tenant &&
+        principal === expected.principal && queue === expected.queue;
+    },
     async publish(input) {
       const job = jobOf(input);
       if (!job) throw new QueueError("message");

@@ -17,6 +17,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./schedules": {
+      "types": "./dist/schedules.d.ts",
+      "import": "./dist/schedules.js",
+      "default": "./dist/schedules.js"
     }
   },
   "engines": {
@@ -36,7 +41,14 @@
     "@ever-zero/queue": "workspace:*",
     "@vercel/queue": "^0.12.1"
   },
+  "peerDependencies": {
+    "@vercel/schedules": "^0.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@vercel/schedules": { "optional": true }
+  },
   "devDependencies": {
+    "@vercel/schedules": "0.1.0",
     "@types/node": "^26.6.12",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
@@ -49,7 +61,8 @@
     "provides": [],
     "needs": {
       "network": [
-        "*.vercel-queue.com"
+        "*.vercel-queue.com",
+        "vercel-schedules.com"
       ],
       "secrets": [
         "VERCEL_OIDC_TOKEN"

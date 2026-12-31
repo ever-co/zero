@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync as Database } from "node:sqlite";
 import {
-  createQueue, QueueError, type DeliveryJournal, type JobQueue, type QueueGrant, type QueueTransport,
+  createQueue, QueueError, type DeliveryJournal, type ScopedJobQueue, type QueueGrant, type QueueTransport,
 } from "./index.js";
 
 const LEASE_MS = 300_000;
@@ -101,7 +101,7 @@ function sqliteTransport(db: Database): QueueTransport {
 }
 
 /** Keep the connection open until all polls finish. The host chooses the database path. */
-export function sqliteQueue(db: Database, grant: QueueGrant): JobQueue {
+export function sqliteQueue(db: Database, grant: QueueGrant): ScopedJobQueue {
   // Defer all SQL, including schema initialization, until the corresponding grant passes.
   let transport: QueueTransport | undefined;
   let journal: DeliveryJournal | undefined;

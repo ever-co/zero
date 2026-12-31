@@ -58,6 +58,8 @@ on:
       - "packages/plugins/proto-rest/**"
       - "docs/specs/065-api-connections/**"
       - "packages/plugins/queue/**"
+      - "packages/plugins/queue-vercel/**"
+      - "docs/specs/061-portable-queues/**"
       - "packages/plugins/conversation-channel/**"
       - "packages/core/src/runtime/files.ts"
       - "packages/plugins/conversation-client/**"
@@ -126,6 +128,8 @@ on:
       - "packages/plugins/proto-rest/**"
       - "docs/specs/065-api-connections/**"
       - "packages/plugins/queue/**"
+      - "packages/plugins/queue-vercel/**"
+      - "docs/specs/061-portable-queues/**"
       - "packages/plugins/conversation-channel/**"
       - "packages/core/src/runtime/files.ts"
       - "packages/plugins/conversation-client/**"
@@ -178,7 +182,7 @@ jobs:
           cache: pnpm
       - name: Check both TypeScript session stores
         run: |
-          pnpm --filter '@ever-zero-example/agent-loopback...' --filter '@ever-zero-example/portable-app...' --filter '@ever-zero/plugin-conversation-channel...' --filter '@ever-zero/plugin-api-accounts...' --filter '@ever-zero/plugin-agent-delegation...' --filter '@ever-zero/plugin-recall...' --filter '@ever-zero/plugin-agent-workspace...' --filter '@ever-zero/plugin-sandbox-e2b...' --filter '@ever-zero/plugin-sandbox-daytona...' --filter '@ever-zero/deploy-node...' --filter '@ever-zero/deploy-vercel...' --filter '@ever-zero/deploy-cloudflare...' --filter '@ever-zero/provider-ai-sdk...' --filter '@ever-zero/kit-html...' --filter '@ever-zero/catalog...' --filter ever-zero-cli --filter ever-zero-monorepo install --frozen-lockfile
+          pnpm --filter '@ever-zero-example/agent-loopback...' --filter '@ever-zero-example/portable-app...' --filter '@ever-zero/plugin-conversation-channel...' --filter '@ever-zero/plugin-queue-vercel...' --filter '@ever-zero/plugin-api-accounts...' --filter '@ever-zero/plugin-agent-delegation...' --filter '@ever-zero/plugin-recall...' --filter '@ever-zero/plugin-agent-workspace...' --filter '@ever-zero/plugin-sandbox-e2b...' --filter '@ever-zero/plugin-sandbox-daytona...' --filter '@ever-zero/deploy-node...' --filter '@ever-zero/deploy-vercel...' --filter '@ever-zero/deploy-cloudflare...' --filter '@ever-zero/provider-ai-sdk...' --filter '@ever-zero/kit-html...' --filter '@ever-zero/catalog...' --filter ever-zero-cli --filter ever-zero-monorepo install --frozen-lockfile
           cargo +stable doc --locked --all-features --no-deps --manifest-path rust/agent/Cargo.toml
           cargo +stable doc --locked --all-features --no-deps --manifest-path rust/web/Cargo.toml
           node scripts/verify-host-bindings.mjs
@@ -215,6 +219,11 @@ jobs:
           pnpm --filter '@ever-zero/provider-ai-sdk...' build
           pnpm --filter @ever-zero/provider-ai-sdk exec vitest run test/step-policy.test.ts test/chat-protocol.test.ts test/no-vendor-leak.test.ts test/page-planner.test.ts
           pnpm --filter @ever-zero/queue build
+          pnpm --filter @ever-zero/plugin-queue-vercel build
+          pnpm --filter @ever-zero/queue typecheck
+          pnpm --filter @ever-zero/queue test
+          pnpm --filter @ever-zero/plugin-queue-vercel typecheck
+          pnpm --filter @ever-zero/plugin-queue-vercel test
           pnpm --filter @ever-zero/plugin-agent-delegation build
           pnpm --filter @ever-zero/plugin-agent-delegation typecheck
           pnpm --filter @ever-zero/plugin-agent-delegation test

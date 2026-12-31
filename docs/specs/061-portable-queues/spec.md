@@ -24,3 +24,9 @@ See the local worker guide in `packages/plugins/queue/README.md` and the managed
 **FR-008** Resolve each queued reference against durable occurrence data for that same owner. Recheck authorization and retirement after rendering. Commit each page version once per occurrence and operation. A late older version must never displace a newer one. A redelivery after lost acknowledgement must observe the existing effect. Keep asynchronous work outside SQLite write transactions.
 
 **Acceptance** Close all producer connections after enqueue, reopen the file with two independent workers and observe exactly one page update. Run overlapping occurrences out of order. Exercise retirement mid-render, another tenant with an identical schedule ID, forged work and an expired worker racing a replacement. No cloud account, separate server or model credentials are required.
+
+## Scheduled queue providers
+
+**FR-009** Bind the [managed schedule contract](./scheduled-providers.md) to a current caller and one queue. Support calendar creation, inspection, listing, edits, pause, reactivation, immediate invocation and retirement. Keep the provider, credential, namespace and topic under host control. Recheck ownership before every remote mutation. Never replay an unconfirmed write automatically.
+
+**FR-010** Accept a verified schedule occurrence only on the approved queue, with a matching saved identity and current creator authorization. Resolve the queue job from host state. Derive a stable operation key from the scoped schedule and execution identity, independent of delivery attempt. Prove replay with a durable local consumer.

@@ -48,3 +48,7 @@ pnpm --filter @ever-zero/plugin-queue-vercel test
 ```
 
 Tests run the installed SDK against intercepted HTTP responses, including multipart deliveries, lease changes and acknowledgements. They use a real SQLite journal. No hosted account, remote queue or live deployment is exercised.
+
+## Managed calendars
+
+The optional [schedule adapter](../../../docs/specs/061-portable-queues/scheduled-providers.md) uses `@vercel/schedules` through the separate `/schedules` entry. Ordinary polling needs no calendar credential or access to `vercel-schedules.com`. Use a dedicated authenticated schedule topic and route approved occurrences to a scoped application queue.

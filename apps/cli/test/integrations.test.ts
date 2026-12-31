@@ -88,7 +88,11 @@ it("checks provider inventory without activating unreviewed content or exposing 
 it("keeps all host plans separate from project installers and service setup", async () => {
   const launch = vi.fn(async () => 0);
   const items = listHostProviders();
-  expect(items).toHaveLength(61);
+  expect(items).toHaveLength(66);
+  expect(listHostProviders("schedule/vercel", { local: true })).toEqual([]);
+  expect(listHostProviders("schedule/vercel-route", { host: "rust" })).toEqual([]);
+  expect(listHostProviders("queue/sqlite", { local: true })[0]?.bindings[0]?.symbol).toBe("sqliteQueue");
+  expect(listHostProviders("schedule/route")[0]?.bindings[0]?.module).toBe("@ever-zero/queue/schedules");
   expect(listHostProviders("schedule/sqlite", { local: true })[0]?.bindings).toEqual([
     { host: "typescript", module: "@ever-zero/runtime-native", symbol: "sqliteScheduleProvider" },
     { host: "rust", module: "ever-zero-agent", feature: "sqlite-schedules", symbol: "schedules::SqliteScheduler::new" },

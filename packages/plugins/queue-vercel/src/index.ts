@@ -1,7 +1,7 @@
 /** 061 · A private, unpinned worker polling one regional topic per scope. */
 import { BufferTransport, PollingQueueClient } from "@vercel/queue";
 import {
-  createQueue, QueueError, type DeliveryJournal, type JobQueue, type QueueGrant,
+  createQueue, QueueError, type DeliveryJournal, type ScopedJobQueue, type QueueGrant,
   type QueueTransport, type Settlement,
 } from "@ever-zero/queue";
 
@@ -22,7 +22,7 @@ async function transportCall<T>(operation: () => Promise<T>): Promise<T> {
   }
 }
 
-export function vercelQueue(grant: QueueGrant, options: VercelQueueOptions): JobQueue {
+export function vercelQueue(grant: QueueGrant, options: VercelQueueOptions): ScopedJobQueue {
   const { region, secret, journal } = options;
   if (!/^[a-z]{2,5}[0-9]{1,2}$/.test(region) || typeof secret !== "function") {
     throw new QueueError("configuration");
