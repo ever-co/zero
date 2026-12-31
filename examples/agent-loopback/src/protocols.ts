@@ -46,7 +46,8 @@ export async function verifyProtocols(credential: (subject: string) => string) {
   console.log("Published one scoped tool and a public skill over authenticated MCP.");
 
   let principal = "reader";
-  const peer = await connectTaskPeer({
+  const connect = () => connectTaskPeer({
+    async allowContext() { return principal === "reader"; },
     endpoint: origin + "/desk/tasks", loopback: true, streaming: true, timeoutMs: 45_000,
     async authorize() {
       const owner = principal;
@@ -56,6 +57,7 @@ export async function verifyProtocols(credential: (subject: string) => string) {
       };
     },
   });
+  const peer = await connect();
   const start = (text: string) => peer.request({ action: "start", messageId: randomUUID(), text });
   const task = await start("Check the reading room");
   assert.equal(task.status, "completed");
@@ -119,6 +121,31 @@ export async function verifyProtocols(credential: (subject: string) => string) {
   assert(confirmed);
   assert.equal(states.at(-1)?.status, "completed");
   assert.equal(unwrap(states.at(-1)!.text!), "Central selected.");
+  assert(peer.context);
+  const follow = await peer.context.follow({
+    task: settled.ref, messageId: randomUUID(), text: "When does the garden close?", returnImmediately: true,
+  });
+  assert.equal(follow.ref.context, settled.ref.context);
+  assert.notEqual(follow.ref.id, settled.ref.id);
+  const restored = await connect();
+  assert(restored.context);
+  const deadline = AbortSignal.timeout(15_000);
+  let current = follow;
+  while (current.status === "working" || current.status === "queued") {
+    await new Promise(resolve => setTimeout(resolve, 100));
+    current = await restored.request({ action: "get", task: follow.ref }, deadline);
+  }
+  assert.equal(current.status, "completed");
+  assert.equal(unwrap(current.text!), "The garden closes at sunset.");
+  const page = await restored.context.list({ task: settled.ref, status: "completed", pageSize: 1 });
+  assert.deepEqual(page.tasks, [{ ref: follow.ref, status: "completed" }]);
+  assert(page.next);
+  const older = await page.next();
+  assert.deepEqual(older.tasks, [{ ref: settled.ref, status: "completed" }]);
+  assert.equal(older.next, undefined);
+  assert.deepEqual(await restored.request({ action: "get", task: settled.ref }), settled);
+  console.log("Verified private follow-up, nonblocking admission and two context pages on a fresh worker.");
+
   const next = await start("choose-library");
   assert.equal(next.status, "input");
   const replyStream = peer.stream({

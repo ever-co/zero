@@ -16,3 +16,6 @@
 
 - [x] T012 Add optional streaming sends and subscriptions to the private task client. Verify framing, owner and context checks, settlement, limits, cancellation and disconnect recovery against a controlled peer.
 - [x] T013 Verify a streamed remote result and a question answered on an open subscription through a real service on loopback. Document safe resumption.
+
+- [x] T014 Support nonblocking admission, separately authorized context follow-ups and scoped task listing. Check exact handles, per-row access and bounded pagination.
+- [x] T015 Exercise two related tasks and a page boundary on a real service, verify an independent read and document private context handling.

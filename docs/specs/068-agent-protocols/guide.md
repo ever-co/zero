@@ -47,6 +47,8 @@ The default request deadline is 30 seconds. Input is limited to 8 KiB, returned 
 
 For [live updates](./task-stream.md), enable `streaming: true` on a host that can authorize each task read. Save the handle as soon as the first state arrives. If the task is interrupted, resume observation through a separate subscription.
 
+Use [private context operations](./task-context.md) for a new question in a conversation or a bounded list of its tasks. These require the separate `allowContext` callback.
+
 ## Attach a local editor
 
 For [retained threads](./editor.md) use `connectNativeEditor` in TypeScript or `editor::Editor::serve` in Rust. Both hosts can restore the same private conversation. Use the temporary binding below for an editor that must release its session on disconnect.

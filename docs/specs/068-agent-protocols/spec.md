@@ -16,6 +16,8 @@ Use a private conversation from an editor, send a task to another agent or publi
 
 - **FR-008.** [Observe remote work](./task-stream.md) with a negotiated streaming send and a recoverable task subscription. Recheck access for each update and publish completed artifacts only after settlement. Preserve the ordinary request interface.
 
+- **FR-009.** Hosts may opt into [private task history and follow-ups](./task-context.md). Check each task independently, keep pagination private and distinguish starting a new task in a context from answering one already in progress.
+
 ## Acceptance
 
 Use disposable private identities and loopback endpoints. Run the same task client against a controlled peer and the optional service provider. Exercise the official protocol clients where available. Treat hosted identity, external account access and external effects as separate deployment checks.

@@ -1,4 +1,7 @@
-/** 068 FR-001–002 and FR-008. Bind an approved JSON-RPC endpoint to private text tasks. */
+/** 068 FR-001–002, FR-008 and FR-009. Bind an approved JSON-RPC endpoint to private text tasks. */
+import { admission, followUp, listing, page, reference,
+  type TaskContext, type TaskContextRequest, type TaskPage } from "./task-context.js";
+export type { TaskContext, TaskContextRequest, TaskPage, TaskList, TaskFollowUp } from "./task-context.js";
 import { taskFrames } from "./task-stream.js";
 import { check, identifier, message, object, ProtocolError, rpcResult, text } from "./task-wire.js";
 export { ProtocolError } from "./task-wire.js";
@@ -13,7 +16,7 @@ export interface TaskRef {
 }
 
 export type TaskRequest =
-  | { readonly action: "start"; readonly messageId: string; readonly text: string }
+  | { readonly action: "start"; readonly messageId: string; readonly text: string; readonly returnImmediately?: boolean }
   | { readonly action: "answer"; readonly task: TaskRef; readonly messageId: string; readonly text: string }
   | { readonly action: "get" | "cancel"; readonly task: TaskRef };
 
@@ -28,6 +31,7 @@ export type TaskStreamRequest =
   | { readonly action: "subscribe"; readonly task: TaskRef };
 
 export interface TaskPeer {
+  readonly context?: TaskContext;
   /** Optional. Subscriptions require read access. Stop observation with the signal or an early return. */
   stream?(input: TaskStreamRequest, signal?: AbortSignal): AsyncIterable<RemoteTask>;
   request(input: TaskRequest, signal?: AbortSignal): Promise<RemoteTask>;
@@ -49,6 +53,8 @@ export interface RemoteAgent {
   readonly timeoutMs?: number;
   /** Resolve the current caller and check the whole operation, including the task itself. */
   authorize(endpoint: string, input: TaskRequest, signal: AbortSignal): Promise<TaskAccess | undefined>;
+  /** Additional grant for listing a conversation or creating a new task within it. */
+  allowContext?(endpoint: string, input: TaskContextRequest, signal: AbortSignal): Promise<boolean>;
   readonly fetch?: typeof fetch;
 }
 
@@ -66,7 +72,7 @@ const statuses = new Map<string, RemoteTask["status"]>([
   ["TASK_STATE_CANCELED", "cancelled"], ["TASK_STATE_REJECTED", "rejected"],
 ]);
 
-function project(task: Record<string, unknown>, endpoint: string, access: TaskAccess, expected?: TaskRef): RemoteTask {
+function project(task: Record<string, unknown>, endpoint: string, access: TaskAccess, expected?: TaskRef, summary = false): RemoteTask {
   const id = identifier(task.id);
   const context = identifier(task.contextId);
   check(!expected || (id === expected.id && context === expected.context));
@@ -74,8 +80,8 @@ function project(task: Record<string, unknown>, endpoint: string, access: TaskAc
   const status = statuses.get(identifier(state.state));
   check(status);
   let reply: string | undefined;
-  if (status === "input") reply = message(object(state.message).parts);
-  if (status === "completed" && task.artifacts != null) {
+  if (!summary && status === "input") reply = message(object(state.message).parts);
+  if (!summary && status === "completed" && task.artifacts != null) {
     check(Array.isArray(task.artifacts) && task.artifacts.length <= 16);
     if (task.artifacts.length) {
       reply = text(task.artifacts.map(a => message(object(a).parts)).join("\n"), 16_384);
@@ -128,12 +134,10 @@ async function guarded<T>(signal: AbortSignal, work: () => Promise<T>): Promise<
 function snapshot(input: TaskRequest): TaskRequest {
   const { action } = input;
   if (action === "start") return Object.freeze({
-    action, messageId: identifier(input.messageId), text: text(input.text, 8192),
+    action, messageId: identifier(input.messageId), text: text(input.text, 8192), ...admission(input),
   });
   check(action === "answer" || action === "get" || action === "cancel");
-  const task = Object.freeze({
-    id: identifier(input.task.id), context: identifier(input.task.context), binding: identifier(input.task.binding),
-  });
+  const task = reference(input.task);
   return action === "answer"
     ? Object.freeze({ action, task, messageId: identifier(input.messageId), text: text(input.text, 8192) })
     : Object.freeze({ action, task });
@@ -143,6 +147,7 @@ function snapshot(input: TaskRequest): TaskRequest {
 export async function connectTaskPeer(host: RemoteAgent, caller?: AbortSignal): Promise<TaskPeer> {
   const { timeoutMs = 30_000, fetch: send = fetch } = host;
   const authorize = host.authorize.bind(host);
+  const allowContext = host.allowContext?.bind(host);
   check(Number.isSafeInteger(timeoutMs) && timeoutMs > 0 && timeoutMs <= 300_000, "configuration");
   const deadline = (cancel?: AbortSignal) => {
     const timeout = AbortSignal.timeout(timeoutMs);
@@ -166,12 +171,22 @@ export async function connectTaskPeer(host: RemoteAgent, caller?: AbortSignal): 
     return enableStreams && card.capabilities != null && object(card.capabilities).streaming === true;
   });
 
-  async function open(payload: TaskRequest, live: boolean, signal: AbortSignal) {
+  async function open(payload: TaskRequest, live: boolean, signal: AbortSignal,
+    context?: TaskContextRequest, listingParams?: object) {
     const ref = "task" in payload ? payload.task : undefined;
     const access = await authorize(endpoint, payload, signal);
     check(access, "denied");
     const actor = binding(endpoint, access, "", "");
     if (ref) check(binding(endpoint, access, ref.id, ref.context) === ref.binding, "denied");
+    if (context) check(binding(endpoint, access, context.task.id, context.task.context) === context.task.binding, "denied");
+    async function contextGrant() {
+      if (!context) return;
+      signal.throwIfAborted();
+      const anchor = context.task;
+      if (context.action === "follow") await verify(Object.freeze({ action: "get", task: anchor }));
+      check(await allowContext?.(endpoint, context, signal) === true, "denied");
+    }
+    await contextGrant();
     signal.throwIfAborted();
     const token = await access.credential(signal);
     signal.throwIfAborted();
@@ -185,17 +200,19 @@ export async function connectTaskPeer(host: RemoteAgent, caller?: AbortSignal): 
       return current;
     }
 
+    await contextGrant();
     await verify(payload);
     signal.throwIfAborted();
     const id = randomUUID();
-    const operation = "messageId" in payload ? {
+    const operation = listingParams ? { method: "ListTasks", params: listingParams } : "messageId" in payload ? {
       method: live ? "SendStreamingMessage" : "SendMessage",
       params: {
         message: {
           messageId: payload.messageId, role: "ROLE_USER", parts: [{ text: payload.text }],
           ...(ref && { taskId: ref.id, contextId: ref.context }),
+          ...(context && { contextId: context.task.context }),
         },
-        configuration: { historyLength: 0 },
+        configuration: { historyLength: 0, ...(payload.action === "start" && admission(payload)) },
       },
     } : {
       method: live ? "SubscribeToTask" : payload.action === "get" ? "GetTask" : "CancelTask",
@@ -213,7 +230,7 @@ export async function connectTaskPeer(host: RemoteAgent, caller?: AbortSignal): 
       void response.body?.cancel().catch(() => undefined);
       signal.throwIfAborted();
     }
-    return { response, id, ref, verify };
+    return { response, id, ref, verify, contextGrant };
   }
 
   async function* observe(payload: TaskRequest, cancel?: AbortSignal) {
@@ -255,11 +272,59 @@ export async function connectTaskPeer(host: RemoteAgent, caller?: AbortSignal): 
     } finally { stop.abort(); }
   }
 
+  async function more(query: ReturnType<typeof listing>, previous: ReadonlySet<string>,
+    token: string, cancel?: AbortSignal): Promise<TaskPage> {
+    const signal = deadline(cancel);
+    const { request, state } = query;
+    const payload = Object.freeze({ action: "get" as const, task: request.task });
+    const result = await guarded(signal, async () => {
+      const { id, response, verify, contextGrant } = await open(payload, false, signal, request, {
+        contextId: request.task.context, pageSize: request.pageSize, historyLength: 0, includeArtifacts: false,
+        ...(state && { status: state }), ...(token && { pageToken: token }),
+      });
+      const result = rpcResult(await json(response, signal), id);
+      const current = await verify(payload);
+      const checked = page(result, request, previous, row => project(row, endpoint, current, undefined, true));
+      for (const { ref } of checked.entries) await verify(Object.freeze({ action: "get", task: ref }));
+      await contextGrant();
+      await verify(payload);
+      return checked;
+    });
+    const { entries: tasks, cursor } = result;
+    if (!cursor) return Object.freeze({ tasks });
+    check(previous.size < 100);
+    const seen = new Set(previous).add(cursor);
+    return Object.freeze({ tasks, next: (signal?: AbortSignal) => more(query, seen, cursor, signal) });
+  }
+
+  const context: TaskContext = {
+    async list(input, cancel) {
+      return more(listing(input, statuses), new Set(), "", cancel);
+    },
+    async follow(input, cancel) {
+      const signal = deadline(cancel);
+      return guarded(signal, async () => {
+        const request = followUp(input);
+        const payload = snapshot({ ...request, action: "start" });
+        const { id, response, verify, contextGrant } = await open(payload, false, signal, request);
+        const result = rpcResult(await json(response, signal), id);
+        const current = await verify(payload);
+        const task = project(object(result.task), endpoint, current);
+        check(task.ref.id !== request.task.id && task.ref.context === request.task.context);
+        await verify(Object.freeze({ action: "get", task: task.ref }));
+        await contextGrant();
+        await verify(payload);
+        return task;
+      });
+    },
+  };
+
   return Object.freeze({
+    ...(allowContext && { context: Object.freeze(context) }),
     ...(streaming && {
       stream(input: TaskStreamRequest, cancel?: AbortSignal) {
         const payload = snapshot(input.action === "subscribe" ? { action: "get", task: input.task } : input);
-        check(payload.action !== "cancel");
+        check(payload.action !== "cancel" && !(payload.action === "start" && payload.returnImmediately));
         return observe(payload, cancel);
       },
     }),
