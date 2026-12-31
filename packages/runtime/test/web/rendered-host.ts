@@ -7,7 +7,7 @@ import { createDocumentApplication, type DocumentRoute, type DocumentSite } from
 
 // Bridge the runtime's type field and the kit's component field at the provider boundary.
 const schema = z.strictObject({
-  type: z.enum(["Main", "Section", "Article", "Paragraph", "Text"]),
+  type: z.enum(["Main", "Hero", "Section", "Article", "Paragraph", "Text", "List", "OrderedList"]),
   props: z.strictObject({ text: z.string().optional() }),
   children: z.array(z.unknown()),
 });

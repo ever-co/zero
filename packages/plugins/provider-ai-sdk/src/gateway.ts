@@ -16,8 +16,8 @@
  *     env, keeping the credential under the least-privilege grant (secrets.ts).
  */
 
-import { gateway as defaultGateway, createGateway, wrapLanguageModel } from "ai";
-import { bindTokenWindow } from "@ever-zero/core";
+import { gateway as defaultGateway, createGateway, wrapLanguageModel, generateText, jsonSchema, Output } from "ai";
+import { bindTokenWindow, type PageLayoutRequest } from "@ever-zero/core";
 import { modelData, type ModelWindow } from "./model-window.js";
 import type { LanguageModel } from "ai";
 import { strictChatFetch } from "./chat-stream.js";
@@ -368,4 +368,19 @@ export function guardModelWindow(gateway: ResolvedGateway, resolve: ModelWindow)
       });
     },
   };
+}
+
+/** Internal structured turn on exactly one bound receiver. */
+export async function requestPageLayout(
+  route: ResolvedGateway, model: string, { prompt, schema }: PageLayoutRequest, limit: number, abortSignal: AbortSignal,
+): Promise<unknown> {
+  const receiver = route.model(model);
+  if (typeof receiver === "string") throw new Error();
+  const result = await generateText({
+    model: receiver, prompt, maxRetries: 0, maxOutputTokens: limit, abortSignal,
+    output: Output.object({ name: "ever_page_layout", schema: jsonSchema(schema) }),
+  });
+  abortSignal.throwIfAborted();
+  if (result.finishReason !== "stop" || (result.usage.outputTokens ?? 0) > limit) throw new Error();
+  return result.output;
 }

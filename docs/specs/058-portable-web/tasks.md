@@ -40,3 +40,7 @@
 - [x] T019 Run both HTTP adapters in isolated processes with Chromium scripts disabled. Prove the document is visible before a second request releases the source.
 
 - [x] T020 Build and run an opt-in standalone Node application. Check the trusted build setting, routing, failure handling and script-free streaming through the packaged server.
+
+- [x] T021 Compile [grounded pages](./grounded-pages.md) from approved references and verify all three projections and rejection cases across TypeScript and Rust.
+- [x] T022 Exercise the optional model planners through their actual request boundaries, including budget, failure and cancellation behavior.
+- [x] T023 Verify a fresh authorized service session, the final decision and reuse through the other language without a new model call.

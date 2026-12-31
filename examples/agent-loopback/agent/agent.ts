@@ -21,10 +21,17 @@ const model = new MockLanguageModelV4({
     // Reply through the structured output tool only when the service offers it.
     const structured = options.tools?.find(tool => tool.name === "eve__reply");
     if (structured) {
+      const input = JSON.stringify(options.prompt);
+      if (input.includes("R-7819")) throw new Error("Page facts reached the planner");
+      const output = input.includes("Arrange each section exactly once.") ?
+        { sections: [
+          { id: "pickup", format: "steps" }, { id: "hours", format: "paragraphs" },
+          { id: "services", format: "bullets" },
+        ] } : { plan };
       return {
         stream: simulateReadableStream({ chunks: [
           { type: "stream-start", warnings: [] },
-          { type: "tool-call", toolCallId: "local-page", toolName: structured.name, input: JSON.stringify({ plan }) },
+          { type: "tool-call", toolCallId: "local-page", toolName: structured.name, input: JSON.stringify(output) },
           { type: "finish", finishReason: toolsDone, usage },
         ] }),
       };

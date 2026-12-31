@@ -1,6 +1,6 @@
 /** 056 FR-001–004. Use the actual installed client against a deterministic wire transport. */
 import { describe, expect, it } from "vitest";
-import { SessionRecoveryRequiredError, unwrap, type RuntimeCtx } from "@ever-zero/core";
+import { pageLayoutSchema, SessionRecoveryRequiredError, unwrap, type RuntimeCtx } from "@ever-zero/core";
 import type { ClientSession } from "eve/client";
 import { adaptSession } from "../src/service/delivery.js";
 import { createEveRuntime, loadEveClient } from "../src/index.js";
@@ -30,7 +30,7 @@ function scenario(outcome = "handled", value: unknown = { plan }) {
     if (ended && outcome.startsWith("expire:") && path.endsWith("/stream")) {
       return Response.json({ code: outcome.slice(7), error: "Journal retired" }, { status: 410 });
     }
-    if (outcome === "interactive" && stored && path.endsWith("/stream")) {
+    if (!ended && outcome === "interactive" && stored && path.endsWith("/stream")) {
       return new Response(stored, { headers: {
         "content-type": "application/x-ndjson", "x-eve-session-id": "s1",
         "x-eve-stream-version": "27", "x-eve-stream-tail-index": "2",
@@ -383,4 +383,24 @@ describe("sessions owned by an earlier release", () => {
       await expect(session.controls!.send("Read")).rejects.toMatchObject({ status, code });
     },
   );
+});
+
+it.each(["handled", "interactive"])("settles an isolated layout session on %s", async outcome => {
+  const layout = { sections: [{ id: "pickup", format: "steps" }] };
+  const { runtime, ctx, calls } = scenario(outcome, layout);
+  const handle = await runtime.boot(ctx);
+  try {
+    const schema = pageLayoutSchema(["pickup"]);
+    const plan = runtime.pagePlanner();
+    await expect(plan({ prompt: "Arrange", schema }, AbortSignal.abort())).rejects.toThrow("Page service unavailable");
+    expect(calls.filter(c => c.path === "session")).toHaveLength(0);
+    const result = plan({ prompt: "Arrange", schema });
+    if (outcome === "handled") await expect(result).resolves.toEqual(layout);
+    else await expect(result).rejects.toThrow("Page service unavailable");
+    expect(calls.filter(c => c.path === "session")).toHaveLength(1);
+    expect(calls.find(c => c.body.outputSchema)?.body.outputSchema).toEqual(schema);
+    expect(calls.filter(c => c.path.endsWith("/end"))).toHaveLength(1);
+  } finally {
+    await runtime.teardown(handle);
+  }
 });

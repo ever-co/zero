@@ -54,7 +54,7 @@ The [shared reading desk scenario](../specs/059-agent-operations/reading-desk.md
 
 | Work | TypeScript | Rust |
 |---|---|---|
-| Public documents and export | Document application, HTML kit and plugin-provided projections | HTTP application with a bounded 12-component plan subset |
+| Public documents and export | Document application, HTML kit and plugin-provided projections | HTTP application with a bounded 14-component plan subset |
 | Private actions | Typed body validation, replay, invalidation and optional durable action ledger | Shared request admission with host-owned body validation and effects |
 | Conversations | Native agent, optional service adapters, tool discovery, attachments and continuations where supported | In-process text provider with typed messages, scoped stores and receipts |
 | Recovery | Memory or SQLite for native sessions, provider-owned retention for service sessions | Memory or optional SQLite for native sessions |

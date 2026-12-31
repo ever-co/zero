@@ -21,6 +21,7 @@ export default plugin;
 export { plugin, agentProvider, agentDepsFromContext, maybeOfflineDepsFromContext, declaredNeeds, resolveAgentBlock, PLUGIN_NAME, GATEWAY_HOST } from "./plugin.js";
 export type { AgentBootContext } from "./plugin.js";
 export { AiSdkAgent, defaultRepairPrompt } from "./agent.js";
+export { createPagePlanner } from "./page-planner.js";
 export type { AgentDeps } from "./agent.js";
 export type { ModelWindow } from "./model-window.js";
 

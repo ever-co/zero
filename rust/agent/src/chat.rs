@@ -209,7 +209,61 @@ impl<F: Send + Sync> ChatCompletions<F> {
                 json!({"role":"tool","tool_call_id":id,"content":observation.result.to_string()}),
             );
         }
+        self.dispatch(run, messages, tools, None, preview)
+    }
+
+    /// Ask for one complete JSON object, without history, tools or partial previews.
+    /// The host owns the schema and must still validate the returned object and
+    /// authorize its contents before use. A model's schema support is not a guard.
+    pub fn structured_json(&self, prompt: &str, name: &str, schema: &Value) -> ResultOf<Value> {
+        if prompt.is_empty()
+            || prompt.len() > 65_536
+            || name.is_empty()
+            || name.len() > 64
+            || !name
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-'))
+            || schema["type"] != "object"
+        {
+            return Err(GenerationFailed);
+        }
+        let mut run = Run {
+            ids: Vec::new(),
+            remaining: self.allowance,
+            deadline: Instant::now() + self.timeout,
+            budgeted: false,
+        };
+        let mut messages = Vec::new();
+        if let Some(instructions) = &self.instructions {
+            messages.push(json!({"role":"system","content":instructions}));
+        }
+        messages.push(json!({"role":"user","content":prompt}));
+        let format =
+            json!({"type":"json_schema","json_schema":{"name":name,"strict":true,"schema":schema}});
+        let Decision::Answer(answer) =
+            self.dispatch(&mut run, messages, false, Some(format), &mut |_| Ok(()))?
+        else {
+            return Err(GenerationFailed);
+        };
+        let value: Value = serde_json::from_str(&answer).map_err(|_| GenerationFailed)?;
+        if !value.is_object() {
+            return Err(GenerationFailed);
+        }
+        Ok(value)
+    }
+
+    fn dispatch(
+        &self,
+        run: &mut Run,
+        messages: Vec<Value>,
+        tools: bool,
+        response_format: Option<Value>,
+        preview: &mut dyn FnMut(&str) -> ResultOf<()>,
+    ) -> ResultOf<Decision> {
         let mut body = json!({"model":self.model,"messages":messages,"stream":false});
+        if let Some(format) = response_format {
+            body["response_format"] = format;
+        }
         if matches!(self.transport, Transport::Stream(_)) {
             body["stream"] = json!(true);
             body["stream_options"] = json!({"include_usage":true});

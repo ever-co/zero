@@ -40,6 +40,7 @@ import type {
   Output,
   Prompt,
   RuntimeCapabilities,
+  PageLayoutPlanner,
   RuntimeCtx,
   ScheduleFacet,
   Session,
@@ -351,6 +352,35 @@ export class EveRuntimeProvider implements EveRuntime {
     // Observability (FR-015): record the eve/client request subtree is being entered (secret-free).
     emitRuntimeSpan(this.ctx.trace, EVE_SPAN_NAMES.request, { runtime: "eve", mode: this.config.mode });
     return createEveRequestFacet(() => this.requireClient());
+  }
+
+  /** Use a new, scoped service session for each approved page request. */
+  pagePlanner(timeoutMs = 30_000): PageLayoutPlanner {
+    if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 3_600_000) {
+      throw new TypeError("Invalid page planning timeout");
+    }
+    return async (request, signal) => {
+      const timeout = AbortSignal.timeout(timeoutMs);
+      const stop = signal ? AbortSignal.any([signal, timeout]) : timeout;
+      try {
+        stop.throwIfAborted();
+        const client = this.requireClient();
+        const session = await client.createSession(undefined, stop);
+        let layout: unknown;
+        try {
+          if (!session.planPage || !session.end || this.requireClient() !== client) throw new Error();
+          stop.throwIfAborted();
+          layout = await session.planPage(request, stop);
+        } finally {
+          await session.end?.();
+        }
+        stop.throwIfAborted();
+        if (this.requireClient() !== client) throw new Error();
+        return layout;
+      } catch {
+        throw new Error("Page service unavailable");
+      }
+    };
   }
 
   /** Contract alias: one Ever Zero render request → one Eve turn (Untrusted Output). */

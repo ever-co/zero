@@ -357,6 +357,15 @@ export function adaptSession(session: SessionHandle, tenantId: string, replay?: 
     id: session.id,
     stream: (opts) => render(session, opts, tenantId),
     controls: controls(session, tenantId, replay),
+    async planPage({ prompt, schema }, signal) {
+      const receipt = await serviceCall("submission", () =>
+        session.send(prompt, { signal, outputSchema: schema, turnPolicy: "queue" }));
+      const result = await serviceCall("delivery", () => receipt.result({ signal }));
+      if (result.sessionId !== session.id || result.deliveryId !== receipt.deliveryId ||
+          result.outcome !== "handled" || result.status !== "completed" ||
+          result.interactions.length || result.data === undefined) throw new Error("Missing page layout");
+      return result.data;
+    },
     async end() {
       // Read from the pre-submission cursor. A one-shot control read can run
       // before the local worker journals the accepted end.

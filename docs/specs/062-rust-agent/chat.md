@@ -2,6 +2,10 @@
 
 Run text generation through a host-selected model. The same application can use the [AI Gateway provider](https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions/chat-completions), a [compatible local server](https://docs.ollama.com/api/openai-compatibility) or another implementation of [chat completions](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create/). Choose a complete reply or opt into [live chat completions](./chat-stream.md). Interactive approval and receipt recovery remain in the native hosts.
 
+## Structured replies
+
+Use `ChatCompletions::structured_json(prompt, name, schema)` for a single host-defined JSON object. The receiver must support a strict JSON schema. The serialized schema counts against the configured window. The adapter sends no conversation history or tool catalog and exposes no partial result. It checks stop, refusal, response size, reported usage and object decoding. The host must deserialize and validate the shape and permissions independently before using the data. [Page planning](../058-portable-web/grounded-pages.md) demonstrates both checks.
+
 ## Requirements
 
 - **FR-011.** The server binds the endpoint, model name, transport, optional trusted instructions and output allowance. Keep transport, credentials, request headers and endpoint selection out of the model's control. Use one explicit model per route. Never retry a failed operation on a different deployment implicitly. Require a bounded response, absolute deadline, authorized destinations, no redirects and private handling of inputs.

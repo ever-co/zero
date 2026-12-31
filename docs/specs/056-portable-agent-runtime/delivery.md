@@ -6,7 +6,8 @@ Choose the host first. Use a static publisher when the answer comes entirely fro
 
 | Operation | TypeScript | Rust | Evidence |
 |---|---|---|---|
-| Route, render, negotiate, export | Document application and HTML kit | Document application and 12-component plan subset | [Web contract](../058-portable-web/spec.md) and shared response fixtures |
+| Route, render, negotiate, export | Document application and HTML kit | Document application and 14-component plan subset | [Web contract](../058-portable-web/spec.md) and shared response fixtures |
+| Arrange approved page sections | Local layout, host planner, SDK or isolated service session | Local layout, host planner or optional structured chat | [Grounded pages](../058-portable-web/grounded-pages.md) and identical HTML, JSON and Markdown from a shared decision |
 | Host a public site with private questions | Native sessions or a bound service session | Local conversation runtime with replaceable text generation and [compatible chat completions](../062-rust-agent/chat.md) | [Library scenario](../059-agent-operations/reading-desk.md) and [browser example](../058-portable-web/application.md) |
 | Send an article before the next section is ready | Node response writer with disconnect and drain handling | Optional asynchronous body and Tokio HTTP/1 adapter | [Two HTTP servers](../058-portable-web/http-stream.md), a paused section and keyboard navigation with browser scripts disabled |
 | Refresh a public page | Memory, SQLite or a host store and two optional CDN adapters | Memory, interoperable SQLite or a host store and a deployment trait | [Conditional publication](../058-portable-web/page-cache.md) and cross-process interruption test |

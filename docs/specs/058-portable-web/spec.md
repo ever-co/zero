@@ -108,3 +108,7 @@ The [public media contract](./assets.md) covers a reviewed asset list (FR-019), 
 The [HTTP delivery contract](./http-stream.md) covers response delivery and termination (FR-023) and asynchronous section readers in Rust (FR-024).
 
 - FR-025. Allow a trusted host to [package a dynamic application](./http-stream.md#fr-025-package-a-dynamic-application) with the standalone Node deployment provider. Verify the built output in a separate process.
+
+## Optional grounded planning
+
+[Grounded pages](./grounded-pages.md) cover a private input snapshot (FR-026), complete layout decisions (FR-027), projection in both languages (FR-028) and independent planners (FR-029).

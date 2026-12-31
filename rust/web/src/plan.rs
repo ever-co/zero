@@ -124,6 +124,8 @@ struct Budget {
 fn template(component: &str) -> Option<(&'static str, &'static str)> {
     Some(match component {
         "Main" => ("main", "span"),
+        "List" => ("ul", "li"),
+        "OrderedList" => ("ol", "li"),
         "Aside" => ("aside", "span"),
         "Footer" => ("footer", "span"),
         "Header" | "Heading" => ("header", "h2"),
@@ -182,8 +184,15 @@ impl Node {
         } else {
             out.push('>');
         }
+        let list = matches!(tag, "ul" | "ol");
         for (i, child) in self.children.iter().enumerate() {
+            if list {
+                out.push_str("<li data-ever-item>");
+            }
             child.html(&format!("{path}-{i}"), out)?;
+            if list {
+                out.push_str("</li>");
+            }
         }
         write!(out, "</{tag}>").expect("String writer");
         Ok(())

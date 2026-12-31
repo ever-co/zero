@@ -63,6 +63,7 @@ on:
       - "packages/runtime/src/actions/**"
       - "docs/specs/058-portable-web/library-site-v1.json"
       - "packages/runtime/src/web/**"
+      - "packages/plugins/kit-html/**"
       - "packages/runtime/src/node.ts"
       - "packages/runtime/package.json"
       - "packages/runtime/test/web/**"
@@ -129,6 +130,7 @@ on:
       - "packages/runtime/src/actions/**"
       - "docs/specs/058-portable-web/library-site-v1.json"
       - "packages/runtime/src/web/**"
+      - "packages/plugins/kit-html/**"
       - "packages/runtime/src/node.ts"
       - "packages/runtime/package.json"
       - "packages/runtime/test/web/**"
@@ -174,7 +176,7 @@ jobs:
           cache: pnpm
       - name: Check both TypeScript session stores
         run: |
-          pnpm --filter '@ever-zero-example/agent-loopback...' --filter '@ever-zero-example/portable-app...' --filter '@ever-zero/plugin-conversation-channel...' --filter '@ever-zero/plugin-api-accounts...' --filter '@ever-zero/plugin-agent-delegation...' --filter '@ever-zero/plugin-recall...' --filter '@ever-zero/plugin-agent-workspace...' --filter '@ever-zero/plugin-sandbox-e2b...' --filter '@ever-zero/plugin-sandbox-daytona...' --filter '@ever-zero/deploy-node...' --filter '@ever-zero/deploy-vercel...' --filter '@ever-zero/deploy-cloudflare...' --filter '@ever-zero/provider-ai-sdk...' --filter '@ever-zero/catalog...' --filter ever-zero-cli --filter ever-zero-monorepo install --frozen-lockfile
+          pnpm --filter '@ever-zero-example/agent-loopback...' --filter '@ever-zero-example/portable-app...' --filter '@ever-zero/plugin-conversation-channel...' --filter '@ever-zero/plugin-api-accounts...' --filter '@ever-zero/plugin-agent-delegation...' --filter '@ever-zero/plugin-recall...' --filter '@ever-zero/plugin-agent-workspace...' --filter '@ever-zero/plugin-sandbox-e2b...' --filter '@ever-zero/plugin-sandbox-daytona...' --filter '@ever-zero/deploy-node...' --filter '@ever-zero/deploy-vercel...' --filter '@ever-zero/deploy-cloudflare...' --filter '@ever-zero/provider-ai-sdk...' --filter '@ever-zero/kit-html...' --filter '@ever-zero/catalog...' --filter ever-zero-cli --filter ever-zero-monorepo install --frozen-lockfile
           cargo +stable doc --locked --all-features --no-deps --manifest-path rust/agent/Cargo.toml
           cargo +stable doc --locked --all-features --no-deps --manifest-path rust/web/Cargo.toml
           node scripts/verify-host-bindings.mjs
@@ -205,7 +207,7 @@ jobs:
           pnpm --filter @ever-zero/plugin-api-accounts test
           cargo +stable test --locked --all-features --manifest-path rust/web/Cargo.toml --test changes -- --ignored
           pnpm --filter '@ever-zero/provider-ai-sdk...' build
-          pnpm --filter @ever-zero/provider-ai-sdk exec vitest run test/step-policy.test.ts test/chat-protocol.test.ts test/no-vendor-leak.test.ts
+          pnpm --filter @ever-zero/provider-ai-sdk exec vitest run test/step-policy.test.ts test/chat-protocol.test.ts test/no-vendor-leak.test.ts test/page-planner.test.ts
           pnpm --filter @ever-zero/queue build
           pnpm --filter @ever-zero/plugin-agent-delegation build
           pnpm --filter @ever-zero/plugin-agent-delegation typecheck
@@ -240,7 +242,7 @@ jobs:
           cargo +stable test --locked --all-features --manifest-path rust/web/Cargo.toml --test http_stream -- --include-ignored
           pnpm --filter @ever-zero/plugin-conversation-client exec node test/browser/embedded.mjs
           pnpm --filter @ever-zero/plugin-conversation-client exec node test/browser/assets.mjs
-          pnpm --filter @ever-zero/runtime exec vitest run test/web/node.test.ts test/web/rendered.test.ts test/web/assets.test.ts
+          pnpm --filter @ever-zero/runtime exec vitest run test/web/node.test.ts test/web/rendered.test.ts test/web/assets.test.ts test/web/grounded.test.ts
           cargo +stable test --locked --manifest-path rust/web/Cargo.toml --features page --test assets
           pnpm --filter '@ever-zero/deploy-node...' --filter '@ever-zero/deploy-vercel...' --filter '@ever-zero/deploy-cloudflare...' build
           pnpm --filter @ever-zero/deploy-node exec vitest run src/bake.test.ts
@@ -252,5 +254,8 @@ jobs:
       - name: Check the same application on native and service sessions
         timeout-minutes: 10
         run: |
-          pnpm --filter @ever-zero-example/agent-loopback start
+          pnpm --filter '@ever-zero/kit-html...' build
+          export EVER_ZERO_TEST_PAGE_LAYOUT="$RUNNER_TEMP/approved-layout.json"
+          pnpm --filter @ever-zero-example/agent-loopback start --save-layout "$EVER_ZERO_TEST_PAGE_LAYOUT"
+          cargo +stable test --locked --manifest-path rust/web/Cargo.toml --features planning --test grounded -- --include-ignored
           pnpm --filter @ever-zero-example/agent-loopback run test:eval

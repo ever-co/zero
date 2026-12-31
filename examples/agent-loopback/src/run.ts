@@ -1,11 +1,12 @@
 /** 056 FR-001–004, 059 FR-001. Real service and client, deterministic model. */
 import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
 import { createHmac, randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { compareReceipts, unwrap, type RuntimeCtx } from "@ever-zero/core";
 import { createTelemetry, type Observation } from "@ever-zero/plugin-telemetry";
 import { createEveRuntime, EVE_SPAN_NAMES } from "@ever-zero/plugin-runtime-eve";
-import { createMemoryActionLedger, traceConversation, transferConversation, type TransferHost } from "@ever-zero/runtime";
+import { createMemoryActionLedger, planGroundedPage, traceConversation, transferConversation, type TransferHost } from "@ever-zero/runtime";
 import { makeNativeRuntime, memorySessionStore } from "@ever-zero/runtime-native";
 import { localAnswers, principal, reader } from "./library.js";
 import { verifyProtocols } from "./protocols.js";
@@ -47,6 +48,18 @@ const runtime = createEveRuntime(ctx, {
   authorize: async actor => createHmac("sha256", token).update(actor.principal).digest("base64url"),
 });
 const handle = await runtime.boot(ctx);
+async function verifyPageLayout() {
+  const { brief, layout } = JSON.parse(readFileSync(
+    new URL("../../../packages/runtime/test/web/grounded-v1.json", import.meta.url), "utf8"));
+  const result = await planGroundedPage(brief, { planner: runtime.pagePlanner() });
+  assert.deepEqual(result.layout, layout);
+  assert(JSON.stringify(result.plan).includes("R-7819"));
+  if (process.argv[2] === "--save-layout" && process.argv[3]) {
+    writeFileSync(process.argv[3], JSON.stringify(result.layout), { flag: "wx" });
+  }
+  console.log("Arranged the pickup page through a private service session.");
+}
+
 async function verifyTransfer() {
   const store = memorySessionStore();
   const native = makeNativeRuntime(localAnswers, {
@@ -295,6 +308,7 @@ try {
   console.log("Delegated a reference lookup to the authorized local model and denied the guest.");
   await verifyProtocols(subject => createHmac("sha256", token).update(subject).digest("base64url"));
   await verifyMemory(runtime.sessions, handle);
+  await reader.run("reader", verifyPageLayout);
   await reader.run("reader", verifySteering);
   await reader.run("reader", verifyProgress);
   await reader.run("reader", verifyQuestion);

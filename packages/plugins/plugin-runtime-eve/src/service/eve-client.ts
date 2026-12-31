@@ -36,6 +36,7 @@ export interface EveSession {
   readonly id: string;
   /** Run ONE turn, yielding the scripted `/eve/v1` NDJSON event stream. */
   readonly controls?: ConversationControls;
+  readonly planPage?: import("@ever-zero/core").PageLayoutPlanner;
   end?(): Promise<void>;
   stream(opts: EveStreamOptions): AsyncIterable<EveEvent>;
 }

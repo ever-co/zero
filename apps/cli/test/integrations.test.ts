@@ -87,7 +87,12 @@ it("checks provider inventory without activating unreviewed content or exposing 
 it("keeps all host plans separate from project installers and service setup", async () => {
   const launch = vi.fn(async () => 0);
   const items = listHostProviders();
-  expect(items).toHaveLength(44);
+  expect(items).toHaveLength(47);
+  expect(listHostProviders("web/model-layout", { host: "rust" })).toMatchObject([{
+    bindings: [{ feature: "planning", symbol: "grounded::PageBrief::plan_with_chat" }],
+  }]);
+  expect(listHostProviders("web/grounded", { local: true })[0]?.bindings).toHaveLength(2);
+  expect(listHostProviders("web/service-layout", { host: "rust" })).toEqual([]);
   expect(new Set(items.map(item => item.id)).size).toBe(items.length);
   for (const item of items) {
     expect(item.id).toMatch(/^host\/[a-z-]+\/[a-z0-9-]+$/);

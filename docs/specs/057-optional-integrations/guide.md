@@ -26,7 +26,7 @@ A host choice connects application code to a package or crate. Browse the choice
 0 integrations plan host/page-cache/sqlite
 ```
 
-The host directory contains 44 choices and 62 language bindings. Use `--host typescript` or `--host rust` to see only the selected binding. The CLI reports the import path or crate, symbol, any required Rust feature and setup guidance. A plan for an unavailable language or an incompatible `--local` request fails. An ID starting with `host/` never runs an installer. Add the selected dependency to the application, configure its binding and supply any live permissions in the host.
+The host directory contains 47 choices and 67 language bindings. Use `--host typescript` or `--host rust` to see only the selected binding. The CLI reports the import path or crate, symbol, any required Rust feature and setup guidance. A plan for an unavailable language or an incompatible `--local` request fails. An ID starting with `host/` never runs an installer. Add the selected dependency to the application, configure its binding and supply any live permissions in the host.
 
 | Task | Starting point | What to check |
 |---|---|---|
@@ -36,6 +36,7 @@ The host directory contains 44 choices and 62 language bindings. Use `--host typ
 | Find earlier evidence | `host/recall/lexical`, `host/recall/hindsight`, `host/recall/mem0`, `host/recall/supermemory` | [Read-only retrieval](../064-scoped-recall/providers.md) requires current grants. For remote search Rust delegates HTTPS to the host. |
 | Run one approved job | `host/sandbox/agentos`, `host/sandbox/e2b`, `host/sandbox/daytona`, `host/sandbox/vercel` | Check the [execution policy](../054-server-sandbox-providers/spec.md) against the chosen TypeScript provider. Client execution has its own policy. |
 | Resume a workspace | `host/sandbox-session/e2b`, `host/sandbox-session/daytona`, `host/sandbox-session/custom` | Choose the [persistent lifecycle](../072-sandbox-sessions/guide.md) for private files across turns. The [file-only driver](../072-sandbox-sessions/daytona.md) denies commands. Rust exposes a driver interface. |
+| Arrange approved sections | `host/web/grounded`, `host/web/model-layout`, `host/web/service-layout` | [Reuse a layout](../058-portable-web/grounded-pages.md) offline in either language, bind a model in either, or use a scoped service in TypeScript. |
 | Stream a document over HTTP | `host/web/http1` | [Deliver each section](../058-portable-web/http-stream.md) to a Node response or an accepted Tokio socket. |
 | Serve a public document | `host/web/documents`, `host/page-cache/sqlite` | Both languages support the [document application](../058-portable-web/application.md). Private responses must bypass the shared cache. |
 | Publish public files | `host/publish/directory`, `host/publish/vercel` | Stage a file table from either language with a TypeScript publisher. Deployment is separate. |
