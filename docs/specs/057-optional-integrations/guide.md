@@ -26,7 +26,7 @@ A host choice connects application code to a package or crate. Browse the choice
 0 integrations plan host/page-cache/sqlite
 ```
 
-The host directory contains 76 choices and 112 language bindings. Use `--host typescript` or `--host rust` to see only the selected binding. The CLI reports the import path or crate, symbol, any required Rust feature and setup guidance. A plan for an unavailable language or an incompatible `--local` request fails. An ID starting with `host/` never runs an installer. Add the selected dependency to the application, configure its binding and supply any live permissions in the host.
+The host directory contains 77 choices and 114 language bindings. Use `--host typescript` or `--host rust` to see only the selected binding. The CLI reports the import path or crate, symbol, any required Rust feature and setup guidance. A plan for an unavailable language or an incompatible `--local` request fails. An ID starting with `host/` never runs an installer. Add the selected dependency to the application, configure its binding and supply any live permissions in the host.
 
 | Task | Starting point | What to check |
 |---|---|---|
@@ -36,6 +36,7 @@ The host directory contains 76 choices and 112 language bindings. Use `--host ty
 | Dispatch scheduled work | `host/schedule/sqlite`, `host/schedule/route`, `host/queue/sqlite` | [Exchange scheduled jobs](../061-portable-queues/mixed-workers.md) across hosts. A [managed timer](../061-portable-queues/scheduled-providers.md) needs its own credential and verified consumer. |
 | Subscribe to a private conversation | `host/session/journal`, `host/session/event-source`, `host/session/hooks` | [Deliver committed events](../059-agent-operations/session-events.md) with a checkpoint per subscriber and an idempotent destination. A [follow-up](../059-agent-operations/session-events.md#request-a-follow-up) needs a separate grant. |
 | Ask for one more turn on a service | `host/session/service-follow-up` | Bind an [inline callback](../059-agent-operations/session-events.md#use-a-service-callback) on an authenticated channel. The native hosts use `host/session/hooks`. |
+| Continue a remote task | `host/agent/tasks` | [Use the same private task handle](../068-agent-protocols/native-tasks.md) across both languages with a live endpoint and scoped grants. |
 | Reconnect an editor | `host/agent/editor` | [Resume or load private text sessions](../068-agent-protocols/editor.md) from an authorized local transport. |
 | Serve a progress card to a browser | `host/web/progress-card` | Bind [one private item](../067-conversation-clients/cards.md) to a retained turn and grant read access separately. |
 | Publish a report | `host/session/data`, `host/session/service-data` | [Read validated application data](../059-agent-operations/application-data.md) by session or retained turn. Choose a native feed for conditional updates across languages. |

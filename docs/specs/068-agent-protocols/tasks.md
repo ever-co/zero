@@ -19,3 +19,6 @@
 
 - [x] T014 Support nonblocking admission, separately authorized context follow-ups and scoped task listing. Check exact handles, per-row access and bounded pagination.
 - [x] T015 Exercise two related tasks and a page boundary on a real service, verify an independent read and document private context handling.
+
+- [x] T016 Add an optional native Rust peer for ordinary and streaming remote tasks, context follow-up and pagination. Keep policy, transport and credentials host-owned.
+- [x] T017 Transfer private task handles between TypeScript and Rust in both directions. Compare real answers and test rejection of changed callers and malformed streams.

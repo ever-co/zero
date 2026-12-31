@@ -100,7 +100,12 @@ it("checks provider inventory without activating unreviewed content or exposing 
 it("keeps all host plans separate from project installers and service setup", async () => {
   const launch = vi.fn(async () => 0);
   const items = listHostProviders();
-  expect(items).toHaveLength(76);
+  expect(items).toHaveLength(77);
+  expect(listHostProviders("agent/tasks")[0]?.bindings).toMatchObject([
+    { module: "@ever-zero/plugin-agent-protocols", symbol: "connectTaskPeer" },
+    { module: "ever-zero-agent", symbol: "peer::Peer::new", feature: "task-peer" },
+  ]);
+  expect(listHostProviders("agent/tasks", { local: true })).toEqual([]);
   expect(listHostProviders("agent/editor", { local: true })[0]?.bindings).toMatchObject([
     { module: "@ever-zero/plugin-agent-protocols/acp", symbol: "connectNativeEditor" },
     { symbol: "editor::Editor::serve", feature: "editor" },

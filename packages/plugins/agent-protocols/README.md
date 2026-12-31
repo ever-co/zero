@@ -2,6 +2,8 @@
 
 Use `connectTaskPeer` for explicitly authorized A2A 1.0 JSON-RPC text tasks. Bind `createCommerceDiscovery` only when your application already operates the reviewed Common Ask service. Neither import loads an editor SDK.
 
+Opt into [streaming and subscriptions](../../../docs/specs/068-agent-protocols/task-stream.md) and [private context history](../../../docs/specs/068-agent-protocols/task-context.md) separately. Use the [Rust task peer](../../../docs/specs/068-agent-protocols/native-tasks.md) to continue the same task on another authorized worker.
+
 The optional `@ever-zero/plugin-agent-protocols/acp` entrypoint uses the installed `@agentclientprotocol/sdk` peer. Connect one private editor owner at a time with `connectEditor`. Its v1 transport accepts one text block per prompt. It grants no filesystem access, shell or additional servers to the application.
 
 For [retained threads](../../../docs/specs/068-agent-protocols/editor.md), `connectNativeEditor` supports separate load and resume grants. Use the optional Rust `editor` feature to reconnect the same client across hosts.

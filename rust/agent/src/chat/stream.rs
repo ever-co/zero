@@ -1,6 +1,7 @@
 //! Decode one event stream. The ordinary response reader applies the same
 //! decision, call ID and accounting checks after the transport has succeeded.
 use super::{Feed, GenerationFailed, Instant, Request, ResultOf, Value, json};
+use crate::event_stream::Decoder;
 
 pub(super) fn read(
     request: Request<'_>,
@@ -21,7 +22,7 @@ pub(super) fn read(
         // Latch every error even when a host ignores the callback result.
         failed = true;
         left -= bytes.len();
-        decoder.push(bytes, &mut |data| {
+        decoder.push(bytes, GenerationFailed, &mut |data| {
             if Instant::now() >= deadline {
                 return Err(GenerationFailed);
             }
@@ -30,59 +31,10 @@ pub(super) fn read(
         failed = false;
         Ok(())
     })?;
-    if failed || !decoder.line.is_empty() || !decoder.data.is_empty() || !response.done {
+    if failed || !decoder.at_boundary() || !response.done {
         return Err(GenerationFailed);
     }
     Ok(response.into_completion())
-}
-
-#[derive(Default)]
-struct Decoder {
-    started: bool,
-    cr: bool,
-    line: Vec<u8>,
-    data: String,
-}
-
-impl Decoder {
-    fn push(&mut self, bytes: &[u8], event: &mut dyn FnMut(&str) -> ResultOf<()>) -> ResultOf<()> {
-        for &byte in bytes {
-            let skip = self.cr && byte == b'\n';
-            self.cr = byte == b'\r';
-            if skip {
-                continue;
-            }
-            if byte != b'\r' && byte != b'\n' {
-                self.line.push(byte);
-                continue;
-            }
-            let mut line = std::str::from_utf8(&self.line).map_err(|_| GenerationFailed)?;
-            if !self.started {
-                line = line.strip_prefix('\u{feff}').unwrap_or(line);
-                self.started = true;
-            }
-            if line.is_empty() {
-                if !self.data.is_empty() {
-                    self.data.pop();
-                    event(&self.data)?;
-                    self.data.clear();
-                }
-            } else {
-                let (field, value) = line.split_once(':').unwrap_or((line, ""));
-                let value = value.strip_prefix(' ').unwrap_or(value);
-                match field {
-                    "data" => {
-                        self.data.push_str(value);
-                        self.data.push('\n');
-                    }
-                    "event" if !matches!(value, "" | "message") => return Err(GenerationFailed),
-                    _ => {}
-                }
-            }
-            self.line.clear();
-        }
-        Ok(())
-    }
 }
 
 #[derive(Default)]

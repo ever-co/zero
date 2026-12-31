@@ -14,11 +14,15 @@ pub mod data;
 #[cfg(feature = "editor")]
 pub mod editor;
 pub mod evaluations;
+#[cfg(any(feature = "chat", feature = "task-peer"))]
+mod event_stream;
 pub mod events;
 mod files;
 mod interaction;
 #[cfg(feature = "catalog")]
 pub mod mounts;
+#[cfg(feature = "task-peer")]
+pub mod peer;
 mod provider;
 #[cfg(feature = "queues")]
 pub mod queues;

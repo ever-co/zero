@@ -289,6 +289,7 @@ jobs:
         timeout-minutes: 10
         run: |
           pnpm --filter '@ever-zero/kit-html...' build
+          export EVER_ZERO_TEST_RUST_PEER=1
           export EVER_ZERO_TEST_PAGE_LAYOUT="$RUNNER_TEMP/approved-layout.json"
           pnpm --filter @ever-zero-example/agent-loopback start --save-layout "$EVER_ZERO_TEST_PAGE_LAYOUT"
           cargo +stable test --locked --manifest-path rust/web/Cargo.toml --features planning --test grounded -- --include-ignored

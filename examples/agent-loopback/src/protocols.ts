@@ -122,6 +122,11 @@ export async function verifyProtocols(credential: (subject: string) => string) {
   assert.equal(states.at(-1)?.status, "completed");
   assert.equal(unwrap(states.at(-1)!.text!), "Central selected.");
   assert(peer.context);
+  if (process.env.EVER_ZERO_TEST_RUST_PEER === "1") {
+    const { verifyRustPeer } = await import("./rust-peer.js");
+    const shared = await start("Check the reading room");
+    await verifyRustPeer(peer, shared.ref, () => credential("reader"));
+  }
   const follow = await peer.context.follow({
     task: settled.ref, messageId: randomUUID(), text: "When does the garden close?", returnImmediately: true,
   });

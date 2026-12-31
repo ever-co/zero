@@ -18,6 +18,8 @@ Use a private conversation from an editor, send a task to another agent or publi
 
 - **FR-009.** Hosts may opt into [private task history and follow-ups](./task-context.md). Check each task independently, keep pagination private and distinguish starting a new task in a context from answering one already in progress.
 
+- **FR-010.** Offer an independent [Rust task host](./native-tasks.md) with portable task references. Scope its transport, live authorization and continuation rules to the authenticated actor. Verify both directions against the same service.
+
 ## Acceptance
 
 Use disposable private identities and loopback endpoints. Run the same task client against a controlled peer and the optional service provider. Exercise the official protocol clients where available. Treat hosted identity, external account access and external effects as separate deployment checks.

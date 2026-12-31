@@ -49,6 +49,8 @@ For [live updates](./task-stream.md), enable `streaming: true` on a host that ca
 
 Use [private context operations](./task-context.md) for a new question in a conversation or a bounded list of its tasks. These require the separate `allowContext` callback.
 
+For a native Rust worker, enable [the task peer](./native-tasks.md). A Rust or TypeScript worker can continue a task started by the other host.
+
 ## Attach a local editor
 
 For [retained threads](./editor.md) use `connectNativeEditor` in TypeScript or `editor::Editor::serve` in Rust. Both hosts can restore the same private conversation. Use the temporary binding below for an editor that must release its session on disconnect.
