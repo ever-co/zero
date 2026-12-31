@@ -31,3 +31,4 @@
 - [x] T022 Match a fixed tool and child inventory against a complete review. Exercise additions, removals, duplicates, malformed names, disjoint grants, mutation and the child budget.
 - [x] T023 Bind the three opt-in execution modes using the public service constructor. Check the installed input schema, foreground and background shapes, both package export maps and an engine-free default entry.
 - [ ] T024 Verify an isolated project build, a program that reads two approved tools, a suspended human decision, a denied call, cancellation and recovery on the selected durable worker before enabling it.
+- [x] T025 Check complete and partial program results, counter bounds, unknown outcomes and failure redaction against the public model-output shape. Keep application-specific data validation in the caller.

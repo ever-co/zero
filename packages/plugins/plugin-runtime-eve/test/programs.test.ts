@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { it } from "vitest";
 import { workflow } from "eve/tools/workflow";
-import { serviceProgramOptions } from "../src/programs.js";
+import { completedProgramValue, serviceProgramOptions } from "../src/programs.js";
 
 const review = {
   mode: "catalog", childLimit: 2, program: ["desk__hours"], directOnly: ["write", "agent"],
@@ -59,4 +59,44 @@ it("requires a bounded budget and a mode-specific shape even for untyped setting
   }
   assert.throws(() => parse(review));
   assert.throws(() => parse({ mode: "background", childLimit: 3 }, inventory));
+});
+
+it("extracts only completed data from the installed provider's projection", async () => {
+  const definition = workflow(serviceProgramOptions(review, inventory));
+  const result = { opening: "09:00" };
+  const output = await definition.toModelOutput!({
+    calls: { completed: 3, rejected: 0, abandoned: 0, failed: 0, interrupted: 0 },
+    logs: ["private diagnostics"], result,
+  }, {
+    callId: "reading", toolName: "program",
+    getSandbox: async () => undefined,
+    defaultModelOutput: value => ({ type: "json", value }),
+  });
+  assert.deepEqual(completedProgramValue(output, 3), result);
+  assert.throws(() => completedProgramValue(output, 2));
+  for (const completed of [0, 1024]) {
+    const value = { result: null, calls: { completed }, notCompleted: [] };
+    assert.equal(completedProgramValue({ type: "json", value }, completed), null);
+  }
+});
+
+it("refuses partial, malformed and unrecognized outcomes without exposing data", () => {
+  const value = { result: "private details", calls: { completed: 1 } };
+  const reject = (output: unknown, expected = 1) =>
+    assert.throws(() => completedProgramValue(output, expected), { message: "Incomplete program result" });
+  for (const type of ["text", "error-text", "content", "error-json"]) reject({ type, value });
+  for (const completed of [-1, 0.5, 1025, Number.NaN]) {
+    reject({ type: "json", value: { ...value, calls: { completed } } }, completed);
+  }
+  for (const invalid of [null, [], {}, { calls: value.calls }, { result: value.result },
+    { ...value, error: "private input" }, { ...value, notCompleted: [{ input: "private" }] },
+    { ...value, notCompleted: null }, { ...value, calls: { completed: "1" } },
+    { ...value, calls: { completed: 1, unknown: 0 } }]) {
+    reject({ type: "json", value: invalid });
+  }
+  for (const outcome of ["failed", "rejected", "abandoned", "interrupted"]) {
+    for (const count of [1, -1, null, "0"]) {
+      reject({ type: "json", value: { ...value, calls: { completed: 1, [outcome]: count } } });
+    }
+  }
 });

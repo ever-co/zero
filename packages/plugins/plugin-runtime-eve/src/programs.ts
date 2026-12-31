@@ -59,3 +59,33 @@ export function serviceProgramOptions(
     mode: "execute", tools: true, maxSubagents, exclude: Object.freeze([...direct].sort()),
   });
 }
+
+function requireComplete(ok: unknown): asserts ok {
+  if (!ok) throw new TypeError("Incomplete program result");
+}
+
+function record(input: unknown): Record<string, unknown> {
+  requireComplete(input !== null && typeof input === "object" && !Array.isArray(input));
+  return input as Record<string, unknown>;
+}
+
+/** 063 FR-029. For an already correlated catalog call. The payload still needs a domain schema. */
+export function completedProgramValue(output: unknown, expectedCalls: number): unknown {
+  requireComplete(Number.isInteger(expectedCalls) && expectedCalls >= 0 && expectedCalls <= 1024);
+  const envelope = record(output);
+  requireComplete(envelope.type === "json" && Object.hasOwn(envelope, "value"));
+  const body = record(envelope.value);
+  requireComplete(Object.hasOwn(body, "result") && body.result !== undefined &&
+    Object.hasOwn(body, "calls") && !Object.hasOwn(body, "error"));
+  if (Object.hasOwn(body, "notCompleted")) {
+    requireComplete(Array.isArray(body.notCompleted) && body.notCompleted.length === 0);
+  }
+  const calls = record(body.calls);
+  requireComplete(Object.hasOwn(calls, "completed") && calls.completed === expectedCalls);
+  for (const [outcome, count] of Object.entries(calls)) {
+    if (outcome !== "completed") {
+      requireComplete(["failed", "rejected", "interrupted", "abandoned"].includes(outcome) && count === 0);
+    }
+  }
+  return body.result;
+}

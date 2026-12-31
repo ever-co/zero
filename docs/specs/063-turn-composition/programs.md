@@ -38,3 +38,20 @@ For orchestration with child agents only, use `serviceProgramOptions({ mode: "fo
 Build the service project with the tool module present. Check engine registration and support for durable continuations before routing a real turn. Verify a read from two permitted tools, a denied program call, an independent direct call, a paused decision and a restart with the same delivery ID. Confirm that cancellation stops new calls and that a failed or incomplete result cannot count as success. If registration is missing, disable the program binding and retain the host's ordinary scoped calls. Never retry program text in the host process.
 
 See the [optional provider's program contract](https://eve.dev/docs/tools/code-mode) for isolation limits, supported calls and resume behavior.
+
+## FR-029. Admit a completed result
+
+Only evaluate a tool result that matches the host's pending call ID and registered program name. Pass the original model-facing output and the expected count of completed operations to `completedProgramValue(output, count)`. Count completed calls, including any question that received an answer. Do not count ordinary searches. Keep this count in host policy.
+
+The helper accepts a JSON result with the exact completion count. It rejects errors, malformed counters, unknown outcomes, unfinished calls and truncated text, without echoing any logs, inputs or partial data. The returned value is still untrusted. Validate it against the application's own schema before using it. It cannot grant permissions or prove that a remote side effect occurred. Programs that intentionally catch an error can report a failed outcome to the host separately, but they must not treat a partial result as an ordinary success.
+
+## Acceptance scenario
+
+Run the [program worker](../../../examples/agent-loopback/README.md#run-the-optional-program-worker) with no deployment credentials. The ordinary example remains independent. The worker serves only the private session channel and its fixed tools. List the eligible names from the project directory before boot. Fail on extra tool files or a namespace that the inventory does not cover. Disable optional defaults. Keep the two inventory sources separate so a new tool cannot add itself to the review.
+
+1. The model issues one program call with two independent reads. The program must use the returned values and stop at a question.
+2. Restart the service, reattach to the same session and verify its original prompt. Reject access from a different reader. Accept the answer from the original reader and check both receipts. Reopen the session to verify the committed reply without sending the question again.
+3. Prove that a third lookup is available directly and refused inside a program. Failure to load the engine is a failed check.
+4. Cancel a different turn while it waits for input. Verify the turn is cancelled with no pending decision and no answer.
+
+Require the expected number of completed calls and a validated result. An error, a partial call or a missing provider result cannot be projected as a successful answer. Treat process restart and hosted deployment recovery as distinct checks.

@@ -47,3 +47,14 @@ The specialist [release setting](src/release.ts) uses an in-memory OpenFeature d
 A local [measurement writer](../../packages/plugins/telemetry/README.md) records service lifecycle, native text and service attachment operations. Only the operation, outcome and latency bucket are retained. The example checks the records without starting any remote analytics client.
 
 The [books memory slot](agent/memory/books.ts) selects a synthetic local index for a specific question. The offline model sees a private reading preference for one reader. A guest asks the same question and receives no preference. The slot has no write callbacks or external search credentials. Native TypeScript runs the same [reader and guest checks](../../docs/specs/064-scoped-recall/reading-preference-v1.json) with a scoped local index. A repeated delivery must return the original receipt on both hosts. The [Rust example](../../rust/agent/examples/preference.rs) uses that same file and also checks the provider call count.
+
+## Run the optional program worker
+
+From the repository root, build the existing example dependencies. Use a separate supervised project to test [isolated programs](../../docs/specs/063-turn-composition/programs.md).
+
+```sh
+pnpm --filter '@ever-zero-example/agent-loopback^...' build
+pnpm --filter @ever-zero-example/agent-loopback run test:program
+```
+
+This project binds to loopback port 43119. It uses two public fixture reads, an explicitly direct-only lookup and a question. Optional default tools are disabled. The host checks a complete static inventory before building. It restarts the service during a question, verifies the resumed decision and its receipts, checks a rejected call and cancels another pending question. The test uses a deterministic model and a fresh route credential. It needs local build space and a writable project cache. Normal example startup uses its own independent project.

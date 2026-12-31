@@ -294,3 +294,6 @@ jobs:
           pnpm --filter @ever-zero-example/agent-loopback start --save-layout "$EVER_ZERO_TEST_PAGE_LAYOUT"
           cargo +stable test --locked --manifest-path rust/web/Cargo.toml --features planning --test grounded -- --include-ignored
           pnpm --filter @ever-zero-example/agent-loopback run test:eval
+      - name: Restart the isolated program worker during a question
+        timeout-minutes: 8
+        run: pnpm --filter @ever-zero-example/agent-loopback run test:program

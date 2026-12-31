@@ -6,6 +6,7 @@
   "include": [
     "src/**/*.ts",
     "agent/**/*.ts",
+    "program/**/*.ts",
     "evals/**/*.ts"
   ],
   "exclude": [
