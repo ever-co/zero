@@ -159,6 +159,18 @@ Open the `previewUrl` from `0 dev` in your browser. If your first page is
 `content/index.md` takes precedence at `/`. The preview uses the same home
 selection with `--no-instant-home`. Other unknown paths still return 404.
 
+`0 build` includes the text of plain Markdown files under `content/` and
+`pages/` in the generated HTML. For example, after teaching the site its
+opening hours with `0 fact`, run `0 build` and start the generated server
+with `node ever.output/server/index.mjs`. The first page in the route plan
+also serves as the home page if it is plain Markdown and there is no index.
+The extra copy at `/` does not count as another authored route.
+
+This works offline with the default build and `--local-bake`. The Markdown
+renderer escapes raw HTML and leaves out the preview reload script. Pages
+with front matter, MDX, collection records and other structured files keep
+their existing build behavior. `--no-bake` prints only the plan.
+
 ### Bi-modal by default — "one source, every audience" (P7)
 
 `0 dev` and `0 build` bundle the **first-party OSS agent surfaces** (`@ever-zero/proto-rest`,

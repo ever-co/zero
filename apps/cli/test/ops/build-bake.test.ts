@@ -53,6 +53,64 @@ afterAll(async () => {
   await rmTmpDir(TMP_BASE);
 });
 
+describe("authored Markdown in a local build", () => {
+  async function bake(dir: string) {
+    const result = await runBuild(dir, "development", { localBake: true });
+    expect(result.baked).toBe(true);
+    const read = (slug: string) =>
+      fs.readFile(path.join(result.bundle!.outputDir, "public", slug, "index.html"), "utf8");
+    return { result, read };
+  }
+
+  it("serves the first fact at its own path and at the preview home without inventing a planned route", async () => {
+    const dir = path.join(repo, "starter");
+    await fs.mkdir(path.join(dir, "content"), { recursive: true });
+    await fs.writeFile(path.join(dir, "content", "hours.md"), "## fact\r\n\r\nThe reading room opens at noon.");
+    const { result, read } = await bake(dir);
+    expect(result.routes.map((r) => r.route)).toEqual(["/hours"]);
+    const html = await read("hours");
+    expect(html).toContain("The reading room opens at noon.");
+    expect(html).toContain('data-route="/hours"');
+    expect(html).not.toContain("/__ever/reload");
+    expect(await read("")).toBe(html);
+  });
+
+  it("keeps an explicit home and escapes authored text without a model", async () => {
+    await fs.writeFile(path.join(repo, "content", "index.md"), "# Café & tea\n\nOpen **daily**. <button>Visit</button>");
+    const { read } = await bake(repo);
+    const home = await read("");
+    expect(home).toContain("<h1>Café &amp; tea</h1>");
+    expect(home).toContain("<strong>daily</strong>");
+    expect(home).toContain("&lt;button&gt;Visit&lt;/button&gt;");
+    expect(home).not.toContain("<button>");
+    expect(home).not.toContain("/__ever/reload");
+  });
+
+  it("uses the first planned page for a missing home even with a second route", async () => {
+    const dir = path.join(repo, "multiple");
+    await fs.mkdir(path.join(dir, "pages"), { recursive: true });
+    await fs.writeFile(path.join(dir, "pages", "visit.md"), "# Visit");
+    await fs.writeFile(path.join(dir, "pages", "about.md"), "# About");
+    const { read, result } = await bake(dir);
+    expect(result.routeCount).toBe(2);
+    expect(await read("")).toBe(await read("about"));
+    expect(await read("visit")).toContain("<h1>Visit</h1>");
+  });
+
+  it("preserves nested index pages", async () => {
+    const { read } = await bake(repo);
+    expect(await read("docs")).toContain("<h1>docs</h1>");
+  });
+
+  it("does not turn structured records or metadata into page text", async () => {
+    await fs.writeFile(path.join(repo, "content", "record.json"), '{"note":"record value"}');
+    await fs.writeFile(path.join(repo, "content", "memo.md"), "---\nnote: private note\n---\n\n# Memo");
+    const { read } = await bake(repo);
+    expect(await read("record")).not.toContain("record value");
+    expect(await read("memo")).not.toContain("private note");
+  });
+});
+
 describe("0 build — local bake produces a real deployable bundle on disk (gap #3)", () => {
   it("bakeLocalBundle writes a genuine, non-empty, LOADABLE server entry to disk", async () => {
     const artifact = artifactFromPlan({
