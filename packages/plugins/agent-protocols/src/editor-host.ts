@@ -1,6 +1,7 @@
 /** 068 FR-006. Opt-in adapter for the native scoped transcript. */
 import { createHash } from "node:crypto";
 import type { ConversationControls, RuntimeHandle } from "@ever-zero/core";
+import type { InputGate } from "./editor-input.js";
 import type { EditorSession } from "./acp.js";
 
 export type EditorAccess = "new" | "resume" | "load" | "prompt";
@@ -17,6 +18,8 @@ type Native = {
 export interface NativeEditorHost {
   /** Exact application identity. Never mounted as an editor workspace. */
   readonly workspace: string;
+  /** Only approve known, non-sensitive requests from this transport. */
+  readonly authorizeInput?: InputGate;
   readonly sessions: {
     openSession(handle: RuntimeHandle, id: string): Promise<Native>;
     resumeSession(handle: RuntimeHandle, id: string): Promise<Native>;
@@ -61,6 +64,7 @@ function history({ cursor, turns }: Transcript): Chunk[] {
 export function nativeAttachment(host: NativeEditorHost) {
   const { workspace, sessions, handle } = host;
   const authorize = host.authorize.bind(host);
+  const authorizeInput = host.authorizeInput?.bind(host);
   return async (id: string, mode: Attachment, signal: AbortSignal): Promise<Attached | undefined> => {
     const allowed = async () => !signal.aborted && await authorize(id, mode) === true && !signal.aborted;
     if (!await allowed()) return;
@@ -80,7 +84,7 @@ export function nativeAttachment(host: NativeEditorHost) {
       },
       history: mode === "load" ? history(snapshot) : undefined,
       session: {
-        conversation,
+        conversation, authorizeInput,
         authorized: async () => await authorize(id, "prompt") === true,
         interrupt: receipt => conversation.cancel(receipt),
         // Only the transport lease ends. The session remains under the host's retention policy.

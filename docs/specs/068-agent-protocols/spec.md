@@ -12,6 +12,8 @@ Use a private conversation from an editor, send a task to another agent or publi
 
 - **FR-006.** An optional [retained editor binding](./editor.md) may restore a private conversation on another authorized TypeScript or Rust worker. Distinguish loading with full text history from resuming without disclosure. Never start a generation to restore context or create a missing thread. Keep editor access independent of file and command execution.
 
+- **FR-007.** Both editor bindings may opt in to [one-time input](./editor-input.md) on an exact pending turn. Enforce separate grant checks for display and settlement. Scope every response to the conversation, prompt and connection that requested it. Require explicit support for question forms. Never infer consent from unrecognized input.
+
 ## Acceptance
 
 Use disposable private identities and loopback endpoints. Run the same task client against a controlled peer and the optional service provider. Exercise the official protocol clients where available. Treat hosted identity, external account access and external effects as separate deployment checks.

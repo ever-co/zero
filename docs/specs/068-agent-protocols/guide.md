@@ -72,7 +72,7 @@ const editor = connectEditor(ndJsonStream(output, input), {
 await editor.drained
 ```
 
-The host resolves an accepted delivery to its own turn when cancelling. Never cancel whatever happens to be active in a shared thread. Bind a fresh session to each editor conversation. Limit each connection to 16 open sessions and each prompt to one text block of at most 8 KiB. The editor cannot supply terminal or file access, extra servers, additional directories, a system prompt or model options. An unsupported continuation is refused. Use the [browser controls](../067-conversation-clients/guide.md) for private approval and account flows.
+The host resolves an accepted delivery to its own turn when cancelling. Never cancel whatever happens to be active in a shared thread. Bind a fresh session to each editor conversation. Limit each connection to 16 open sessions and each prompt to one text block of at most 8 KiB. The editor cannot supply terminal or file access, extra servers, additional directories, a system prompt or model options. The host can opt into [one-time approvals and questions](./editor-input.md). An unsupported continuation is refused. Use the [browser controls](../067-conversation-clients/guide.md) for account and budget flows.
 
 ## Publish tools and skills
 

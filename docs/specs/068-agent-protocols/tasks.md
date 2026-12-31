@@ -10,3 +10,6 @@
 - [x] T007 Add an opt-in retained TypeScript editor host and an independent Rust editor binding with the same workspace address, strict negotiation and separate grants for history, resumption and new prompts.
 - [x] T008 Test the installed editor SDK across a real process boundary with both languages using the same scoped SQLite session. Check two-way recovery, permission changes, invisible resume, restart after closure and a second caller.
 - [x] T009 Check cancellation during generation, concurrent sessions, malformed input, unsupported editor capabilities, idempotent close and interrupted replay. Keep the transient TypeScript binding available.
+
+- [x] T010 Project private one-time approval and question requests in both languages through an explicit host policy. Validate single-select and free text independently. Require a live grant and the same retained prompt before settlement.
+- [x] T011 Test the installed editor client against both real runtimes with approved, declined, unsupported, cancelled, late and unauthorized responses. Confirm no account or budget decisions pass through editor input.

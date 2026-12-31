@@ -12,6 +12,10 @@ use std::sync::{
 };
 use uuid::Uuid;
 
+mod input;
+use input::Prompt;
+pub use input::{InputGate, Phase};
+
 const LIMIT: usize = 16;
 const LINE: usize = 65_536;
 const INVALID_REQUEST: i32 = -32600;
@@ -119,6 +123,7 @@ fn prompt(params: &Value) -> Option<String> {
 
 #[derive(Default)]
 struct Job {
+    input: Mutex<Option<input::Waiting>>,
     receipt: Mutex<Option<String>>,
     stopped: AtomicBool,
     done: AtomicBool,
@@ -137,6 +142,7 @@ impl<P: AgentProvider, S: SessionStore> Editor<'_, P, S> {
             return;
         }
         job.stopped.store(true, Ordering::Release);
+        job.release_input();
         if let Ok(receipt) = job.receipt.lock()
             && let Some(id) = receipt.as_deref()
         {
@@ -198,15 +204,14 @@ impl<P: AgentProvider, S: SessionStore> Editor<'_, P, S> {
         Ok(Slot { name, job: None })
     }
 
-    fn answer(
-        &self,
-        out: &Mutex<impl Write>,
-        job: &Job,
-        request: &Value,
-        id: &str,
-        name: &str,
-        text: &str,
-    ) -> io::Result<()> {
+    fn answer(&self, out: &Mutex<impl Write>, job: &Job, prompt: &Prompt<'_>) -> io::Result<()> {
+        let Prompt {
+            request,
+            id,
+            name,
+            text,
+            ..
+        } = prompt;
         let stopped = || job.stopped.load(Ordering::Acquire);
         let allowed = || (self.authorize)(id, Access::Prompt);
         let stop = |reason: &str| reply(request, json!({"stopReason":reason}));
@@ -231,12 +236,25 @@ impl<P: AgentProvider, S: SessionStore> Editor<'_, P, S> {
                     false
                 },
             );
+            let response = response.map(|reply| {
+                if reply.status == Status::AwaitingInput && !stopped() {
+                    self.resolve_input(out, job, prompt, &reply.receipt)
+                        .unwrap_or(reply)
+                } else {
+                    reply
+                }
+            });
             match response {
                 _ if stopped() => stop("cancelled"),
+                Err(crate::Error::Rejected) => stop("refusal"),
                 Err(_) => failure(request, -32603),
                 Ok(r) if r.status == Status::Cancelled => stop("cancelled"),
                 Ok(r) if r.status == Status::AwaitingInput => {
-                    let _ = self.runtime.cancel(self.scope, name, &r.receipt);
+                    if let Ok(Some(item)) = self.runtime.pending(self.scope, name)
+                        && item.receipt == r.receipt
+                    {
+                        let _ = self.runtime.withdraw(self.scope, name, &item.id);
+                    }
                     stop("refusal")
                 }
                 Ok(r)
@@ -266,7 +284,27 @@ impl<P: AgentProvider, S: SessionStore> Editor<'_, P, S> {
     /// Serve one authenticated editor until EOF. Each prompt runs on its own scoped
     /// worker so an interrupt can reach the original receipt during generation.
     /// Providers must bound their work. Disconnect fences results and joins workers.
-    pub fn serve(&self, mut input: impl BufRead, output: impl Write + Send) -> io::Result<()> {
+    pub fn serve(&self, input: impl BufRead, output: impl Write + Send) -> io::Result<()> {
+        self.run(input, output, None)
+    }
+
+    /// Allow a reviewed one-time interaction. The transport owner and runtime
+    /// retain independent vetoes before any user's answer takes effect.
+    pub fn serve_with_input(
+        &self,
+        input: impl BufRead,
+        output: impl Write + Send,
+        policy: &InputGate<'_>,
+    ) -> io::Result<()> {
+        self.run(input, output, Some(policy))
+    }
+
+    fn run(
+        &self,
+        mut input: impl BufRead,
+        output: impl Write + Send,
+        policy: Option<&InputGate<'_>>,
+    ) -> io::Result<()> {
         if !valid(self.workspace, 4096) || !std::path::Path::new(self.workspace).is_absolute() {
             return Err(io::Error::other("Expected an absolute workspace"));
         }
@@ -276,6 +314,7 @@ impl<P: AgentProvider, S: SessionStore> Editor<'_, P, S> {
         let failure_flag = &failed;
         std::thread::scope(|threads| {
             let mut initialized = false;
+            let mut forms = false;
             let mut sessions = HashMap::<String, Slot>::new();
             let mut jobs = Vec::<Arc<Job>>::new();
             let result = (|| -> io::Result<()> {
@@ -296,6 +335,16 @@ impl<P: AgentProvider, S: SessionStore> Editor<'_, P, S> {
                         send(out, failure(&Value::Null, -32700))?;
                         continue;
                     };
+                    if message["jsonrpc"] == "2.0"
+                        && message.get("method").is_none()
+                        && message["id"].is_string()
+                        && (message.get("result").is_some() || message.get("error").is_some())
+                    {
+                        // Only the outstanding request on this transport can consume a result.
+                        // A cancelled or timed-out result is inert.
+                        let _ = jobs.iter().any(|job| job.receive(&message));
+                        continue;
+                    }
                     let method = message["method"].as_str().unwrap_or_default();
                     let params = &message["params"];
                     if message["jsonrpc"] != "2.0" || method.is_empty() {
@@ -322,6 +371,7 @@ impl<P: AgentProvider, S: SessionStore> Editor<'_, P, S> {
                     let response = match method {
                         "initialize" if !initialized && params["protocolVersion"] == 1 => {
                             initialized = true;
+                            forms = params["clientCapabilities"]["elicitation"]["form"].is_object();
                             reply(
                                 request,
                                 json!({"protocolVersion":1, "agentCapabilities":{
@@ -387,11 +437,16 @@ impl<P: AgentProvider, S: SessionStore> Editor<'_, P, S> {
                             let job = Arc::new(Job::default());
                             jobs.push(job.clone());
                             slot.job = Some(job.clone());
-                            let name = slot.name.clone();
-                            let request = request.clone();
-                            let id = id.to_owned();
+                            let prompt = Prompt {
+                                name: slot.name.clone(),
+                                id: id.to_owned(),
+                                request: request.clone(),
+                                text,
+                                policy,
+                                forms,
+                            };
                             std::thread::Builder::new().spawn_scoped(threads, move || {
-                                if self.answer(out, &job, &request, &id, &name, &text).is_err() {
+                                if self.answer(out, &job, &prompt).is_err() {
                                     failure_flag.store(true, Ordering::Release);
                                 }
                             })?;

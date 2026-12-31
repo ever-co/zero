@@ -3,11 +3,15 @@ import { randomUUID } from "node:crypto";
 import { isAbsolute } from "node:path";
 import { AgentApp, PROTOCOL_VERSION, RequestError, type Stream } from "@agentclientprotocol/sdk";
 import type { ConversationControls } from "@ever-zero/core";
+import { collectInput, type InputGate } from "./editor-input.js";
+export type { EditorInput, InputGate } from "./editor-input.js";
 import { nativeAttachment, validText, type Attached, type Attachment, type Chunk, type NativeEditorHost } from "./editor-host.js";
 export type { EditorAccess, NativeEditorHost } from "./editor-host.js";
 
 export interface EditorSession {
-  readonly conversation: Pick<ConversationControls, "send">;
+  readonly conversation: Pick<ConversationControls, "send"> &
+    Partial<Pick<ConversationControls, "inspect" | "respond" | "withdraw">>;
+  readonly authorizeInput?: InputGate;
   /** Recheck this session's original identity and current grant. */
   authorized(): Promise<boolean>;
   /** Resolve the exact receipt to its own turn. Never interrupt an unrelated active turn. */
@@ -65,6 +69,7 @@ function connect(stream: Stream, workspace: string, retained: boolean,
   if (!validText(workspace, 4096) || !isAbsolute(workspace)) throw new Error("An absolute workspace is required");
   const sessions = new Map<string, Slot>();
   let initialized = false;
+  let form = false;
   let closed = false;
   const opening = new Map<string, { abort: AbortController; pending: Promise<void> }>();
   const lifetime = new AbortController();
@@ -72,6 +77,7 @@ function connect(stream: Stream, workspace: string, retained: boolean,
   app.onRequest("initialize", ({ params }) => {
     if (initialized || params.protocolVersion !== PROTOCOL_VERSION) throw RequestError.invalidRequest();
     initialized = true;
+    form = params.clientCapabilities?.elicitation?.form != null;
     return {
       protocolVersion: PROTOCOL_VERSION,
       agentCapabilities: retained ? { loadSession: true, sessionCapabilities: { close: {}, resume: {} } }
@@ -143,7 +149,7 @@ function connect(stream: Stream, workspace: string, retained: boolean,
     try {
       if (await slot.session.authorized() !== true) throw RequestError.authRequired();
       if (stopped()) return { stopReason: "cancelled" };
-      const reply = await slot.session.conversation.send(part.text, {
+      let reply = await slot.session.conversation.send(part.text, {
         signal: active.abort.signal,
         policy: "queue",
         idempotencyKey: randomUUID(),
@@ -152,6 +158,32 @@ function connect(stream: Stream, workspace: string, retained: boolean,
           if (stopped()) await interrupt(slot, active);
         },
       });
+      if (!stopped() && reply.status === "awaiting-input" && slot.session.authorizeInput &&
+          slot.session.conversation.respond && reply.receipt === active.receipt) {
+        const answer = await collectInput(slot.session, sessionId, reply, form, (method, params, cancellationSignal) =>
+          client.request(method, params, { cancellationSignal, stopWaitingOnCancel: true }),
+        active.abort.signal).catch(() => undefined);
+        if (stopped()) return { stopReason: "cancelled" };
+        const pending = reply;
+        if (answer) {
+          // A failed submission might have been admitted. Never retry it or cancel a later turn.
+          reply = await slot.session.conversation.respond([answer], active.abort.signal, async receipt => {
+            active.receipt = receipt;
+            if (stopped()) await interrupt(slot, active);
+          }).catch(() => pending);
+        }
+        if (stopped()) return { stopReason: "cancelled" };
+        if (reply === pending && pending.interactions.length === 1 && slot.session.conversation.withdraw) {
+          const item = pending.interactions[0]!;
+          const live = await slot.session.conversation.inspect?.(active.abort.signal);
+          if (!live?.ended && live?.turns.some(turn =>
+            turn.turnId === item.turnId && turn.receipts.includes(pending.receipt) &&
+            turn.status === "awaiting-input" && turn.pending.length === 1 && turn.pending[0] === item.id)) {
+            await slot.session.conversation.withdraw(item.id).catch(() => undefined);
+          }
+          return { stopReason: "refusal" };
+        }
+      }
       if (stopped() || reply.status === "cancelled") return { stopReason: "cancelled" };
       if (reply.status !== "completed" || !validText(reply.text, 16_384)) {
         if (reply.status === "awaiting-input") {
