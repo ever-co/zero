@@ -29,6 +29,7 @@ import {
   type BakeSeamOptions,
   type BakedArtifact,
 } from "./bake-seam.js";
+import { registerBuild } from "./artifact.js";
 import { bakeSurfaceBodies } from "./serve-surfaces.js";
 import { escapeHtml, markdownToInertHtml } from "../inert-markdown.js";
 
@@ -258,6 +259,7 @@ export async function runBuild(
       : await bakeArtifact(artifact, seamOpts);
 
   if (outcome.baked) {
+    if (!opts.outputDir && !opts.bakers) await registerBuild(cwd, env);
     return {
       ...baseWithPrebake,
       // The bundle's output root is the durable deliverable; surface it as the build's outputDir.

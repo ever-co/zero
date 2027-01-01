@@ -92,6 +92,7 @@ export interface OpsInspectReport {
  */
 export interface NodeDeployTargetOps {
   deploy(render: OpsImmutableRender, flags: OpsDeployFlags): Promise<{ url: string }>;
+  deployBundle?(render: OpsImmutableRender, entry: string): Promise<{ url: string }>;
   promote(renderId: string): Promise<void>;
   rollback(renderId?: string): Promise<void>;
   repointStatus(): Promise<{ pending: boolean; from?: string; to?: string }>;
@@ -302,7 +303,11 @@ export class NodeDeployTargetOpsImpl implements NodeDeployTargetOps {
     // Stage each deploy under a unique sub-dir so concurrent deploys never collide on disk.
     const outputDir = absolutize(join(".ever-deploy", `${render.env}-${render.id}`), this.cwd);
 
-    const serverEntry = await this.bakeBundle(artifact, outputDir);
+    return this.deployBundle(render, await this.bakeBundle(artifact, outputDir));
+  }
+
+  /** Start an already staged entry, preserving both its HTML and agent surfaces (034 FR-005). */
+  async deployBundle(render: OpsImmutableRender, serverEntry: string): Promise<{ url: string }> {
     const handle = await startBundle(serverEntry);
 
     const live: LiveDeploy = { renderId: render.id, env: render.env, url: handle.url, handle };

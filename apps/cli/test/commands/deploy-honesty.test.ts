@@ -16,8 +16,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import Deploy from "../../src/commands/deploy.js";
-import { resolveDeployRender } from "../../src/ops/deploy-ops.js";
-import { makeFakeDeployTarget, type FakeDeployTarget } from "../fixtures/034/fake-deploy-target.js";
+import { runBuild } from "../../src/ops/build-op.js";
+import type { DeployTargetOps } from "../../src/ops/contracts.js";
+import { resolveNodeDeployOps, resolveDeployRender } from "../../src/ops/deploy-ops.js";
+import { makeFakeDeployTarget } from "../fixtures/034/fake-deploy-target.js";
 import { makeTmpDir, rmTmpDir, makeEverRepo } from "../fakes.js";
 import type { CommandContext } from "../../src/kernel-bridge.js";
 import type { VerbResult } from "../../src/contracts.js";
@@ -82,7 +84,7 @@ class TestDeploy extends Deploy {
   }
 }
 
-function ctxWith(dir: string, target: FakeDeployTarget): CommandContext {
+function ctxWith(dir: string, target: DeployTargetOps): CommandContext {
   // A minimal CommandContext whose resolved registry resolves the deploy target (what resolveTarget reads).
   const resolved = { registry: { resolve: () => target } } as unknown as CommandContext["resolved"];
   return { cwd: dir, isEverRepo: true, resolved } as unknown as CommandContext;
@@ -97,6 +99,31 @@ describe("0 deploy — HONEST rerendered claim (re-audit #3/#8)", () => {
   });
   afterEach(async () => {
     await rmTmpDir(dir);
+  });
+
+  it("hands a real build to the registered Node target and records the existing render", async () => {
+    await fs.mkdir(path.join(dir, "content"), { recursive: true });
+    const index = path.join(dir, "content", "index.md");
+    await fs.writeFile(index, "# First edition");
+    await runBuild(dir, "preview", { localBake: true });
+    const html = await fs.readFile(path.join(dir, "ever.output", "public", "index.html"), "utf8");
+    await fs.writeFile(index, "# Next edition");
+    const node = await resolveNodeDeployOps();
+    if (!node || !("stopAll" in node) || typeof node.stopAll !== "function") throw new Error("missing Node ops");
+    try {
+      const deploy = new TestDeploy({ prod: false, prebuilt: true, json: true }, ctxWith(dir, node));
+      const result = await deploy.runOneShot();
+      expect(result.ok).toBe(true);
+      const data = (result as { output: Record<string, unknown> }).output;
+      expect(data).toMatchObject({ renderSource: "existing", rerendered: false, prebuilt: true });
+      const response = await fetch(String(data.url));
+      expect(response.status).toBe(200);
+      expect(await response.text()).toBe(html);
+      const history = await fs.readFile(path.join(dir, "ever.output", "deployments.json"), "utf8");
+      expect(history).toContain(data.renderId);
+    } finally {
+      await node.stopAll();
+    }
   });
 
   it("default deploy reports rerendered:false (CLI never re-renders) + the existing source", async () => {

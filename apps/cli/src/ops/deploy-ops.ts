@@ -31,6 +31,7 @@ import type {
   RenderTrace,
 } from "./contracts.js";
 import { mintDeploymentId } from "./deployment.js";
+import { BUILD_INTENT, stageLocalRender } from "./local-render.js";
 import { latestRender, listRenders, resolveRender, RenderNotFoundError } from "./artifact.js";
 import { readEverYml, writeEverYml, type EverYml } from "../ever-yml.js";
 import {
@@ -364,6 +365,13 @@ export class DeployOps implements ProjectBindingOps {
     // ever.output/; a missing render fails clearly rather than triggering a rebuild — FR-005).
     const base = flags.prebuilt ? await resolveRender(this.deps.cwd, render.id) : render;
     const shipped = targetEnv !== undefined ? withEnv(base, targetEnv) : base;
+    const ship = async () => {
+      if (target.hosted !== true && target.deployBundle && shipped.pinnedBy.intent === BUILD_INTENT) {
+        const entry = await stageLocalRender(this.deps.cwd, shipped);
+        return target.deployBundle(shipped, entry);
+      }
+      return target.deploy(shipped, flags);
+    };
 
     // 049 FR-005 — the ADDITIVE recorded-deploy wrap at the single chokepoint: when a DeployStore
     // is wired, a `queued`→`ready|error` row records the deploy event AROUND the unchanged
@@ -371,7 +379,7 @@ export class DeployOps implements ProjectBindingOps {
     // No store ⇒ the pre-049 path, byte-for-byte.
     // A HOSTED target keeps its own history (`0 deployments` reads it) — no local row is recorded.
     if (this.deps.store === undefined || target.hosted === true) {
-      return target.deploy(shipped, flags);
+      return ship();
     }
     let out: { url: string } | undefined;
     await recordDeploy(
@@ -383,7 +391,7 @@ export class DeployOps implements ProjectBindingOps {
         source: this.deps.source ?? "cli",
       },
       async () => {
-        out = await target.deploy(shipped, flags);
+        out = await ship();
         return out;
       },
       this.deps.recordLog,
