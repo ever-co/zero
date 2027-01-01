@@ -41,6 +41,18 @@ When the triple is **incomplete**, `run()` throws the typed
 `node:vm` default** — it **never fakes a microVM run** (Constitution P6, NFR-005). The
 `@vercel/sandbox` SDK is never even touched when unprovisioned.
 
+## Select the active provider
+
+```yaml
+plugins:
+  - "@ever-zero/plugin-sandbox-vercel"
+sandbox: vercel
+```
+
+The active factory uses the kernel's `withClearedJs` accessor. It uploads the cleared file and runs Node on it. A missing accessor fails before creating a sandbox. The direct host still supports the command callback and the explicit liveness path. Use `createVercelSandboxProvider({ secrets })` to inject a resolver with `get(name)` in an embedding.
+
+SDK 5 receives `image: "vercel/sandbox/node:26"` and `persistent: false`. Legacy Node runtime selectors such as `node24` map to managed images. Literal DNS names are accepted for egress. Unsupported CPU, memory and output caps fail before provisioning. The tighter of the host and run deadlines applies to creation and execution. A late instance is stopped without running the artifact.
+
 ## Usage
 
 ```ts
@@ -58,8 +70,8 @@ const result = await sandbox.run(gatePass, {
 // → { ok: boolean, terminated: boolean }  (terminated iff the hard timeout / firewall fired)
 ```
 
-Selected by **token** in `ever.yml` (`ever.sandbox.vercel`) — never build-wired (P8/P9). The plugin's
-`provides` binds the sandbox behind `ServerSandboxVercelRef`; the kernel constructs the adapter once at
+The plugin exposes both `SandboxProviderRef` and `ServerSandboxVercelRef`.
+The latter resolves the direct host and the kernel constructs the adapter once at
 boot, and the `@vercel/sandbox` SDK loads lazily on the first provisioned run.
 
 ## Test

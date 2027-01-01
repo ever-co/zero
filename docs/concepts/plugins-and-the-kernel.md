@@ -149,7 +149,7 @@ The modularity invariant (§30): if a capability names a vendor, a protocol, or 
 
 | Layer | In the core (the contract) | In plugins (the choices) |
 |---|---|---|
-| Agent | `AgentProvider` · `GroundingProvider` | AI SDK 6 (default), LangGraph, Mastra, LlamaIndex; vLLM/Ollama/WebLLM |
+| Agent | `AgentProvider` · `GroundingProvider` | AI SDK 7 (default), LangGraph, Mastra, LlamaIndex; vLLM/Ollama/WebLLM |
 | Source | `GitProvider` · `DataSource`; the data-repo conventions | GitHub, GitLab, Gitea, Bitbucket, Azure, generic-SSH; Postgres, Contentful, Sanity, S3, search |
 | Interface | the render pipeline + a typed data schema | REST/OpenAPI, GraphQL, tRPC, MCP, MCP-Apps/A2UI, llms.txt |
 | Presentation | `RenderEngine` + component-kit + projection seam | json-render (default); Solid / React / Lit / HTML renderers; design systems |

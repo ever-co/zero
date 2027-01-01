@@ -1,0 +1,17 @@
+{
+  "application": "desk",
+  "tenant": "north/α",
+  "principal": "reader:東",
+  "session": "thread/📖",
+  "policy": "review-v1",
+  "message": "Which room opens first?",
+  "question": "Choose a room.",
+  "choice": "東",
+  "label": "East wing",
+  "answer": "The east room opens at nine.",
+  "file": "hours.txt",
+  "evidence": "At 09:00 📚\r\n",
+  "preview": "Checking hours…",
+  "opening": "Find a desk",
+  "amendment": "Near the window"
+}

@@ -7,13 +7,23 @@
     "directory": "packages/plugins/runtime-native"
   },
   "version": "0.1.3",
-  "description": "The native, vendor-free RuntimeProvider plugin for EXPLICIT selection behind AgentRuntimeRef (the @ever-zero/core:agent-runtime token). Wraps the default AgentProvider via createNativeRuntime; honest capabilities (sessions/channels/schedules absent); the request-path facet is the EXACT agent (byte-identical hot path). The native runtime is the zero-config default; this package lets `runtime: native` name it explicitly (035-runtime-provider).",
+  "description": "The native, vendor-free RuntimeProvider plugin for EXPLICIT selection behind AgentRuntimeRef (the @ever-zero/core:agent-runtime token). Wraps the default AgentProvider via createNativeRuntime; request-only by default with opt-in scoped conversations; the request-path facet is the EXACT agent (byte-identical hot path). The native runtime is the zero-config default; this package lets `runtime: native` name it explicitly (035-runtime-provider).",
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./src/index.ts"
+    },
+    "./tokenizer": {
+      "types": "./dist/tokenizer.d.ts",
+      "import": "./dist/tokenizer.js",
+      "default": "./dist/tokenizer.js"
+    },
+    "./records": {
+      "types": "./dist/records.d.ts",
+      "import": "./dist/records.js",
+      "default": "./dist/records.js"
     }
   },
   "files": [
@@ -34,7 +44,7 @@
   "scripts": {
     "prepack": "node ../../../scripts/pack-notices.mjs",
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.records.json",
     "test": "vitest run",
     "test:watch": "vitest"
   },
@@ -42,7 +52,14 @@
     "@ever-zero/core": "workspace:*",
     "@ever-zero/plugin": "workspace:*"
   },
+  "peerDependencies": {
+    "gpt-tokenizer": "^4.1.2"
+  },
+  "peerDependenciesMeta": {
+    "gpt-tokenizer": { "optional": true }
+  },
   "devDependencies": {
+    "gpt-tokenizer": "4.1.2",
     "@types/node": "^26.6.12",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
@@ -56,6 +73,16 @@
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js",
         "default": "./dist/index.js"
+      },
+      "./tokenizer": {
+        "types": "./dist/tokenizer.d.ts",
+        "import": "./dist/tokenizer.js",
+        "default": "./dist/tokenizer.js"
+      },
+      "./records": {
+        "types": "./dist/records.d.ts",
+        "import": "./dist/records.js",
+        "default": "./dist/records.js"
       }
     }
   }

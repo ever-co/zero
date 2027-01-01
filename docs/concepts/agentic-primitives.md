@@ -107,7 +107,7 @@ Function calling is the model API layer; MCP is the integration layer above it. 
 
 The `prepareStep` callback runs before each step of the loop and does **per-step context engineering**: it can swap the model, restrict the active tool set (`activeTools` / `toolChoice`), and select which skills, tools, and memory enter that step — all under the §58 permission gate. This is how a multi-step render can use a cheap model for tool calls and an expensive model only for the final structured output.
 
-> The runtime here is the **orchestration** of the loop. The concrete model-stepping (the AI SDK v6 `ToolLoopAgent`) is supplied by the [`@ever-zero/provider-ai-sdk`](../packages.md) adapter, so the budget and gate are enforced at the render layer regardless of which adapter drives the steps.
+> The runtime here is the **orchestration** of the loop. The concrete model-stepping (the AI SDK 7 tool loop) is supplied by the [`@ever-zero/provider-ai-sdk`](../packages.md) adapter, so the budget and gate are enforced at the render layer regardless of which adapter drives the steps.
 
 ## Related
 

@@ -157,7 +157,7 @@ describe("planBuildOutput — the Build Output API v3 tree (acceptance #2, Ref 2
     const parsed = JSON.parse(vcConfig!.contents);
     expect(parsed.launcherType).toBe("Nodejs");
     expect(parsed.supportsResponseStreaming).toBe(true);
-    expect(parsed.runtime).toMatch(/^nodejs/);
+    expect(parsed.runtime).toBe("nodejs26.x");
 
     // The entry re-exports the artifact's already-built Nitro handler — never re-runs Nitro here.
     const entry = plan.functionFiles.find((f) => f.path === `${RENDER_FUNCTION}/index.mjs`);
@@ -238,9 +238,8 @@ describe("renderEntrySource — re-exports the pinned Nitro vercel-preset handle
   it("re-exports the pinned `default` export from the artifact's bundle ref (loadable entry)", () => {
     const ref = "nitro://.vercel/output/functions/render.func/handler.mjs";
     const src = renderEntrySource(ref);
-    // Both a named `default` re-export and the default binding resolve to the Nitro handler.
     expect(src).toContain(`export { default } from ${JSON.stringify(ref)};`);
-    expect(src).toContain(`export { default as default } from ${JSON.stringify(ref)};`);
+    expect(src.match(/^export /gm)).toHaveLength(1);
   });
 
   it("JSON-encodes the specifier so an odd path can't break the generated module", () => {

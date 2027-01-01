@@ -15,7 +15,9 @@
  * no git remote, no fs write outside a per-test tmp dir.
  */
 
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -94,6 +96,22 @@ describe("VercelDeployTarget.deploy — acceptance #2 (Build Output API + Fluid 
     else process.env.VERCEL_URL = savedVercelUrl;
   });
 
+  it("loads the emitted function with an actual Node ESM loader (058 FR-007)", async () => {
+    const context = fakeContext({ artifact: fakeArtifact({ runtimeBundleRef: "./handler.mjs" }) });
+    await vercelTarget({ cwd }).deploy(context);
+    const dir = join(cwd, OUTPUT_DIR, "functions");
+    for (const name of ["render.func", "__ever/revalidate.func"]) {
+      const file = await readFile(join(dir, name, ".vc-config.json"), "utf8");
+      expect(JSON.parse(file).runtime).toBe("nodejs26.x");
+    }
+    const root = join(dir, "render.func");
+    await writeFile(join(root, "handler.mjs"), 'export default value => "reply-" + value;');
+    const { stdout } = await promisify(execFile)(process.execPath, [
+      "--input-type=module", "-e", 'import handler from "./index.mjs"; console.log(handler("ok"));',
+    ], { cwd: root });
+    expect(stdout.trim()).toBe("reply-ok");
+  });
+
   it("exposes the vercel identity, tier mapping, fs cache pref, and least-privilege needs", () => {
     const t = vercelTarget();
     expect(t.name).toBe("vercel");
@@ -135,7 +153,6 @@ describe("VercelDeployTarget.deploy — acceptance #2 (Build Output API + Fluid 
     // emitted function tree actually loads a callable handler — not a blind re-export.
     const entry = await readFile(join(root, "functions/render.func/index.mjs"), "utf8");
     expect(entry).toContain(`export { default } from`);
-    expect(entry).toContain(`export { default as default } from`);
     expect(entry).toContain(fakeContext().artifact.runtimeBundleRef);
 
     // No fabricated URL: creds-free, the env-gated upload has not run, so the host URL is pending /

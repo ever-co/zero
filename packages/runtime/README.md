@@ -9,6 +9,54 @@
 > codegen, instant home, data-repo watch, personalization cohorts). License: Apache-2.0.
 > Private/`restricted` publish.
 
+## Negotiated document routes
+
+Use [`createDocumentApplication`](../../docs/specs/058-portable-web/documents.md) for a complete
+table of static and parameterized paths. Its `resolve` method returns typed parameters.
+Private matches need an explicit host grant. Nested kit layouts apply at projection and
+`exportStatic` builds the tier-zero HTML, JSON and Markdown tables for concrete public paths.
+
+An application host can opt individual paths into the [web contract](../../docs/specs/058-portable-web/spec.md).
+
+```ts
+const runtime = createRuntime(providers, {
+  webRoutes: { "/jobs": "public", "/inbox": "private" },
+});
+const response = await runtime.handle(new Request("https://site.test/jobs", {
+  headers: { accept: "application/json" },
+}));
+```
+
+The same route serves HTML, JSON and Markdown. POST and unsupported representations are
+rejected before grounding. HEAD has no body. A request with cookies, authorization or an
+authenticated cohort session always takes the isolated path. This skips cache lookups, shared
+generation, plan writes, trace persistence and promotion. Other paths retain their existing behavior.
+
+**Private controls cache use only.** Check authorization before calling the runtime. Configure
+all aliases of a private path and keep tenant and credential data out of URLs. If a separate
+proxy serves a route, enforce its access and cache policy there too.
+
+## Server actions
+
+Bind a separate POST endpoint with [`createServerAction`](../../docs/specs/058-portable-web/actions.md).
+The host supplies session checks, CSRF verification, a Standard Schema, audit, business logic
+and view invalidation. The handler requires explicit grants and a scoped idempotency key.
+Use `createMemoryActionLedger` for one process only. Share a durable `ActionLedger` and
+deduplicate business writes across replicas.
+
+For a [private chat action](../../docs/specs/059-agent-operations/application.md), bind
+`createConversationAction` to an authorized session. The actor and current grant are checked on
+every request, including replay. Scope the binding to the conversation and rotate it on change.
+The host records accepted receipts. A browser receives the status and completed text only.
+
+## Turn delivery
+
+Use [`createTurnConsumer`](../../docs/specs/058-portable-web/turn-stream.md) to check a normalized
+stream against the tenant, session, turn and delivery you authorized. `push` exposes only
+progress. `finish` returns the outcome once the delivery has settled. Validate a completed
+value before projection. A cancelled, paused, failed or mismatched delivery cannot release
+its candidate.
+
 ## The fixed pipeline
 
 Every request flows through one ordered `Stage` chain (`STAGE_ORDER`, asserted in tests):
@@ -274,3 +322,33 @@ Design refs (in-source): §7, §8, §10, §11, §13.1, §15, §55, §75.3 of the
 ## License
 
 [Apache-2.0](../../LICENSE).
+
+### Surviving an action worker restart
+
+Use `await createSqliteActionLedger({ filename })` for one protected database shared by local workers. Both `createConversationAction` and `createServerAction` accept it. Authenticate every retry. A crash during a mutation leaves a reservation for explicit reconciliation. A failed cache invalidation is separately retryable. See [retention and reconciliation](../../docs/specs/059-agent-operations/durable-ledger.md).
+
+### Redacted conversation spans
+
+Call `traceConversation(controls, telemetry)` when binding a private conversation. The decorator projects shared capabilities, fixed operation names and status. Inspection records cumulative usage when available. It never forwards the caller, prompt, receipt, answer or exception to the exporter. Keep the original session for lifecycle operations. See [telemetry and upgrades](../../docs/specs/059-agent-operations/telemetry.md).
+
+### Public site files
+
+A document application exposes `await app.exportStaticFiles(paths)`. Stage its file table with the chosen deployment provider. [Public site files](../../docs/specs/058-portable-web/static-files.md) describes the shared TypeScript and Rust contract.
+
+[Private progress](../../docs/specs/059-agent-operations/progress.md) passes through `traceConversation` without exporting cursors, previews, tool activity or receipts.
+
+The SQLite action ledger supports [shared receipts with Rust](../../docs/specs/059-agent-operations/portable-receipts.md). On a single host, use one database, matching retention and the same trusted action and conversation bindings.
+
+Use `transferConversation(input, host)` to deliver a [reviewed reply excerpt](../../docs/specs/059-agent-operations/transfer.md) to a separately authorized session. The host resolves both bindings and journals destination receipts.
+
+For full HTML documents, pass `site` to `createDocumentApplication`. The [site contract](../../docs/specs/058-portable-web/site.md) covers titles, descriptions, local aliases and fallback pages. Body cancellation propagates to the fragment stream.
+
+Use `createConversationEndpoint` for [private browser conversations](../../docs/specs/067-conversation-clients/guide.md). In addition to the message action, the host mounts separately authorized read, cancel and response handlers. A private admission chain keeps recovery scoped to one operation.
+
+Enable [private file input](../../docs/specs/058-portable-web/uploads.md) on a conversation action with `uploads`. Set an explicit byte ceiling, media types and content verifier. The reader needs both the action and its `.upload` grant. Keep the existing JSON route for text alone.
+
+Use [conditional publication](../../docs/specs/058-portable-web/page-cache.md) for a public route. `openPublicPage` serves an entire HTML, JSON and Markdown revision from a memory, SQLite or host-supplied store. Call `refresh` from a publisher with a consistent source snapshot. Keep authenticated and preview requests on the dynamic handler.
+
+Use [conversation evaluations](../../docs/specs/059-agent-operations/evaluations.md) with `sessionEvaluationTarget` on a dedicated test runtime. The optional `@ever-zero/runtime/evaluations` entry exposes the case runner, content checks and JSON and JUnit projections without loading a service SDK.
+
+Use the optional [site navigation and progressive response](../../docs/specs/058-portable-web/progressive.md) to return a validated article followed by delayed read-only sections. Only the base page is eligible for static export.

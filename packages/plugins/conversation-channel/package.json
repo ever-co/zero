@@ -1,0 +1,65 @@
+{
+  "name": "@ever-zero/plugin-conversation-channel",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/conversation-channel"
+  },
+  "version": "0.1.0",
+  "description": "Verified, scoped text delivery across optional messaging adapters and conversation providers (066).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./chat": {
+      "types": "./dist/chat.d.ts",
+      "import": "./dist/chat.js",
+      "default": "./dist/chat.js"
+    }
+  },
+  "engines": {
+    "node": ">=26.15.1"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ever-zero/core": "workspace:*",
+    "@ever-zero/runtime": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2",
+    "@chat-adapter/state-memory": "4.49.0",
+    "@chat-adapter/slack": "4.49.0",
+    "@chat-adapter/telegram": "4.49.0",
+    "@ever-zero/runtime-native": "workspace:*",
+    "chat": "4.49.0"
+  },
+  "publishConfig": {
+    "access": "restricted"
+  },
+  "peerDependencies": {
+    "chat": "^4.49.0"
+  },
+  "peerDependenciesMeta": {
+    "chat": {
+      "optional": true
+    }
+  }
+}

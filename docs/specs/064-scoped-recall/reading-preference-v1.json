@@ -1,0 +1,7 @@
+{
+  "question": "recall-format",
+  "cases": [
+    { "actor": "reader", "answer": "Large print." },
+    { "actor": "guest", "answer": "No preference." }
+  ]
+}

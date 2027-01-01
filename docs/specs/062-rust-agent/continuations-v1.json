@@ -1,0 +1,23 @@
+[
+  {"kind":"approval","value":"approve","mode":"normal","expected":"completed"},
+  {"kind":"approval","value":"deny","mode":"normal","expected":"cancelled"},
+  {"kind":"approval","value":"continue","mode":"normal","expected":"invalid"},
+  {"kind":"approval","value":"approve","mode":"refuse","expected":"rejected"},
+  {"kind":"approval","value":"approve","mode":"replace","expected":"stale"},
+  {"kind":"approval","value":"approve","mode":"withdraw","expected":"stale"},
+  {"kind":"approval","value":"approve","mode":"cancel","expected":"stale"},
+  {"kind":"approval","value":"approve","mode":"guest","expected":"foreign"},
+  {"kind":"sign-in","value":"continue","mode":"normal","expected":"rejected"},
+  {"kind":"sign-in","value":"continue","mode":"verify","expected":"completed"},
+  {"kind":"sign-in","value":"deny","mode":"normal","expected":"cancelled"},
+  {"kind":"sign-in","value":"approve","mode":"normal","expected":"invalid"},
+  {"kind":"budget","value":"continue","mode":"normal","expected":"rejected"},
+  {"kind":"budget","value":"continue","mode":"verify","expected":"completed"},
+  {"kind":"budget","value":"deny","mode":"normal","expected":"cancelled"},
+  {"kind":"question","value":"East","mode":"normal","expected":"completed"},
+  {"kind":"question","value":"West","mode":"normal","expected":"invalid"},
+  {"kind":"question","value":"free answer","mode":"text","expected":"invalid"},
+  {"kind":"text","value":"library","mode":"text","expected":"completed"},
+  {"kind":"text","value":"approve","mode":"normal","expected":"invalid"},
+  {"kind":"text","value":"  ","mode":"text","expected":"invalid"}
+]

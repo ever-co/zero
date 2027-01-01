@@ -1,0 +1,50 @@
+{
+  "message": "When is the desk open?",
+  "answer": "At nine.",
+  "preview": "At",
+  "prompt": "Which room?",
+  "steps": [
+    [
+      "empty",
+      "idle",
+      0,
+      0
+    ],
+    [
+      "writing",
+      "running",
+      1,
+      0
+    ],
+    [
+      "answered",
+      "idle",
+      1,
+      0
+    ],
+    [
+      "failed",
+      "idle",
+      2,
+      1
+    ],
+    [
+      "waiting",
+      "awaiting-input",
+      3,
+      1
+    ],
+    [
+      "cancelled",
+      "idle",
+      3,
+      1
+    ],
+    [
+      "cleared",
+      "idle",
+      0,
+      0
+    ]
+  ]
+}

@@ -1,30 +1,10 @@
 /**
- * @ever-zero/plugin-runtime-eve · service/eve-client.ts — the NARROW local type-shadow of Eve's surface.
- *
- * Role: a MINIMAL local interface mirroring ONLY the slice of Eve's public `eve/client` surface this
- *   plugin drives — `createSession`, `health`, and a per-session `stream` over the `/eve/v1` NDJSON
- *   protocol. This is a TYPE-SHADOW, NOT an import: `eve`/`eve/client` is an OPTIONAL peer that is NOT
- *   installed in this worktree, so the source MUST compile WITHOUT it. The real client is lazy-loaded
- *   via `await import("eve/client")` (behind {@link loadEveClient}) and ADAPTED to this interface at
- *   runtime; every creds-free test injects a FAKE that implements this same interface.
- *
- * INTEGRATION BOUNDARY (NFR-005): this is the ONLY description of Eve's surface in the package, and it
- *   is a narrow shadow — Ever Zero never vendors/forks/copies Eve internals, and no Eve type crosses
- *   `@ever-zero/core`. When the dynamic import fails (dep absent / unmet peer / Node<24) the loader surfaces
- *   a typed, actionable diagnostic (NFR-006) — never a generic crash, never a shim of Eve internals.
- *
- * FR/CON: FR-002/FR-003/FR-008 (drive Eve over its public surface only), NFR-005 (no Eve internal
- *   crosses core; Eve named ONLY here as an integration), NFR-006 (typed fail-loud when the dep is
- *   absent/unreachable), Constitution P6 (stream content is DATA — born Untrusted downstream).
- *
- * THIS UNIT (U4 — service): the shadow interfaces are final; {@link loadEveClient} now lazy-loads the
- *   REAL `eve/client` via `await import("eve/client")` and ADAPTS it to {@link EveClientApi}. The dep
- *   is an OPTIONAL peer that is NOT installed in this worktree, so the import is dynamic + behind a
- *   typed diagnostic ({@link EveClientUnavailableError}, NFR-006) — the package compiles + the
- *   creds-free suite runs GREEN without `eve` present (every test injects a FAKE instead).
+ * Optional public client boundary (043 FR-002, 056 FR-001). Package types are checked
+ * during development. Consumers only need the peer when they select this runtime.
  */
+import type { ConversationControls } from "@ever-zero/core";
+import { adaptSession } from "./delivery.js";
 
-/** One inbound `/eve/v1` NDJSON event from a turn stream (the narrow shape this plugin consumes). */
 export interface EveEvent {
   /** The event kind on the `/eve/v1` stream (e.g. partial output, tool call, terminal result). */
   readonly type: string;
@@ -55,13 +35,19 @@ export interface EveSession {
   /** The opaque session id (durable — survives restarts on the Eve side). */
   readonly id: string;
   /** Run ONE turn, yielding the scripted `/eve/v1` NDJSON event stream. */
+  readonly controls?: ConversationControls;
+  readonly owner?: () => import("./caller.js").EveCaller;
+  readonly dataItems?: (kind: string, turnId?: string, signal?: AbortSignal) =>
+    Promise<readonly import("@ever-zero/core").ApplicationDataItem[]>;
+  readonly planPage?: import("@ever-zero/core").PageLayoutPlanner;
+  end?(): Promise<void>;
   stream(opts: EveStreamOptions): AsyncIterable<EveEvent>;
 }
 
 /** The narrow `eve/client` surface this plugin depends on (kept minimal + injectable for tests). */
 export interface EveClientApi {
   /** Open (or resume) a session against the running `/eve/v1` service. */
-  createSession(id?: string): Promise<EveSession>;
+  createSession(id?: string, signal?: AbortSignal): Promise<EveSession>;
   /** Probe `/eve/v1` health/info; honest — returns `{ ok: false }` when unreachable, never throws-as-ready. */
   health(): Promise<EveHealth>;
 }
@@ -72,6 +58,9 @@ export interface EveClientOptions {
   readonly baseUrl: string;
   /** The bearer header(s) `eve/client` presents; values resolved BY NAME upstream (P9). */
   readonly authHeaders?: Record<string, string>;
+  readonly fetch?: typeof fetch;
+  /** Trusted caller scope. When omitted, receipts stay local to this client instance. */
+  readonly tenantId?: string;
 }
 
 /**
@@ -90,13 +79,14 @@ export class EveClientUnavailableError extends Error {
 /**
  * The minimal slice of `eve/client`'s real module shape this loader adapts. Eve exposes a `Client`
  * constructor whose instances drive the `/eve/v1` protocol; we read ONLY the members we use and adapt
- * them to {@link EveClientApi}. This is a structural narrowing of an `unknown` dynamic import — no Eve
- * type is imported (NFR-005), so the package still compiles with `eve` absent.
+ * them to {@link EveClientApi}. Only the adapter uses the development SDK types.
+ * The public provider contract is independent of the installed peer.
  */
 interface EveClientModuleShape {
   readonly Client?: new (options: {
     readonly baseUrl: string;
     readonly headers?: Record<string, string>;
+    readonly fetch?: typeof fetch;
   }) => unknown;
 }
 
@@ -110,9 +100,17 @@ function methodOf(obj: unknown, name: string): ((...args: unknown[]) => unknown)
 }
 
 /** Adapt a real Eve `Client` instance (typed `unknown`) to the narrow {@link EveClientApi}. */
-function adaptClient(raw: unknown): EveClientApi {
+function adaptClient(raw: unknown, tenantId: string): EveClientApi {
   return {
-    async createSession(id?: string): Promise<EveSession> {
+    async createSession(id?: string, signal?: AbortSignal): Promise<EveSession> {
+      const current = raw as import("eve/client").Client;
+      if (current.sessions) {
+        const session = id === undefined
+          ? (await current.sessions.create({ signal })).session
+          : current.sessions.attach(id);
+        return adaptSession(session, tenantId, sessionId => current.sessions.attach(sessionId, { streamIndex: 0 }));
+      }
+      // Preserve the injectable pre-delivery client contract.
       const create = methodOf(raw, "createSession") ?? methodOf(raw, "session");
       if (create === undefined) {
         throw new EveClientUnavailableError(
@@ -153,8 +151,7 @@ function adaptClient(raw: unknown): EveClientApi {
 
 /**
  * Lazy-load the real Eve client via `await import("eve/client")` and adapt it to {@link EveClientApi}.
- * The dynamic import keeps Eve an OPTIONAL peer (the package compiles + the creds-free suite runs
- * GREEN without Eve installed; every test injects a FAKE instead). On failure it surfaces a typed,
+ * The optional peer is required only by the selected provider. On failure it surfaces a typed,
  * actionable {@link EveClientUnavailableError} (NFR-006) — never a generic crash, never an Eve shim.
  */
 export async function loadEveClient(options: EveClientOptions): Promise<EveClientApi> {
@@ -176,9 +173,14 @@ export async function loadEveClient(options: EveClientOptions): Promise<EveClien
       'the loaded "eve/client" module does not export a Client constructor — incompatible eve version.',
     );
   }
+  // The client appends its protocol path. It already handles root and named mounts.
+  const url = new URL(options.baseUrl);
+  const proxied = /^\/.+\/eve\/v1\/?$/.test(url.pathname);
+  if (proxied) url.pathname = url.pathname.replace(/\/eve\/v1\/?$/, "");
   const raw = new mod.Client({
-    baseUrl: options.baseUrl,
+    baseUrl: proxied ? url.href : options.baseUrl,
+    ...(options.fetch ? { fetch: options.fetch } : {}),
     ...(options.authHeaders === undefined ? {} : { headers: options.authHeaders }),
   });
-  return adaptClient(raw);
+  return adaptClient(raw, options.tenantId ?? crypto.randomUUID());
 }

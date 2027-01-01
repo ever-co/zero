@@ -24,7 +24,7 @@ vi.mock("ai", () => ({
   createGateway: (_opts: unknown) => (id: string) => ({ __model: id }),
   dynamicTool: (cfg: unknown) => ({ __tool: cfg }),
   jsonSchema: (schema: unknown) => ({ jsonSchema: schema }),
-  stepCountIs: (n: number) => ({ __stop: n }),
+  isStepCount: (n: number) => ({ __stop: n }),
   generateText: (opts: unknown) => generateText(opts),
   streamText: (opts: unknown) => streamText(opts),
 }));
@@ -277,7 +277,7 @@ describe("a turn that ends in an error still reports what its billed calls cost"
   });
 
   it("stream: an output that does not parse rejects after the stream — its steps are still metered", async () => {
-    // ai@6: `result.output` is `steps.then(parse)`; a final text that does not parse rejects it
+    // ai@7: `result.output` is `steps.then(parse)`; a final text that does not parse rejects it
     // (NoObjectGeneratedError) after every step was billed. The console's turns stream.
     const { agent, sink } = agentWithSpan();
     streamText.mockImplementation(() => ({
@@ -301,8 +301,8 @@ describe("a turn that ends in an error still reports what its billed calls cost"
 
   it("generate: every hop finishes a billed step and then fails to parse — each hop is metered", async () => {
     const { agent, sink } = agentWithSpan(fakeConfig({ routing: { fallbacks: [{ vendor: "openai", name: "gpt-5" }] } }));
-    generateText.mockImplementation((o: { onStepFinish?: (step: unknown) => void }) => {
-      o.onStepFinish?.({ providerMetadata: { gateway: { cost: "0.002" } } });
+    generateText.mockImplementation((o: { onStepEnd?: (step: unknown) => void }) => {
+      o.onStepEnd?.({ providerMetadata: { gateway: { cost: "0.002" } } });
       return Promise.reject(new Error("No object generated: could not parse the response."));
     });
     await expect(agent.generate("render", opts())).rejects.toThrow();
@@ -313,8 +313,8 @@ describe("a turn that ends in an error still reports what its billed calls cost"
 
   it("stream: a consumer that stops early still leaves what the turn spent", async () => {
     const { agent, sink } = agentWithSpan();
-    streamText.mockImplementation((o: { onStepFinish?: (step: unknown) => void }) => {
-      o.onStepFinish?.({ providerMetadata: { gateway: { cost: "0.001" } } });
+    streamText.mockImplementation((o: { onStepEnd?: (step: unknown) => void }) => {
+      o.onStepEnd?.({ providerMetadata: { gateway: { cost: "0.001" } } });
       return {
         partialOutputStream: (async function* () {
           yield { type: "page" };
@@ -338,8 +338,8 @@ describe("a turn that ends in an error still reports what its billed calls cost"
     const { agent, sink } = agentWithSpan(rejecting());
     generateText
       .mockResolvedValueOnce({ output: invalidPlan, providerMetadata: { gateway: { cost: "0.001" } } })
-      .mockImplementationOnce((o: { onStepFinish?: (step: unknown) => void }) => {
-        o.onStepFinish?.({ providerMetadata: { gateway: { cost: "0.0005" } } });
+      .mockImplementationOnce((o: { onStepEnd?: (step: unknown) => void }) => {
+        o.onStepEnd?.({ providerMetadata: { gateway: { cost: "0.0005" } } });
         return Promise.reject(new Error("No object generated: could not parse the response."));
       });
     await expect(agent.generate("render", opts())).rejects.toThrow();
@@ -350,12 +350,12 @@ describe("a turn that ends in an error still reports what its billed calls cost"
   it("success after a failed hop counts the failed hop's billed steps too", async () => {
     const { agent, sink } = agentWithSpan(fakeConfig({ routing: { fallbacks: [{ vendor: "openai", name: "gpt-5" }] } }));
     generateText
-      .mockImplementationOnce((o: { onStepFinish?: (step: unknown) => void }) => {
-        o.onStepFinish?.({ providerMetadata: { gateway: { cost: "0.002" } } });
+      .mockImplementationOnce((o: { onStepEnd?: (step: unknown) => void }) => {
+        o.onStepEnd?.({ providerMetadata: { gateway: { cost: "0.002" } } });
         return Promise.reject(new Error("No object generated: could not parse the response."));
       })
-      .mockImplementationOnce((o: { onStepFinish?: (step: unknown) => void }) => {
-        o.onStepFinish?.({ providerMetadata: { gateway: { cost: "0.001" } } });
+      .mockImplementationOnce((o: { onStepEnd?: (step: unknown) => void }) => {
+        o.onStepEnd?.({ providerMetadata: { gateway: { cost: "0.001" } } });
         return Promise.resolve({ output: validPlan, providerMetadata: { gateway: { cost: "0.001" } } });
       });
     await agent.generate("render", opts());

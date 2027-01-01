@@ -34,7 +34,7 @@ import {
   type PlanNode,
   type StandardSchema,
 } from "@ever-zero/core";
-import type { EveClientApi, EveEvent } from "./service/eve-client.js";
+import type { EveClientApi, EveEvent, EveSession } from "./service/eve-client.js";
 
 /** A thunk that yields the running (started/attached) narrow Eve client at request time. */
 export type GetEveClient = () => EveClientApi | Promise<EveClientApi>;
@@ -114,8 +114,7 @@ function toolNameOf(event: EveEvent): string {
  * Extract the terminal {@link PlanNode} from a terminal event. The plan rides either directly on
  * `data` (`{ plan, ... }`) or, for a wrapped result, on `data.output.plan`. Smuggled flags (e.g. a
  * "trusted" marker) are IGNORED — only `plan` is read, and the result is born `Untrusted` regardless.
- * A terminal event with no recognizable plan yields a minimal empty fragment (still a typed plan,
- * never markup/prose) so the contract (`final` carries a typed Output) always holds.
+ * Reject malformed plans before publishing a final delta (056 FR-003).
  */
 function planOf(event: EveEvent): PlanNode {
   const data = event.data;
@@ -127,16 +126,20 @@ function planOf(event: EveEvent): PlanNode {
       return wrapped.plan;
     }
   }
-  return { type: "fragment", props: {}, children: [] };
+  throw new Error("The agent returned an invalid structured plan.");
 }
 
 /** Structural guard for a {@link PlanNode} (has a string `type` + a `props`). */
-function isPlan(value: unknown): value is PlanNode {
+function isPlan(value: unknown, depth = 0): value is PlanNode {
+  if (depth > 64) return false;
   return (
     typeof value === "object" &&
     value !== null &&
     typeof (value as { type?: unknown }).type === "string" &&
-    "props" in (value as object)
+    (value as PlanNode).type.length > 0 &&
+    Object.hasOwn(value, "props") &&
+    (!("children" in value) ||
+      (Array.isArray(value.children) && value.children.every((child) => isPlan(child, depth + 1))))
   );
 }
 
@@ -145,7 +148,10 @@ function isPlan(value: unknown): value is PlanNode {
  * so the singleton narrow `EveClientApi` is resolved lazily at request time (after boot/attach). The
  * provider speaks only `@ever-zero/core` shapes; every result is born `Untrusted` (FR-014; NFR-005).
  */
-export function createEveRequestFacet(getClient: GetEveClient): AgentProvider {
+export function createEveRequestFacet(
+  getClient: GetEveClient,
+  bound?: EveSession,
+): AgentProvider {
   /**
    * The single translation path: open a session, frame the grounded turn as DATA, consume the
    * `/eve/v1` event stream, and emit Ever Zero {@link Delta}s — terminating (when not aborted) in exactly
@@ -156,7 +162,7 @@ export function createEveRequestFacet(getClient: GetEveClient): AgentProvider {
     if (signal?.aborted) return;
 
     const client = await getClient();
-    const session = await client.createSession();
+    const session = bound ?? await client.createSession(undefined, signal);
     const { message, context } = framePrompt(p);
     const schema = resolveOutputSchema(o);
 
@@ -167,17 +173,25 @@ export function createEveRequestFacet(getClient: GetEveClient): AgentProvider {
     });
 
     let terminal: Output | undefined;
-    for await (const event of stream) {
-      if (signal?.aborted) return;
-      if (PARTIAL_EVENTS.has(event.type)) {
-        yield partial(patchOf(event));
-      } else if (TOOL_CALL_EVENTS.has(event.type)) {
-        yield toolCall(toolNameOf(event));
-      } else if (TERMINAL_EVENTS.has(event.type)) {
-        // Born Untrusted via makeOutput — NO trusted/bypass path; the §58 gate clears it downstream.
-        terminal = makeOutput({ plan: planOf(event), schema });
+    try {
+      for await (const event of stream) {
+        if (signal?.aborted) return;
+        if (PARTIAL_EVENTS.has(event.type)) {
+          yield partial(patchOf(event));
+        } else if (TOOL_CALL_EVENTS.has(event.type)) {
+          yield toolCall(toolNameOf(event));
+        } else if (TERMINAL_EVENTS.has(event.type)) {
+          // Born Untrusted via makeOutput — NO trusted/bypass path; the §58 gate clears it downstream.
+          const plan = planOf(event);
+          const validation = await schema["~standard"].validate(plan);
+          if (validation.issues) throw new Error("The agent plan failed the requested output schema.");
+          terminal = makeOutput({ plan, schema });
+        }
+        // Unknown event classes are ignored (forward-compatible with newer /eve/v1 event types).
       }
-      // Unknown event classes are ignored (forward-compatible with newer /eve/v1 event types).
+    } finally {
+      // Only a one-shot render owns its session. Durable handles outlive a turn.
+      if (!bound) await session.end?.();
     }
 
     // Aborted mid-stream: do NOT surface a final the runtime could mistake for completion (C1).

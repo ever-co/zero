@@ -14,12 +14,12 @@ The most important thing Ever Zero keeps pluggable is the AI itself — and the 
 
 The core defines two contracts and nothing more:
 
-- **`AgentProvider`** — `generate()` and `stream()`, mirroring the AI SDK v6 `Agent` interface. It runs the plan → act → observe loop with tools and may end in a structured **`Output`** (the UI plan / IR, §58, §61). The model behind it is a config field (a gateway `provider/model` string). Structured output is validated; on local runtimes (vLLM / SGLang / Ollama) it is grammar-constrained (XGrammar / llguidance), which makes a render cacheable (§9, §10).
+- **`AgentProvider`** — `generate()` and `stream()`, mirroring the AI SDK 7 `Agent` interface. It runs the plan → act → observe loop with tools and may end in a structured **`Output`** (the UI plan / IR, §58, §61). The model behind it is a config field (a gateway `provider/model` string). Structured output is validated; on local runtimes (vLLM / SGLang / Ollama) it is grammar-constrained (XGrammar / llguidance), which makes a render cacheable (§9, §10).
 - **`GroundingProvider`** — `retrieve(query, filters)` (plus optional rerank), keeping RAG out of the model contract so a vector DB or LlamaIndex is just an adapter.
 
 | Role | Reference adapter (default) | Other adapters |
 | --- | --- | --- |
-| Agent (the unit) | AI SDK 6 `ToolLoopAgent` (`Agent` is an interface) | LangGraph, Mastra, LlamaIndex; direct OpenAI / Anthropic SDKs |
+| Agent (the unit) | AI SDK 7 `generateText` and `streamText` with a bounded tool loop | LangGraph, Mastra, LlamaIndex; direct OpenAI / Anthropic SDKs |
 | Model + routing | AI Gateway — hosted, `provider/model` strings, fallback | vLLM · SGLang · Ollama (local); WebLLM (in-browser) |
 | Grounding / RAG | built-in retriever over the data repo | LlamaIndex.TS, vector DBs, hybrid search |
 | Constrained decode | provider structured mode + validate / repair | XGrammar / llguidance / Outlines via vLLM · SGLang · Ollama |
@@ -27,7 +27,7 @@ The core defines two contracts and nothing more:
 *Table 16 — The Agent layer is adapters all the way down; the model is a field of the Agent, hosted by default. The core imports none of these — only the chosen adapter does.*
 
 :::note Agent, not Model — and hosted by default
-The unit is the **Agent** (AI SDK v6's own framing: `Agent` is an interface, `ToolLoopAgent` the default). LangGraph, Mastra, LlamaIndex, and the direct vendor SDKs each *implement* `AgentProvider`; the model is a swappable field. The default is a **hosted** Agent via the gateway — most users have no GPU. Local (vLLM/Ollama) and in-browser (WebLLM) are first-class but opt-in. Because nearly every engine speaks an OpenAI-compatible shape, one adapter covers all three locations (§12).
+The **Agent** accepts an `AgentProvider` implementation. The model is selected separately. The default is a **hosted** Agent via the gateway — most users have no GPU. Local (vLLM/Ollama) and in-browser (WebLLM) are first-class but opt-in. Because nearly every engine speaks an OpenAI-compatible shape, one adapter covers all three locations (§12).
 :::
 
 **Cross-references:** [`../concepts/the-agent.md`](../concepts/the-agent.md) · [`../concepts/grounding.md`](../concepts/grounding.md) · [`../guides/writing-a-plugin.md`](../guides/writing-a-plugin.md)

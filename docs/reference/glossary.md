@@ -11,7 +11,7 @@ The table below defines every term used in the Zero framework documentation and 
 | Term | Meaning in Zero |
 | --- | --- |
 | AgentProvider | The core renderer contract: the pluggable Agent (generate / stream + structured Output / UI plan); the model is a config field, not the primitive (§34) |
-| AI SDK 6 (reference adapter) | Implements AgentProvider for the hosted / gateway path; LangGraph, Mastra, LlamaIndex, vLLM/Ollama/WebLLM are alternative Agent adapters (§34) |
+| AI SDK 7 (reference adapter) | Implements AgentProvider for the hosted / gateway path; LangGraph, Mastra, LlamaIndex, vLLM/Ollama/WebLLM are alternative Agent adapters (§34) |
 | Bi-modal | Serving humans (UI) and agents (Markdown / data / MCP) from one model core and one definition |
 | Capability token / registry | The typed reference by which the core resolves a provider or an extension point (§31) |
 | ever.yml / .ever/ | Root config (manifest: models, cache, routes, improvement) and the framework's own folder (instructions, state, generated kit, evals) |

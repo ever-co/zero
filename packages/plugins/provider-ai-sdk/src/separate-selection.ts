@@ -15,7 +15,7 @@ export function separateSelection(
   gate: PolicyGateHook,
 ) {
   const budget = turn.stopWhen;
-  if (turn.prepareStep || (budget && (budget.kind !== "stepCount" || !(budget.n >= 2)))) return;
+  if (turn.planStep || turn.prepareStep || (budget && (budget.kind !== "stepCount" || !(budget.n >= 2)))) return;
   const entries = Object.entries(tools);
   if (!entries.length || DIRECT in tools || entries.some(([, tool]) => !tool.execute)) return;
 
@@ -44,7 +44,7 @@ export function separateSelection(
     tools: gated,
     prepareStep: prepareSelectionStep(() => selected),
     stopWhen: stopAfter(2),
-    onStepFinish(step: { toolCalls: readonly unknown[] }) {
+    onStepEnd(step: { toolCalls: readonly unknown[] }) {
       if (selected) return;
       selected = true;
       if (!step.toolCalls.length) throw new Error("Local model did not select a tool or a direct answer");

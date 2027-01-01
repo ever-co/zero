@@ -94,12 +94,13 @@ export const DEFAULT_SERVER_SANDBOX_BACKEND: ServerSandboxBackend = "node:vm";
 /**
  * The set of backends that are OPT-IN ONLY because they are COMMERCIAL / non-OSS (the OSS-only-defaults
  * rule). A backend in this set MUST NOT be auto-selected as a default — it is used
- * ONLY when a deployment explicitly installs + provisions it. Today this is `@vercel/sandbox`
- * (Firecracker microVM, commercial). Surfaced as data so a resolver/test can assert the default
+ * ONLY when a deployment explicitly installs + provisions it. Hosted execution requires explicit configuration. Surfaced as data so a resolver/test can assert the default
  * ({@link DEFAULT_SERVER_SANDBOX_BACKEND}) is NEVER a member of this set.
  */
 export const COMMERCIAL_OPT_IN_SERVER_SANDBOX_BACKENDS: readonly ServerSandboxBackend[] = Object.freeze([
   "vercel-sandbox",
+  "e2b",
+  "daytona",
 ]);
 
 /**

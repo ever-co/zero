@@ -16,7 +16,7 @@ Only the **substrate is fixed: Vite, Nitro, and the kernel** (§31). Every other
 
 | Layer | Choice (MVP) | Why | Alternative |
 | --- | --- | --- | --- |
-| Language / runtime | TypeScript on Node 24 (Active LTS) | Latest LTS, above Vite 8's floor; Bun + Deno are first-class deploy runtimes (L.5) | Bun / Deno as runtime |
+| Language / runtime | TypeScript on Node 26.15.1+ and Rust (edition 2024) | Standalone web and agent hosts share tested contracts | Check plugin requirements before deployment |
 | Build / dev | Vite 8 (Rolldown + Oxc) | Unified Rust toolchain, fast builds, same compiler as the render path | Rollup / esbuild |
 | Server / deploy | Nitro v3 (h3 v2 / Rolldown) | Web-standard, deploy-agnostic substrate; Node/Bun/Deno/edge presets + unstorage; the architecture Zero wants (beta now, see L.5) | Hono on raw runtimes |
 | Compile generated code | Oxc (oxc-transform) | Rust-native TS+JSX to JS; same compiler as Vite 8 — zero toolchain drift | SWC / esbuild |
@@ -29,8 +29,8 @@ Only the **substrate is fixed: Vite, Nitro, and the kernel** (§31). Every other
 
 | Layer | Choice (MVP) | Why | Alternative |
 | --- | --- | --- | --- |
-| Agent / model + routing | AI SDK 6 + AI Gateway (hosted-first) | Unified provider API; the Gateway adds routing, failover, and observability per request | Direct provider SDKs |
-| Structured output | AI SDK 6 Output.object + Zod | The v6 path (generateObject is deprecated); supports partial streaming of the object | Vendor JSON modes |
+| Agent / model + routing | AI SDK 7 + AI Gateway (hosted-first) | Unified provider API; the Gateway adds routing, failover, and observability per request | Direct provider SDKs |
+| Structured output | AI SDK 7 Output.object + Zod | Streams partial values before final validation | Vendor JSON modes |
 | Constrained decode (local) | XGrammar (or llguidance) | Grammar-masked decode gives 100% structural validity on a self-hosted tier | Outlines |
 
 *Table 35 — AI layer. Hosted-first (§29); local constrained decoding only when a self-hosted serving tier is actually built.*
@@ -68,7 +68,7 @@ Only the **substrate is fixed: Vite, Nitro, and the kernel** (§31). Every other
 - **json-render is pre-1.0 (~v0.19).** Pin versions and wrap its API behind a Zero adapter so churn is absorbed in one place.
 - **A2UI is v0.9 preview.** Keep it strictly at the adapter boundary (§36) until it stabilizes; expect format changes.
 - **Local constrained decoding (XGrammar vs llguidance)** is decided per serving backend, and only once a self-hosted tier is built — the hosted path needs neither (it uses AI SDK `Output`).
-- **Bun / Deno from day 0 — with one split.** *Deploy* on Bun and Deno is first-class now (Nitro `bun`, `deno-server`, and `deno-deploy` presets; every app dependency is runtime-agnostic). The *dev server and build* run best on **Node 24** — Vite does not yet bless Bun/Deno for `0 dev`. Develop on Node, ship on any of the three.
+- **Build and deployment.** The TypeScript workspace uses Node 26.15.1 or later. Verify each runtime-specific dependency before selecting an alternative deployment target. The optional SQLite adapters use `node:sqlite`.
 - **Starting on Nitro v3 (deliberately).** Zero targets the **Nitro v3** line — h3 v2, Rolldown, Vite 8, web-standard Request/Response — because it is the architecture Zero wants and what Nuxt 5 targets. v3 is in beta as of mid-2026, so expect churn until 3.0 GA; for a greenfield framework that is an accepted, scoped risk, not a reason to ship on the older v2.
 - **Native-binary caveats.** `oxc-transform` is a NAPI binary — bundle its **WASM** build as the fallback for edge / Workers and non-NAPI targets; `isomorphic-git` needs an explicit `fs` and testing on Deno; never use Nitro's `bun` preset on Vercel (use Vercel's own path).
 - **Preact** appears only as a React-compat alias if bundle size becomes critical — it is not a first-class renderer, so not an MVP concern.

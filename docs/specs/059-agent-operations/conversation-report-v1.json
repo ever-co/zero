@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "passed": 2,
+  "failed": 1,
+  "cases": [
+    {
+      "turns": 2,
+      "matched": 3,
+      "signals": 4,
+      "failure": null,
+      "cleanupFailed": false,
+      "usage": null
+    },
+    {
+      "turns": 1,
+      "matched": 1,
+      "signals": 1,
+      "failure": "content",
+      "cleanupFailed": false,
+      "usage": null
+    },
+    {
+      "turns": 1,
+      "matched": 0,
+      "signals": 0,
+      "failure": null,
+      "cleanupFailed": false,
+      "usage": null
+    }
+  ]
+}

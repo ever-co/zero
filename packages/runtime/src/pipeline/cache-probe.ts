@@ -58,6 +58,8 @@ export function makeCacheProbe(
     }
     try {
       const key = buildCacheKey(ctx, versions.modelVersion, versions.kitVersion);
+      // Keep versions for validation and provenance. Do not query either cache layer.
+      if (ctx.web?.shared === false) return { ...ctx, key };
       const policy = policies.policyFor(ctx.request.route);
       const semanticQuery = intentToQuery(key);
 

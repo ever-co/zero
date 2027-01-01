@@ -1,25 +1,4 @@
-/**
- * @ever-zero/plugin-runtime-eve · plugin.ts — the manifest + `provides` wiring (035 + 043).
- *
- * `definePlugin(...)` PROVIDES the @ever-zero/core `AgentRuntimeRef` token (id `@ever-zero/core:agent-runtime`)
- *   with the Eve `RuntimeProvider`, so selecting `eve` / `@ever-zero/plugin-runtime-eve` /
- *   `ever-plugin-runtime-eve` in `ever.yml` `providers.agent` activates the Eve integration. Exactly
- *   one runtime wins per environment (§32); selecting Eve replaces the native runtime with NO edit to
- *   @ever-zero/core or any other plugin (P8). The plugin MINTS NOTHING — it provides the LANDED core token,
- *   exactly how `@ever-zero/runtime-native` provides the same seam (the cosmetic `ever.runtime` @ever-zero/plugin
- *   mirror is NOT bound).
- *
- * OPT-IN ONLY: this plugin is NOT in any default plugin set; omitting its token leaves the native
- *   runtime as the zero-config default (OSS-only-defaults; NFR-001/NFR-004). Eve is named here ONLY as
- *   an integration (043 is an integration spec).
- *
- * FR/CON: FR-001 (provide the runtime seam), FR-002/FR-015 (additive — only `provides`), FR-016/P9
- *   (least-privilege `needs` in package.json `ever.needs`; secrets by name). Constitution P8.
- *
- * THIS UNIT (U1 — setup): the `definePlugin` value + the `provides` registration are real (so
- *   `plugin.test.ts` can assert the seam), but the runtime factory builds the NotImplemented-stub
- *   `EveRuntimeProvider` until later units land behavior.
- */
+/** 035, 043, 056. Register an optional service runtime through the shared token. */
 
 import { definePlugin } from "@ever-zero/plugin";
 import type { ProviderRegistration } from "@ever-zero/plugin";

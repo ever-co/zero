@@ -151,6 +151,20 @@ describe("bakeNitroBundle — REAL Nitro build produces a deployable bundle on d
     BAKE_TIMEOUT_MS,
   );
 
+  it("keeps dynamic code in host settings and requires exclusive ownership of routes", async () => {
+    const dynamic = fakeArtifact({ tier0Routes: [] });
+    const nodeApplication = join(dir, "host.mjs");
+    for (const opts of [{ preset: "bun" as const }, { scaffoldDir: dir }]) {
+      await expect(bakeNitroBundle(dynamic, { nodeApplication, ...opts })).rejects.toThrow("no static routes");
+    }
+    await expect(bakeNitroBundle(fakeArtifact(), { nodeApplication })).rejects.toThrow("no static routes");
+    for (const entry of ["", "app.mjs", join(dir, "missing.ts"), join(dir, "file.md")]) {
+      await expect(bakeNitroBundle(dynamic, { nodeApplication: entry })).rejects.toThrow("absolute path");
+    }
+    await expect(bakeNitroBundle({ ...dynamic, builtFromRepoOnly: false as unknown as true },
+      { nodeApplication })).rejects.toThrow("repo alone");
+  });
+
   it("refuses to bake an artifact not built from the committed repo alone (FR-013)", async () => {
     await expect(
       bakeNitroBundle(fakeArtifact({ builtFromRepoOnly: false as unknown as true }), {

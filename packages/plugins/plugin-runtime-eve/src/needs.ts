@@ -57,7 +57,7 @@ export const EVE_NEEDS: RuntimeNeeds = Object.freeze({
  *   - `subprocess`: grant the `codegen.outDir` write scope (the supervised process cwd) + the
  *     model-cred + route-bearer secrets; reach the model endpoint host. NEVER under `.ever/` (P1).
  *   - `attach`/`remote`: reach the remote Eve origin + the model endpoint; grant the `EVE_BASE_URL`
- *     (+ model) secret; NO filesystem write scope (nothing is supervised or generated locally).
+ *     (+ route bearer) secret; NO filesystem write scope (nothing is supervised or generated locally).
  *
  * Secret VALUES are never resolved here — only NAMES (the kernel resolves; blank ⇒ absent, NFR-002).
  */
@@ -68,7 +68,7 @@ export function needsFor(config: EveConfig): RuntimeNeeds {
     // Attach/remote: the operator runs Eve elsewhere; we reach the model + the remote origin.
     return Object.freeze({
       network: Object.freeze([MODEL_ENDPOINT_HOST]) as readonly string[],
-      secrets: Object.freeze([MODEL_KEY_SECRET, baseUrlSecret]) as readonly string[],
+      secrets: Object.freeze([ROUTE_AUTH_SECRET, baseUrlSecret]) as readonly string[],
       filesystem: Object.freeze([]) as readonly FsGrant[],
     });
   }

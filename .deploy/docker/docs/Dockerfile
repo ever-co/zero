@@ -1,7 +1,7 @@
 # Ever Zero — Docusaurus documentation site (zero-docs.ever.co)
 # Multi-stage build: prune the monorepo → install → build static site → serve via nginx.
 
-FROM node:26.12.1-alpine AS base
+FROM node:26.15.1-alpine AS base
 
 # Node 25+ no longer ships corepack (on node:26 a bare `corepack enable` exits 127), so install it
 # from npm first.

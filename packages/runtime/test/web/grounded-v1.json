@@ -1,0 +1,27 @@
+{
+  "brief": {
+    "purpose": "Help a reader collect a hold.",
+    "title": "Réservations 📚",
+    "sections": [
+      {"id":"services","hint":"Available services","heading":"At the desk","items":["Renew a book","Return a kit"],"formats":["paragraphs","bullets"]},
+      {"id":"pickup","hint":"Collection procedure","heading":"Pickup","items":["Show code R-7819.","Collect “A & B”."],"formats":["steps"]},
+      {"id":"hours","hint":"Opening times","heading":"Today","items":["Open until 18:00. Literal </p><script>draft</script>."],"formats":["paragraphs"]}
+    ]
+  },
+  "layout": {"sections":[{"id":"pickup","format":"steps"},{"id":"hours","format":"paragraphs"},{"id":"services","format":"bullets"}]},
+  "bad": [
+    {},
+    [[{"id":"pickup","format":"steps"},{"id":"hours","format":"paragraphs"},{"id":"services","format":"bullets"}]],
+    {"sections":[["pickup","steps"],["hours","paragraphs"],["services","bullets"]]},
+    {"sections":[{"id":"pickup","format":{"steps":null}},{"id":"hours","format":"paragraphs"},{"id":"services","format":"bullets"}]},
+    null,
+    [],
+    {"sections":[{"id":"pickup","format":"steps"},{"id":"hours","format":"paragraphs"}]},
+    {"sections":[{"id":"pickup","format":"steps"},{"id":"hours","format":"paragraphs"},{"id":"pickup","format":"steps"}]},
+    {"sections":[{"id":"pickup","format":"steps"},{"id":"services","format":"bullets"},{"id":"unknown","format":"paragraphs"}]},
+    {"sections":[{"id":"pickup","format":"bullets"},{"id":"hours","format":"paragraphs"},{"id":"services","format":"bullets"}]},
+    {"sections":[{"id":"pickup","format":"steps","text":"outside"},{"id":"hours","format":"paragraphs"},{"id":"services","format":"bullets"}]},
+    {"sections":[{"id":"pickup","format":"steps"},{"id":"hours","format":"paragraphs"},{"id":"services","format":"script"}]},
+    {"sections":[{"id":"pickup","format":"steps"},{"id":"hours","format":"paragraphs"},{"id":"services","format":"bullets"}],"url":"outside"}
+  ]
+}

@@ -44,7 +44,8 @@ export {
 } from "./schema/standard-schema.js";
 
 // --- Agent seam --------------------------------------------------------------
-export type { AgentProvider, Prompt, StructuredPrompt, GenOpts } from "./agent/agent-provider.js";
+export type { AgentProvider, Prompt, StructuredPrompt, GenOpts, ModelStep, ModelStepPlan, PlanModelStep } from "./agent/agent-provider.js";
+export { bindTokenWindow, type TokenWindow } from "./agent/context-window.js";
 export type { ModelRef, StructuredModelRef } from "./agent/model-field.js";
 export {
   isStructuredModelRef,
@@ -237,6 +238,12 @@ export {
   notProvided as runtimeCapabilityNotProvided,
   provided as runtimeCapabilityProvided,
 } from "./runtime/index.js";
+
+export {
+  applicationDataName, applicationValue, ApplicationDataError,
+  type ApplicationDataAccess, type ApplicationDataPolicy, type ApplicationDataReader,
+  type ApplicationDataItem, type ApplicationValue,
+} from "./runtime/application-data.js";
 
 // --- Materialization seam: the generation layer (037-generation-layer) ------------------------
 // The vendor-free KEYSTONE contract a code-shaped guest/export target materializes through:
@@ -780,3 +787,15 @@ export {
 
 /** Package version marker (pre-alpha). */
 export const VERSION = "0.0.0";
+
+export type {
+  ConversationBehavior, ConversationControls, ConversationProgress, ConversationReply, ConversationSnapshot, ConversationSendOptions,
+  ConversationFile, ConversationFileInfo, InteractionAnswer,
+} from "./runtime/conversation.js";
+export { conversationView, type ConversationView } from "./runtime/view.js";
+export { compareReceipts, type ReceiptCheck } from "./runtime/receipt-check.js";
+export type { ConversationObservation } from "./runtime/conversation.js";
+export { progressCursor, SessionRecoveryRequiredError } from "./runtime/conversation.js";
+export { pageLayoutSchema, type PageLayoutPlanner, type PageLayoutRequest } from "./runtime/page-layout.js";
+export { describeInteraction, type InteractionPrompt } from "./runtime/prompts.js";
+export { conversationTextTypes, isConversationFilename, prepareConversationFiles } from "./runtime/files.js";

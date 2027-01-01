@@ -1,17 +1,24 @@
 ---
 title: One App, Three Runtimes
 sidebar_position: 3
-description: "One Ever Zero protocol, three language runtimes: TypeScript (reference, MVP), Python (data/ML-native, deferred), and Rust (performance host, coming soon) — all conformance-tested against the same spec."
+description: "The TypeScript runtime and Rust document dispatcher share web policy tests. Python remains a planned implementation."
 ---
 
 # One App, Three Runtimes
 
-The Ever Zero Protocol is a published, language-agnostic spec — the same way HTTP or HTML are
-specs that anyone can implement. Three runtimes share that single protocol: TypeScript
-ships first and stays the reference implementation, Python follows for data/ML-native teams,
-and Rust, in the works and coming soon, provides the high-performance host. A single Ever
-Zero app (its data repo, `ever.yml`, generated kit, and policies) runs on any of the three;
-the choice is operational, not architectural.
+## Available today
+
+TypeScript implements the request pipeline. Rust implements the first [web contract](../specs/058-portable-web/spec.md)
+in `rust/web`, including content negotiation, method rejection and the choice between shared and
+isolated document handlers. Both hosts also check [turn delivery](../specs/058-portable-web/turn-stream.md)
+against a scoped receipt before releasing a result. Both contracts use shared fixtures. Rust rendering, agent
+providers and a complete application host are still planned. Python is deferred.
+
+## Long-term architecture
+
+The Ever Zero Protocol describes one application across language runtimes. The goal is to
+let applications keep their data repo, `ever.yml`, generated kit and policies when moving
+between hosts. Each host must pass the shared fixtures for every capability it advertises.
 
 ## The spec that makes it possible (§16)
 
@@ -60,8 +67,8 @@ is to *reuse the npm ecosystem*, never to rebuild Node.
 | Concern | Choice |
 | --- | --- |
 | Transport / host | Nitro v3 (h3 v2) — portable across Node, Bun, Deno, and edge via deploy presets; streaming and unstorage built in (§43) |
-| Inference adapter | Vercel AI SDK 6 + AI Gateway as one `AgentProvider`; structured `Output` gives constrained decoding |
-| Render-time tool loop | AI SDK 6 `ToolLoopAgent` with `stopWhen` (budget) and `prepareStep` (per-step skill/tool/memory selection) — the §16b loop |
+| Inference adapter | Vercel AI SDK 7 + AI Gateway as one `AgentProvider`; structured `Output` gives constrained decoding |
+| Render-time tool loop | AI SDK 7 `generateText` / `streamText` with `stopWhen` (budget) and `prepareStep` (per-step skill/tool/memory selection) — the §16b loop |
 | Component DSL & Tier-2 engine | **json-render** (Apache-2.0) — a Zod catalog whose `catalog.prompt()` constrains the decode, a streamable JSON IR, and shipped renderers |
 | Projection & hydration | json-render IR lowers to **Solid** signal islands by default (React second); inert HTML + signal islands, never iframes (§9.4) |
 | Warm/build & cache | Vite for warm-time pre-generation and bundling; edge KV + vector store for the two-layer cache; deployable to Fluid Compute / edge functions |
@@ -109,12 +116,13 @@ language boundary — reusing PyPI rather than reinventing it.
 
 ---
 
-## § 19 — Rust: the performance host (coming soon)
+## § 19 — Rust performance host
 
-:::note In the works, coming soon
-We are building a Rust runtime for Ever Zero (M6 in the §44 milestone plan). It comes next to
-the TypeScript runtime on Vite and Nitro, which stays the reference, and it will be compared
-head-to-head with it on performance.
+:::note First milestone
+Run `cargo test --locked --manifest-path rust/web/Cargo.toml` from the repository root.
+The `ever-zero-web` crate accepts the HTTP method, media preferences and isolation flags.
+It selects a public or isolated handler and supplies HTTP response headers. A full Rust
+runtime is part of M6 in the §44 plan.
 :::
 
 Rust is for teams who want ultimate performance out of the box — the ideal language for
@@ -180,27 +188,24 @@ improve:{ mode: reviewed-pr, evals: .ever/evals }    # self-improvement, gated
 
 *Listing 4 — The repo-root `ever.yml` ties models, RAG defaults, cache, and the improvement loop together; per-folder markers and `.ever/` (§13.1) do the rest.*
 
-**Recommended sequencing**: ship the **spec** and the **TypeScript** reference first
-(largest community, fastest iteration), bring up **Rust** for the high-performance host
-(in the works, coming soon), and keep **Python** close behind for data/ML-native teams —
-all gated by the shared conformance suite.
+Extend the TypeScript reference and Rust host together, starting with shared fixtures for
+each new behavior. A later Python host can use those same fixtures.
 
 ---
 
 ## § 43 — The TypeScript reference stack (MVP)
 
-The MVP is TypeScript-only; Python is deferred (§18), and a Rust runtime is in the works and
-coming soon (§19). One language shipped end-to-end beats three half-built — and TypeScript
-wins the MVP because the model, the web, the CLI (Ink), the AI SDK, and every protocol and
-deploy adapter already live in one ecosystem.
+TypeScript provides the complete MVP, including the model, web runtime, CLI (Ink), AI SDK,
+protocol and deployment adapters. Rust currently implements the web contract subset (§19).
+Python remains deferred (§18).
 
 | Concern | MVP choice | Alternatives behind the interface |
 | --- | --- | --- |
-| Language / runtime | TypeScript on Node 24 LTS (Bun / Deno too) | one ecosystem for Agent + web + CLI; web-standard runtime |
+| Language / runtime | TypeScript on Node 26.15.1+ and stable Rust | Native application hosts with shared conformance tests |
 | Build / dev | Vite 8 (Rolldown + Oxc) | the vinext foundation; HMR + Environment API |
 | Server / deploy | Nitro v3 (h3 v2, Rolldown) | no Hono — h3 routes; deploy-anywhere (Node/Bun/Deno/CF/Vercel) |
 | Plugin kernel | hookable + a typed token registry | tapable; awilix lifetimes; Backstage-style refs |
-| Model provider | Vercel AI SDK 6 + AI Gateway | LangGraph, Mastra, vLLM/Ollama, WebLLM |
+| Model provider | Vercel AI SDK 7 + AI Gateway | LangGraph, Mastra, vLLM/Ollama, WebLLM |
 | Structured output | AI SDK Output + Zod (validate / repair) | XGrammar / llguidance via vLLM/SGLang/Ollama |
 | Compile generated TSX | Oxc (oxc-transform) | shares the build transformer — not SWC (§9.3) |
 | CLI | oclif (verbs) + Ink 7 (console) | citty if cold-start matters |
@@ -211,15 +216,8 @@ deploy adapter already live in one ecosystem.
 
 *Table 21 — The MVP reference stack. Every "choice" is the default behind an interface the architecture already defined; none is load-bearing for the design.*
 
-:::info Runtimes: develop on Node, deploy on any of the three
-Ever Zero targets **Node 24 (Active LTS), Bun, and Deno** — with an honest split. *Deploying*
-to Bun or Deno is first-class from day 0: Nitro ships production `bun`, `deno-server`, and
-`deno-deploy` presets, and every Ever Zero dependency (unstorage, Better Auth, AI SDK,
-json-render, isomorphic-git) is runtime-agnostic. The *dev server and build* run best on
-Node 24, because Vite does not yet bless Bun/Deno for `0 dev`. The one native binary, Oxc
-(`oxc-transform`), ships a WASM fallback for runtimes where its NAPI build will not load.
-So the shipped site runs natively on whichever runtime you deploy to; the authoring tool
-stays on Node.
+:::info Development and deployment runtimes
+The TypeScript workspace requires Node 26.15.1 or later for development and builds. Choose deployment presets according to the host and the plugins in use. For example, a Node SQLite worker requires `node:sqlite`. The standalone Rust web and conversation crates use Cargo. See the [examples](../examples.md) for running each host.
 :::
 
 ### Monorepo layout
@@ -238,7 +236,7 @@ packages/
   plugin           base classes / interfaces every plugin builds on (kernel loads them)
   plugins/
     ui                 the 0 ui dashboard — OPTIONAL plugin (0 add ui); an Ever Zero app (§67)
-    provider-ai-sdk    default AgentProvider (AI SDK 6 + Gateway); -langchain/-claude later
+    provider-ai-sdk    default AgentProvider (AI SDK 7 + Gateway); -langchain/-claude later
     git-github · git-gitlab · git-generic        GitProvider adapters
     proto-rest · proto-graphql · proto-mcp-apps       protocol extensions
     deploy-node · deploy-vercel · deploy-cloudflare    (Bun/Deno are Nitro presets)
@@ -262,16 +260,13 @@ than at the end. The migration corpus of §24.2 is the standing test harness thr
 | M3 · Providers | GitHub + GitLab + generic Git; AI SDK Agent + gateway; Node/Bun/Deno/Vercel/CF/Docker deploy | vendor-swappability, for real |
 | M4 · Interfaces & migration | REST + MCP + llms.txt; Next/Astro + CMS import; shadow-mode proxy (§24.6) | bi-modal output; parity by converting a Vercel Next.js sample |
 | M5 · Tiers 2–3 & self-improvement | constrained template-fill, synthesis, promotion, prebake, preview environments (§62) | cost/latency decay; the self-improvement loop (§14, §8.1) |
-| M6 · Rust clone (in the works, coming soon) | re-implement the spec in Rust (the §15 host shell) | head-to-head performance vs TS — then maybe Python (§29) |
+| M6 · Rust host | extend document dispatch into the §15 host shell | run identical workloads on both hosts and compare performance (§29) |
 
 *Table 22 — A milestone plan in which every step is runnable and tested by migration.*
 
 :::info Why TypeScript first — and what it does not preclude
-Shipping one runtime well makes the spec (Appendix E) concrete and battle-tested. A **Rust
-clone is in the works and coming soon (M6)**, for a head-to-head performance comparison; a
-Python runtime (data / ML-native) comes only if the first customers want it. The spec is what
-lets both follow without diverging (§20) — the MVP narrows the *implementation*, never the
-*protocol*.
+The reference implementation makes Appendix E executable. Shared tests constrain each
+Rust milestone. A Python implementation can follow if data and ML teams need it.
 :::
 
 ---

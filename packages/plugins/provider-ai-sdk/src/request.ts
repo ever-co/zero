@@ -87,12 +87,13 @@ export interface AgentTurn<TPlan = unknown> {
   /** AI-SDK `tool()` defs / MCP servers joined to the bounded render loop (§16b.3). The three
    *  sources (`plugin`/`capability`/`wired`) all join here (FR-012). */
   agenticTools?: CoreToolSet;
-  /** The trajectory budget that bounds the loop, e.g. `stepCountIs(N)` (§9.1, FR-013). */
+  /** The trajectory budget that bounds the loop, e.g. `isStepCount(N)` (§9.1, FR-013). */
   stopWhen?: StopCondition;
   /** Per-step context engineering callback (§16b.3, FR-011). Supplied via `providerOptions`. */
   prepareStep?: PrepareStep;
   /** The model FIELD for this turn (gateway provider/model), if the caller pinned one. */
   model?: ModelRef;
+  planStep?: GenOpts["planStep"];
   /** Determinism seed (golden snapshots, §10 keys). */
   seed?: number;
   /** Soft cap on generated tokens (→ AI SDK `maxOutputTokens`). */
@@ -207,6 +208,7 @@ export function toAgentTurn<TPlan = unknown>(
     tools: Array.isArray(slice.tools) ? slice.tools : [],
     tier: normalizeTier(slice.tier),
     ...(o?.model !== undefined ? { model: o.model } : {}),
+    ...(o?.planStep && { planStep: o.planStep }),
     ...(o?.seed !== undefined ? { seed: o.seed } : {}),
     ...(o?.maxTokens !== undefined ? { maxTokens: o.maxTokens } : {}),
     ...(o?.signal !== undefined ? { signal: o.signal } : {}),

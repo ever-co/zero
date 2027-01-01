@@ -7,10 +7,12 @@ sidebar_position: 2
 
 ## Prerequisites
 
-- **Node 24+**
+- **Node 26.15.1 or later**
 - **pnpm 9** (see the root `package.json` `engines` / `packageManager` fields)
 
 The monorepo is orchestrated by **Turborepo** (`turbo.json`) — every root script below is a `turbo run` pipeline with `^build` dependency ordering and caching.
+
+For a public page and private conversation in TypeScript or Rust, follow [A public site with a private agent](./guides/site-and-agent.md). Rust examples use stable Cargo with edition 2024 support. They can run independently of the TypeScript workspace.
 
 ## Install and run the end-to-end example
 

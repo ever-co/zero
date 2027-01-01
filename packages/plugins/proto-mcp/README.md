@@ -111,3 +111,7 @@ Runtime deps: `@ever-zero/core`, `@ever-zero/plugin`, `@modelcontextprotocol/sdk
 ## License
 
 [Apache-2.0](../../../LICENSE).
+
+## Calling a remote tool
+
+`callIntegration(grant, tool, input, signal?)` is the optional outbound client. The host chooses a catalog connection, grants the exact destination and tool, and supplies a policy function. A caller may also supply a named credential resolver. The result remains untrusted. Each call opens its own SDK client and closes it after completion. See the [integration guide](../../../docs/specs/057-optional-integrations/guide.md).

@@ -1,101 +1,77 @@
 # @ever-zero/plugin-runtime-eve
 
-> Status: complete. Config/needs/manifest (U2), the materialization hand-off and the honest
-> per-mode capabilities (U3), the service layer — health-gated supervision (`subprocess`),
-> attach/remote, and the lazy-loaded `eve/client` adapter (U4) — and the request-path facet — the
-> `AgentProvider` over `eve/client` whose every `Output` is born **`Untrusted`** (U5), and the
-> channels/schedules/connections facets — Eve's eight inbound channels as `ChannelDescriptor`s bridged
-> onto the placeholder 038 bridge, declared schedules surfaced honestly per mode (CL-4), and the
-> declared MCP/OpenAPI connections mapped (U6), and the runtime + plugin wiring — `EveRuntimeProvider`
-> implementing the landed `RuntimeProvider` (boot/attach/teardown dispatching to `service/*` by run mode
-> resolved once at boot, `requestFacet` over `eve/client`, the sessions/channels/schedules facets, and
-> the 035 materialization hand-off) registered behind the `@ever-zero/core` `AgentRuntimeRef` token (U7), and
-> the integration layer — observability spans against the host `SpanSink` (no secret value in a span),
-> the boot-time 037 materialization hand-off (declare `EVE_REQUIRED_ARTIFACTS` → receive stub artifacts
-> into `codegen.outDir`, never `.ever/`), the typed reload directive per run mode (CL-6), the request
-> path proven end-to-end (facts → Eve session → `Untrusted` `Output` → the §58 gate), the swap seam
-> (selecting Eve replaces native behind one token, no core edit), the `ever.yml` `eve:` options block
-> threaded through `apps/cli` to the kernel as per-plugin options, and the cred-gated `test/live/` leg
-> (U8) — and the polish/docs/standing guards (U9) — have landed. **All seams are implemented**; the
-> green suite stays creds-free + offline (the live leg skips cleanly with no model credential / no
-> `eve` installed) and the standing guards pin the boundary (no-vendor-leak, native-default,
-> honest-seams) and track every clarification (CL-1…CL-6) at its decision site. Opt-in only — never a
-> default.
+The optional Eve service provider implements `AgentRuntimeRef` (035, 043, 056). It uses the public service client, installed as an optional peer. The development dependency pins the compatibility suite to 1.32.0. No provider SDK is required by core.
 
-The **OPT-IN** `RuntimeProvider` plugin that **PROVIDES** the `@ever-zero/core` `AgentRuntimeRef` seam
-(token id `@ever-zero/core:agent-runtime`, from `035-runtime-provider`) by **INTEGRATING Eve** — Vercel's
-Apache-2.0 durable-agent framework — as an Ever Zero runtime.
+## Select the provider
 
-Ever Zero **integrates** Eve through Eve's **public surface only**: the `eve` / `eve/client` package and the
-stable `/eve/v1` HTTP protocol. Ever Zero **never vendors, forks, copies, or imports Eve internals.** Eve is
-an external OSS project; this plugin is the integration boundary, and **all Eve specifics are confined
-to this package — no Eve type ever crosses `@ever-zero/core`** (NFR-005).
-
-This is the `@ever-zero/deploy-vercel` / `@ever-zero/plugin-sandbox-vercel` precedent: an external product is
-named **only** in this integration package's code/docs, framed strictly as an integration. The native
-Ever Zero runtime (`@ever-zero/runtime-native`) stays the **zero-config default** (OSS-only-defaults rule); Eve
-loads **only** when `ever.yml` selects its token.
-
-## Opt in
+Register this plugin with the host and grant it the named secrets. For an existing authenticated service use the following project configuration.
 
 ```yaml
-# ever.yml — select the Eve runtime (one of three accepted tokens)
-providers:
-  agent: eve            # or: @ever-zero/plugin-runtime-eve | ever-plugin-runtime-eve
-
-runtime:
-  eve:
-    mode: subprocess    # subprocess (default) | attach | remote
-    sandbox: just-bash  # OSS default; docker/microsandbox; vercel is opt-in-within-opt-in
-    commit_generated: false
-    eveVersion: "<pinned>"
-    codegen:
-      outDir: .ever-build/eve   # gitignored build dir — NEVER under .ever/
-
-secrets:                # BY NAME only — values never appear in ever.yml (P9)
-  model: AI_GATEWAY_API_KEY
-  baseUrl: EVE_BASE_URL          # attach/remote
-  routeAuth: EVE_ROUTE_AUTH_TOKEN
+runtime: eve
+eve:
+  mode: attach
+  baseUrlSecretName: EVE_BASE_URL
 ```
 
-Omit `providers.agent` (or select any non-Eve token) and the native runtime stays the default.
+The CLI also accepts the existing `providers.agent: eve` selection with options nested under `runtime.eve`. Declare one options block. An options block alone never selects a runtime. Include only explicitly configured service transports, for example `channels: [http, chat-sdk-whatsapp]`. Without an explicit list the adapter retains the eight legacy descriptors for compatibility. Descriptors alone do not install a transport.
 
-## How it integrates
+The service URL can include a reverse-proxy prefix. The client also accepts a legacy URL ending in `/eve/v1`. Set `EVE_ROUTE_AUTH_TOKEN` through the secret provider to match the service's configured bearer policy. A shared service credential does not authenticate individual visitors. The host must authorize the session's owner before attaching, resuming or closing it. Use a distinct caller-scoped client where the service enforces per-user membership.
 
-- **One runtime wins per environment** (§32), resolved **once at boot**. Selecting Eve replaces the
-  native runtime with **no edit** to `@ever-zero/core` / `@ever-zero/kernel` / any other plugin (Constitution P8).
-- **Run modes** (`runtime.eve.mode`):
-  - `subprocess` (default): the plugin runs `eve build` + `eve start` and **supervises** the child Eve
-    service, gating "ready" on the real `/eve/v1` health route, reaping the child on teardown.
-  - `attach`: connects `eve/client` to an already-running Eve at `EVE_BASE_URL` (by name) and **spawns
-    nothing**; an unreachable URL **fails loud** (no fabricated URL).
-  - `remote`: an explicit alias of `attach` for a hosted/shared Eve.
-- **Code-free data repo (P1):** Eve's `agent/` tree is a **build artifact** produced by the `037`
-  generation layer from facts — this plugin **declares** the required-artifacts manifest and **generates
-  nothing**, commits nothing. An existing user `agent/` artifact is used as-is; only the gap is requested.
-- **Output stays Untrusted (P6):** every turn result is born `Untrusted` and clears the §58 policy gate
-  downstream; Eve stream content is fed as **data, never re-injected as a prompt**.
-- **Least privilege (P9):** secrets are referenced **by name**; the egress/filesystem grant is the
-  minimum the selected mode needs (the build cache, never the data repo).
+## Modes and ownership
 
-## The Eve surface, behind a narrow shadow
+- **Attach and remote** connect to an existing deployment. They never start or stop it. A failed health probe blocks boot.
+- **Subprocess** uses the local CLI installed in a reviewed build project, runs `eve build` then `eve start`, and probes loopback port 43117. Development mode runs `eve dev`. Provide `eve.codegen.outDir` or prepare `ever.output/eve`. Keep executable artifacts and installed dependencies outside the facts tree. The materialization handoff accepts only declared paths from the host, validates each batch before writing and refuses linked parent directories. Hosts must review and validate generated code before supplying it to the build. Keep the project directory under exclusive operator control.
+- **Secrets** for the supervised process include `AI_GATEWAY_API_KEY` and `EVE_ROUTE_AUTH_TOKEN` when available. Other credentials are not inherited from the parent shell. Use a separately managed service for custom deployment configuration. Choose a persistent workflow store before relying on restart recovery.
+- **Channels, schedules and connections** are descriptors. The service project owns actual binding and dispatch. Installing an integration and configuring its service account are separate steps. See [optional integrations](../../../docs/specs/057-optional-integrations/guide.md).
 
-`eve` / `eve/client` is an **optional peer** (not installed in CI). The plugin defines a **narrow local
-type-shadow** of the slice of Eve's public surface it drives (`src/service/eve-client.ts`) and
-**lazy-loads** the real client via `await import("eve/client")` behind that interface. The package
-compiles and the creds-free suite runs **offline** without Eve installed; when the dynamic import fails
-(dep absent / unmet peer / Node < 24) the loader surfaces a **typed, actionable diagnostic** — never a
-generic crash, never a shim of Eve internals.
+## Requests and conversations
 
-## Testing
+A one-shot render opens an isolated session and retires it when the stream closes. The adapter sends grounding as client context and requests a structured plan. The receipt must settle successfully with a committed reply in the matching turn. A paused or failed delivery cannot publish a plan. The downstream rendering kit and policy gate still validate untrusted output.
 
-The green suite is **creds-free + offline**: a scripted FAKE `eve/client` emits a `/eve/v1` NDJSON
-stream + health, a loopback service handle stands in for `eve start`, a fake `037` materialization
-provider + `036` layout drive the manifest/hand-off, and secrets resolve by name. A cred-gated
-`test/live/` drives a **real** `eve start` only when a model credential is discoverable (`it.skipIf`).
+For multi-turn work, use `runtime.sessions.openSession(handle)`, then `session.facet.generate(prompt)` for typed plans or `session.conversation?.send(message)` for an interactive reply. Use `respond` for pending questions and approvals and `cancel(turnId)` for the targeted turn. Cancelling an observation with an abort signal only stops the client read. Resume an authorized session by ID. Closing a session ends it on the service. Disposing an attached runtime only disconnects it.
 
-## Scope boundaries
+Use `send(message, { onAccepted })` to record a receipt before reading. For [recovery](../../../docs/specs/059-agent-operations/recovery.md), reauthorize the session, attach by ID and call `conversation.recover?.(receipt)` to read a retained text reply from the service snapshot. The read never resubmits the prompt. A deliberate keyed HTTP send can resolve to an earlier admission. If the original reader has already passed it, the adapter uses a separate reader from the beginning of the same session. This can read more history. Prefer receipt recovery when a completed answer is all you need.
 
-Owned elsewhere: the runtime seam itself (`035`), the generation engine (`037` — this plugin declares
-the manifest + reload wiring only), the layout seam (`036`), the channels seam (`038`), the §58 policy
-gate (`016`). This package only **provides** the runtime and **integrates** Eve behind it.
+## Verification
+
+Run `pnpm --filter @ever-zero/plugin-runtime-eve test` after building dependencies. The installed client reads deterministic HTTP and NDJSON responses. Additional tests exercise absent peers, legacy injected clients, real child processes, health checks and output validation. The live test needs a model credential and an operator-provided `EVE_LIVE_PROJECT_DIR`. It does not provision infrastructure.
+
+### Private turn input
+
+The optional Eve provider exposes `conversation.attachments` and `conversation.inspect()` through the public client. The adapter sends inline documents, PDFs, PNG, JPEG or WebP up to 2 MiB total. It does not retrieve remote URLs. Hosts must authorize and check the content first. The inspection view includes committed replies and reported token totals. Treat an absent price as unknown and keep inspection responses private. See [session input](../../../docs/specs/059-agent-operations/conversation-input.md).
+
+### Restoring a question
+
+Call `inspect()` on the reader's newly attached session. Check `turn.prompts` for active questions and supported choices. Answer with the current interaction ID and one text value or option ID. Callback addresses and sign-in codes stay out of the projected prompt. The [private input contract](../../../docs/specs/059-agent-operations/conversation-input.md) describes the limits.
+
+Use [private progress](../../../docs/specs/059-agent-operations/progress.md) on a fresh session handle to restore a provisional display. The adapter limits inspection and recovery to the selected conversation. Configure the caller binding consistently across workers.
+
+[Concurrent delivery](../../../docs/specs/059-agent-operations/concurrency.md) uses the service's steering policy by default. Choose `policy: "queue"` to wait for an ordinary turn. Cancellation is turn-wide. Inspect receipts to see whether a follow-up joined a running turn.
+
+The optional callback on `respond(answers, signal, onAccepted)` receives the new provider delivery ID before the continued response is read. An application can retain it in a [private operation journal](../../../docs/specs/067-conversation-clients/guide.md).
+
+## Optional sandbox definition
+
+Use `@ever-zero/plugin-runtime-eve/sandbox` only in a service project with the provider SDK installed. The [binding guide](../../../docs/specs/069-agent-workspace/service.md) covers trusted local use, Docker, the optional Vercel Sandbox and a host-provided environment. A client cannot change an active service's isolation policy.
+
+Import `defineServiceEvaluation` from `@ever-zero/plugin-runtime-eve/evals` in a provider test project. The [evaluation guide](../../../docs/specs/059-agent-operations/evaluations.md) explains the shared gates, optional scores and when to use the session runner instead. Keep provider-native artifacts private.
+
+Use the optional `@ever-zero/plugin-runtime-eve/delegation` entry for [dynamic delegation](../../../docs/specs/060-agent-delegation/routing.md) in a 1.31 service project. Keep the existing session client independent of project-only imports. The service root copy inherits capabilities, so approve that whole environment before offering a child.
+
+## Private Slack controls
+
+The optional `@ever-zero/plugin-runtime-eve/slack` entry requires Eve 1.31.0 or later. In an interaction-card renderer pass the provider card and presentation options to `privateSlackControls`. Embed the returned actions block in the private layout if present. The original route always comes from the provider card. Leave callback authentication and answer admission with the provider. See [private controls](../../../docs/specs/066-conversation-channels/cards.md).
+
+For a persistent host with its own driver and journal, use `sessionEnvironment` from `@ever-zero/plugin-runtime-eve/sessions` with the custom binding. The [host guide](../../../docs/specs/072-sandbox-sessions/guide.md) explains build preparation, ownership, keyed sessions and suspension. Install the optional `@ever-zero/sandbox-hosted` peer in the service project.
+
+## Embedded applications
+
+Use `@ever-zero/plugin-runtime-eve/embedded` with Eve 1.32 or later for an explicit storage binding, optional local browser memory or IndexedDB and a dynamically authorized subset of reviewed tools. See the [embedded application guide](../../../docs/specs/073-session-records/guide.md) for the trust boundaries of the experimental provider entry.
+
+## Private memory
+
+For an optional Eve [memory slot](https://eve.dev/docs/memory), install `@ever-zero/plugin-recall` in the same service. Import `scopedMemory` from `@ever-zero/plugin-runtime-eve/memory`. Each turn uses a current authenticated scope and a host-projected query. [Service bindings](../../../docs/specs/064-scoped-recall/providers.md#bind-a-service-slot) cover the read policy and optional completion and pre-compaction capture. No history is saved automatically by this adapter.
+
+## Optional follow-ups
+
+Use `followUpHook` from `@ever-zero/plugin-runtime-eve/hooks` with Eve 1.32.0 in a selected service project. Bind the authenticated channel, host permission check, fixed message and last permitted turn. The service owns admission. The [follow-up guide](../../../docs/specs/059-agent-operations/session-events.md#use-a-service-callback) covers when the callback skips a proposal and how TypeScript and Rust workers can instead use committed events.

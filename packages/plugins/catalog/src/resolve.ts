@@ -97,6 +97,22 @@ const PACKAGE_ALIASES: Readonly<Record<string, string>> = Object.freeze({
 
   // --- Server sandbox providers (054; one wins per env — the untrusted-code execution host) ---
   // The DEFAULT OSS boot is the in-process `node:vm` sandbox (creds-free); these are OPT-IN backends.
+  eve: '@ever-zero/plugin-runtime-eve',
+  'runtime-eve': '@ever-zero/plugin-runtime-eve',
+  flue: '@ever-zero/plugin-runtime-flue',
+  'runtime-flue': '@ever-zero/plugin-runtime-flue',
+  'runtime-native': '@ever-zero/runtime-native',
+  rivet: '@ever-zero/plugin-runner-rivet',
+  'runner-rivet': '@ever-zero/plugin-runner-rivet',
+  workflow: '@ever-zero/plugin-runner-workflow',
+  'runner-workflow': '@ever-zero/plugin-runner-workflow',
+  'plugin-runner-workflow': '@ever-zero/plugin-runner-workflow',
+  temporal: '@ever-zero/plugin-runner-temporal',
+  'runner-temporal': '@ever-zero/plugin-runner-temporal',
+  e2b: '@ever-zero/plugin-sandbox-e2b',
+  'sandbox-e2b': '@ever-zero/plugin-sandbox-e2b',
+  daytona: '@ever-zero/plugin-sandbox-daytona',
+  'sandbox-daytona': '@ever-zero/plugin-sandbox-daytona',
   agentos: '@ever-zero/plugin-sandbox-agentos',
   'sandbox-agentos': '@ever-zero/plugin-sandbox-agentos',
   'plugin-sandbox-agentos': '@ever-zero/plugin-sandbox-agentos',

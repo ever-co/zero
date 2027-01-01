@@ -150,18 +150,16 @@ export function makeGenerate(deps: GenerateDeps) {
     const ceiling = deps.maxTier?.(ctx) ?? Tier.Synthesis;
     const tier = capTier(decision.tier, ceiling);
 
-    // Coalesce identical misses onto one generation (§15.1) — the flight key IS the cache key.
-    const flightKey = cacheKey(key);
+    // Coalesce identical public misses onto one generation (§15.1).
     try {
-      const out = await deps.singleFlight.run(flightKey, () =>
-        // Pass the already-computed shape so runTier does not recompute it (DRY / fewer allocs), plus
-        // the per-request §10 key so the Tier-3 heal seam stamps the healed artifact with the REAL
-        // data/model/kit versions (§10, §13.1) instead of a placeholder.
-        runTier(tier, decision.templateId, shape, request, key, deps),
-      );
+      // Two people can have identical public keys. Private results must never share a flight.
+      const render = () => runTier(tier, decision.templateId, shape, request, key, deps);
+      const out = ctx.web?.shared === false
+        ? await render()
+        : await deps.singleFlight.run(cacheKey(key), render);
       // Keep a representative plan per shape so the 1→2 distill loop can extract a REAL template body
       // when the shape recurs (§8). Fire-and-forget; never affects the served result.
-      deps.recordSample?.(shape, out.plan);
+      if (ctx.web?.shared !== false) deps.recordSample?.(shape, out.plan);
       // A fresh plan's `degradation` is the runtime's to decide (persist stamps it on the cached copy),
       // never the agent's — drop whatever the model output carried (050 FR-028).
       const { degradation: _agentDegradation, ...freshPlan } = out.plan as typeof out.plan & { degradation?: unknown };

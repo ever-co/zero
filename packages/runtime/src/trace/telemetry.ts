@@ -5,8 +5,8 @@
  * minimal, vendor-neutral span interface the conductor wraps each stage in. The DEFAULT is a no-op
  * (zero overhead); a deployment swaps in an OpenTelemetry adapter.
  *
- * TODO(M3): an OpenTelemetry exporter adapter is a separate concern (feature 015/observability);
- *   the runtime owns only the SEAM (this interface) so it never hard-depends on an OTel SDK.
+ * The optional telemetry plugin (071) supplies server adapters. The runtime keeps this interface
+ * independent of instrumentation packages.
  *
  * Grounding: §15 (host band owns observability). Nothing invented (no vendor imported).
  */

@@ -17,7 +17,7 @@
  */
 
 import type { EveRunMode, EveSandboxBackend } from "./contract.js";
-import type { EveChannelName } from "./channels-bridge.js";
+import { SUPPORTED_CHANNELS, type EveChannelName } from "./channels-bridge.js";
 import type { EveConnectionDescriptor } from "./connections.js";
 
 /** The codegen output config (nested under `runtime.eve.codegen`). The dir is gitignored, never `.ever/`. */
@@ -32,6 +32,8 @@ export interface EveScheduleConfig {
   readonly name: string;
   /** The cron expression that fires it. */
   readonly cron: string;
+  /** Calendar zone configured in the provider project. */
+  readonly timezone?: string;
 }
 
 /**
@@ -41,6 +43,8 @@ export interface EveScheduleConfig {
 export interface EveConfig {
   /** Run-mode; default `subprocess`. `attach`/`remote` need `EVE_BASE_URL` (by name). */
   readonly mode: EveRunMode;
+  /** Optional supervised IPv4 loopback port. */
+  readonly localPort?: number;
   /** Self-host sandbox backend; default `just-bash` (OSS). `vercel` is opt-in-within-opt-in. */
   readonly sandbox: EveSandboxBackend;
   /** Whether the materialized `agent/` tree is committed (marked) or cache-only (default false). */
@@ -52,9 +56,7 @@ export interface EveConfig {
   /** Optional attach/remote base-URL secret NAME (default `EVE_BASE_URL`). */
   readonly baseUrlSecretName?: string;
   /**
-   * Optional inbound-channel allow-list (a subset of Eve's eight channels). Omitted ⇒ ALL eight are
-   * enabled (Eve serves its full inbound set). A name not in Eve's eight is reported absent by the
-   * channels-bridge, never faked (FR-009/FR-013).
+   * Optional transport names for declared bindings. Omission retains legacy defaults.
    */
   readonly channels?: readonly EveChannelName[];
   /**
@@ -94,6 +96,7 @@ const SANDBOX_BACKENDS: ReadonlySet<EveSandboxBackend> = new Set<EveSandboxBacke
   "just-bash",
   "docker",
   "microsandbox",
+  "custom",
   "vercel",
 ]);
 
@@ -149,7 +152,7 @@ function parseCodegen(value: unknown): EveCodegenConfig | undefined {
   }
   // P1: the codegen tree is a BUILD artifact; it must never live under the `.ever/` fact namespace.
   const normalized = outDir.replace(/\\/g, "/");
-  if (normalized === ".ever" || normalized.startsWith(".ever/")) {
+  if (normalized.split("/").some((part) => part.trim().toLowerCase() === ".ever")) {
     throw new EveConfigError(
       `runtime.eve.codegen.outDir "${outDir}" must NOT be under .ever/ — generated code is a ` +
         `build artifact, never a fact (P1). Use a gitignored ever.output/-class dir.`,
@@ -159,21 +162,12 @@ function parseCodegen(value: unknown): EveCodegenConfig | undefined {
 }
 
 /** The recognized Eve inbound-channel names (mirrors {@link EVE_CHANNEL_NAMES}; the integration's set). */
-const EVE_CHANNEL_NAME_SET: ReadonlySet<string> = new Set<string>([
-  "http",
-  "slack",
-  "discord",
-  "telegram",
-  "twilio",
-  "teams",
-  "linear",
-  "github",
-]);
+const EVE_CHANNEL_NAME_SET: ReadonlySet<string> = new Set(SUPPORTED_CHANNELS);
 
 /** The recognized connection kinds (MCP client / OpenAPI spec). */
 const CONNECTION_KINDS: ReadonlySet<string> = new Set<string>(["mcp", "openapi"]);
 
-/** Parse + validate the optional `channels` allow-list (a subset of Eve's eight; unknown ⇒ loud). */
+/** Parse + validate the optional `channels` allow-list (unknown names are rejected). */
 function parseChannels(value: unknown): readonly EveChannelName[] | undefined {
   if (value === undefined) return undefined;
   if (!Array.isArray(value)) {
@@ -182,8 +176,7 @@ function parseChannels(value: unknown): readonly EveChannelName[] | undefined {
   const names = value.map((entry) => {
     if (typeof entry !== "string" || !EVE_CHANNEL_NAME_SET.has(entry)) {
       throw new EveConfigError(
-        `runtime.eve.channels entry "${String(entry)}" is not one of Eve's eight inbound channels ` +
-          `(http | slack | discord | telegram | twilio | teams | linear | github).`,
+        `runtime.eve.channels entry "${String(entry)}" is not a supported inbound channel.`,
       );
     }
     return entry as EveChannelName;
@@ -210,7 +203,17 @@ function parseSchedules(value: unknown): readonly EveScheduleConfig[] | undefine
     if (typeof cron !== "string" || cron.trim() === "") {
       throw new EveConfigError(`runtime.eve.schedules[${index}].cron must be a non-empty string.`);
     }
-    return Object.freeze({ name, cron });
+    const timezone = raw["timezone"];
+    if (timezone === undefined) return Object.freeze({ name, cron });
+    if (typeof timezone !== "string" || !timezone.trim() || timezone.length > 128 || /^[+-]/.test(timezone)) {
+      throw new EveConfigError(`runtime.eve.schedules[${index}].timezone must be a named time zone.`);
+    }
+    try {
+      const zone = new Intl.DateTimeFormat("en", { timeZone: timezone }).resolvedOptions().timeZone;
+      return Object.freeze({ name, cron, timezone: zone });
+    } catch {
+      throw new EveConfigError(`runtime.eve.schedules[${index}].timezone must be a named time zone.`);
+    }
   });
   return Object.freeze(schedules);
 }
@@ -261,11 +264,17 @@ export function parseEveConfig(options: Record<string, unknown>): EveConfig {
     );
   }
 
+  const localPort = options["localPort"];
+  if (localPort !== undefined && (mode !== "subprocess" || typeof localPort !== "number" ||
+      !Number.isInteger(localPort) || localPort < 1024 || localPort > 65535)) {
+    throw new EveConfigError("runtime.eve.localPort requires subprocess mode and an integer from 1024 to 65535.");
+  }
+
   const sandbox = (options["sandbox"] as EveSandboxBackend | undefined) ?? "just-bash";
   if (!SANDBOX_BACKENDS.has(sandbox)) {
     throw new EveConfigError(
       `runtime.eve.sandbox "${String(options["sandbox"])}" is not a valid sandbox backend ` +
-        `(expected just-bash | docker | microsandbox | vercel).`,
+        `(expected just-bash | docker | microsandbox | custom | vercel).`,
     );
   }
 
@@ -290,6 +299,7 @@ export function parseEveConfig(options: Record<string, unknown>): EveConfig {
 
   const config: EveConfig = {
     mode,
+    ...(localPort === undefined ? {} : { localPort }),
     sandbox,
     commitGenerated,
     ...(eveVersion === undefined ? {} : { eveVersion }),

@@ -1,0 +1,62 @@
+name: Web conformance
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "rust/web/**"
+      - "docs/specs/058-portable-web/**"
+      - "rust/agent/**"
+      - "packages/runtime/**"
+      - "packages/plugins/deploy-vercel/**"
+      - "packages/plugins/deploy-cloudflare/**"
+      - "packages/plugins/kit-html/**"
+      - ".github/workflows/web-conformance.yml"
+  pull_request:
+    paths:
+      - "rust/web/**"
+      - "docs/specs/058-portable-web/**"
+      - "rust/agent/**"
+      - "packages/runtime/**"
+      - "packages/plugins/deploy-vercel/**"
+      - "packages/plugins/deploy-cloudflare/**"
+      - "packages/plugins/kit-html/**"
+      - ".github/workflows/web-conformance.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    env:
+      EVER_TEST_CONFIG_DIR: ""
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - name: Check Rust host and shared policy vectors
+        working-directory: rust/web
+        run: |
+          cargo +stable fmt --check
+          cargo +stable clippy --locked --all-targets --all-features -- -D warnings
+          cargo +stable test --locked
+          cargo +stable test --locked --all-features
+          cargo +stable test --locked --features conversation --test conversation
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.1
+          cache: pnpm
+      - name: Check TypeScript host and shared policy vectors
+        run: |
+          pnpm --filter '@ever-zero/runtime...' --filter '@ever-zero/kit-html...' --filter '@ever-zero/deploy-vercel...' --filter '@ever-zero/deploy-cloudflare...' --filter ever-zero-monorepo install --frozen-lockfile
+          pnpm --filter '@ever-zero/runtime...' build
+          pnpm --filter @ever-zero/runtime exec vitest run test/web-policy.test.ts test/uploads.test.ts test/turn.test.ts test/actions.test.ts test/actions/sqlite-ledger.test.ts test/actions/transfer.test.ts test/documents.test.ts test/web/rendered.test.ts test/web/page.test.ts
+          pnpm --filter @ever-zero/deploy-vercel --filter @ever-zero/deploy-cloudflare exec vitest run src/page-edge.test.ts
+
+      - name: Exchange public pages and private receipts across TypeScript and Rust workers
+        working-directory: rust/web
+        run: cargo +stable test --locked --all-features --test ledger --test transfer --test page -- --ignored

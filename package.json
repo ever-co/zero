@@ -12,7 +12,7 @@
   "type": "module",
   "packageManager": "pnpm@9.15.0",
   "engines": {
-    "node": ">=24"
+    "node": ">=26.15.1"
   },
   "scripts": {
     "build": "turbo run build --filter=!ever-zero-docs",

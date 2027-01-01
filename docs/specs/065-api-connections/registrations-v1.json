@@ -1,0 +1,25 @@
+{
+  "saved": {"application":"desk","tenant":"north","principal":"Zoë","name":"INBOX","account":"team","generation":"one","source":"issue","subscription":"sub-1","topic":"updated","consumer":"triage/記録","binding":"filter-v1","expiresAt":200},
+  "steps": [
+    ["inspect","absent"],
+    ["wrong","denied"],
+    ["activate","active"],
+    ["activate","active"],
+    ["revoke","denied"],
+    ["inspect","active"],
+    ["rebind","conflict"],
+    ["redirect","conflict"],
+    ["pause","paused"],
+    ["activate","paused"],
+    ["pause","paused"],
+    ["stale","conflict"],
+    ["resume","active"],
+    ["resume","conflict"],
+    ["expire","expired"],
+    ["stop","stopped"],
+    ["activate","stopped"],
+    ["inspect","stopped"],
+    ["resume","stopped"],
+    ["pause","stopped"]
+  ]
+}

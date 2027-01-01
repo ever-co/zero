@@ -109,6 +109,8 @@ export interface ChannelFacet {
 export interface ScheduleDescriptor {
   readonly name: string;
   readonly cron: string;
+  /** Named calendar zone when declared. Omission uses the provider's default. */
+  readonly timezone?: string;
 }
 
 /** Time-triggered work a runtime MAY expose; bridged onto Ever Zero's schedule mechanism (FR-007). */

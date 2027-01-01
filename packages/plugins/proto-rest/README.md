@@ -112,3 +112,7 @@ Runtime deps: `@ever-zero/core`, `@ever-zero/plugin`, `@standard-schema/spec`, `
 ## License
 
 [Apache-2.0](../../../LICENSE).
+
+## Optional outbound operations
+
+Use `createReadOperation` to expose one reviewed read-only operation to an agent. The application binds the HTTPS endpoint, hidden account parameters, per-request authorization and named credential policy. This is separate from publishing an OpenAPI document for a site. For a change, call `reviewWriteOperation` in an authenticated approval UI, then bind `createWriteOperation` to the approved digest, account and receipt ledger. A POST returns only an acknowledgement. See [the host guide](../../../docs/specs/065-api-connections/guide.md).

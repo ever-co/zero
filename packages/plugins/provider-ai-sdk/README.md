@@ -1,6 +1,6 @@
 # `@ever-zero/provider-ai-sdk`
 
-> **The default `AgentProvider`, backed by the Vercel AI SDK v6 (+ AI Gateway, hosted-first) — the
+> **The default `AgentProvider`, backed by the Vercel AI SDK v7 (+ AI Gateway, hosted-first) — the
 > model is one config field of the Agent, never the contract** (spec `007-provider-ai-sdk`,
 > FR-001/FR-014; agentic primitives executed per `027-agentic-primitives`).
 > License: Apache-2.0. Private/`restricted` publish.
@@ -78,9 +78,9 @@ online). Forcing **online** with no credential restores the prior fail-loud beha
 ### 3. Render-time agentic primitives — the runner (contract owned by 027)
 
 When the optional `GenOpts` fields are set, `generate()`/`stream()` run a **budgeted** multi-step
-tool loop over the functional AI SDK 6 `generateText`/`streamText` + `stopWhen`/`prepareStep` API
-(the same loop ai@6's `ToolLoopAgent` class wraps — the functional form keeps vendor types internal,
-Principle 8). Default budget `stepCountIs(20)` (`DEFAULT_MAX_STEPS`); a `ToolDef` without `execute`
+tool loop over the functional AI SDK 7 `generateText`/`streamText` + `stopWhen`/`prepareStep` API
+(the same loop ai@7's `ToolLoopAgent` class wraps — the functional form keeps vendor types internal,
+Principle 8). Default budget `isStepCount(8)` (`DEFAULT_MAX_STEPS`); a `ToolDef` without `execute`
 is a stop signal. Three loaders live here:
 
 - **Skills** (`skills-loader.ts`) — three-level **progressive disclosure**: level 1 (Discovery) puts
@@ -97,6 +97,54 @@ Every tool/skill/memory access clears the **§58 policy-before-execution gate** 
 016-policy-gate) first; a denial **degrades** — an attributable denial is returned as inert data,
 never a bypass, never a crash (FR-019). The `OfflineAgent` runs the same gated
 call → execute → feed-result loop deterministically, so the creds-free path exercises the gate too.
+
+### Scope memory to a signed-in caller
+
+Open a provider once in the application host. Derive the three IDs from the verified
+server session for **each** turn. Never take scope from the prompt, a model tool, or
+an unverified header. Pass only the resulting store through `GenOpts.memory`. Keep
+private turns out of public response caches and grant read, write and delete separately
+in the host's policy gate.
+
+```ts
+import { openMemoryProvider } from "@ever-zero/provider-ai-sdk";
+
+const memory = await openMemoryProvider({ driver: "sqlite", filename: "/var/lib/app/notes.db" });
+try {
+  const store = memory.forScope({
+    application: "support", tenant: session.orgId, principal: session.userId,
+  });
+  await agent.generate(prompt, { ...options, memory: store });
+} finally {
+  await memory.close();
+}
+```
+
+In a server, call `close()` on shutdown after active turns finish. Closing is idempotent.
+A scope represents the same caller across sessions. A store supports `read`, `write`,
+`update`, `list` and `delete`. Writes and updates replace a note. A missing read returns
+`null`. Use a relative path such as `notes/topic` or `/memory/notes/topic`. Listing
+`notes` includes that path and its descendants and excludes `notes-old`. Paths are
+limited to 600 UTF-8 bytes and must have no empty, dot or traversal segments. Recall
+goes through the existing tool gate and is returned as untrusted data.
+
+| Driver | Host setup | Storage |
+|---|---|---|
+| `sqlite` | Give the host a writable file outside the facts tree. Node provides the driver. | One row per scope and path. Local synchronous access fits small, single-host workloads. |
+| `redis` | Install the optional `redis` peer and pass `{ driver: "redis", url: redisUrlHandle }`. Grant the database endpoint and use TLS for remote traffic. | A hash per scope. The host can report outages via `onError` and reopen on disconnect. Configure durability on the server. |
+| `blob` | Install the optional `@vercel/blob` peer and pass `{ driver: "blob", token: privateStoreHandle }`. Grant access to a private store. | Private objects under a scope prefix. Reads bypass cache and listing follows pagination. |
+
+Both remote handles implement `SecretHandle` with a granted name and a resolver.
+The host owns storage permissions independently of model credentials. No remote SDK
+is loaded when the host uses SQLite. For another backend, pass a trusted
+`MemoryDriver` to `scopedMemoryProvider` and implement exact namespace isolation in
+the driver. The namespace digest does not encrypt data. Use a
+dedicated database or bucket and define retention for notes and backups. Listing
+enumerates one scope, so constrain the number of notes per caller.
+
+Offline tests include SQLite reopen and injected service clients. Set
+`EVER_TEST_MEMORY_REDIS_URL` or `EVER_TEST_MEMORY_BLOB_TOKEN` for additional read-only
+checks against dedicated test stores.
 
 ## Selection in `ever.yml` (declarative, secrets by name)
 
@@ -153,7 +201,7 @@ manifest declares least-privilege `needs`: `{ net: ["ai-gateway.vercel.sh"], sec
 - **`TODO(T031)`** — the kernel threading the granted secret handle + parsed config through
   `PluginContext` at boot; until then the factory reads an augmented context and falls back to a
   denying secret (a real call then surfaces a clear secret/config error).
-- **`TODO(027/Governance)`** — committed vs `.gitignore`d (and per-route/site/tenant scope) of
+- **`TODO(027/Governance)`** — retention policy for the legacy site-level store in
   `.ever/memory/`; **`TODO(027/003/012)`** — cache keying of a tool-using (non-pure) render.
 
 ## Boundaries (by design, not gaps)
@@ -175,10 +223,15 @@ pnpm test        # vitest run                  (test/*.test.ts)
 pnpm test:watch  # vitest
 ```
 
-Runtime deps: `@ever-zero/core`, `@ever-zero/plugin`, `ai` (`^6.0.34`), `unstorage` (`^1.16.0`), `zod`
-(`^4.0.0`). Spec: `docs/specs/007-provider-ai-sdk/` (FR-016+ document the as-built seams; FR-024…FR-027 +
+Runtime deps: `@ever-zero/core`, `@ever-zero/plugin`, `ai` 7, `@ai-sdk/anthropic` 4, `@ai-sdk/openai-compatible` 3, `unstorage` 1 and `zod` 4. Spec: `docs/specs/007-provider-ai-sdk/` (FR-016+ document the as-built seams; FR-024…FR-027 +
 NFR-013 are the offline provider).
 
 ## License
 
 [Apache-2.0](../../../LICENSE).
+
+## Pinned routes and step decisions
+
+`GenOpts.model` pins the base route for both generation and streaming. Without a pin, the host's default failover chain applies. `AiSdkAgent` supports the optional [model step policy](../../../docs/specs/063-turn-composition/step-control.md). A host can map a cache preference through `AgentDeps.cacheOptions`. Explicit step selection and the legacy `providerOptions.prepareStep` callback cannot be combined.
+
+Use `AgentDeps.modelWindow` to [check final model input](../../../docs/specs/075-model-context/guide.md) for each actual route. The host chooses the counter, capacity, reply cap and protocol overhead. A local refusal stops failover. Leave this option unset for existing provider behavior.

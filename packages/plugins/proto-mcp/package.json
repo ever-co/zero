@@ -28,6 +28,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@ever-zero/catalog": "workspace:*",
     "@ever-zero/core": "workspace:*",
     "@ever-zero/plugin": "workspace:*",
     "@modelcontextprotocol/sdk": "^1.32.3",

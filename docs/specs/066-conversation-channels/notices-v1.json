@@ -1,0 +1,21 @@
+{
+  "request": {"application":"desk","tenant":"west","principal":"pat","occurrence":"book-42","subscription":"holds","text":"Ready 📚\nDesk 1"},
+  "grant": {"mode":"notify","binding":"acl-1","channel":"local","audience":"library","room":"shelf","thread":"hold","expiresAt":200},
+  "cases": [
+    {"name":"regular","request":{},"grant":{},"status":"posted"},
+    {"name":"unicode","request":{"text":"Café ☕\n3\t席 \"A\""},"grant":{},"status":"posted"},
+    {"name":"blank","request":{"text":"﻿"},"grant":{},"status":"invalid"},
+    {"name":"control","request":{"text":"\r"},"grant":{},"status":"invalid"},
+    {"name":"bad identity","request":{"principal":"a\tb"},"grant":{},"status":"invalid"},
+    {"name":"blank binding","request":{},"grant":{"binding":" "},"status":"denied"},
+    {"name":"expired","request":{},"grant":{"expiresAt":100},"status":"denied"},
+    {"name":"wrong channel","request":{},"grant":{"channel":"other"},"status":"denied"},
+    {"name":"wrong installation","request":{},"grant":{"audience":"another"},"status":"denied"},
+    {"name":"revoked","request":{},"grant":{},"status":"denied"},
+    {"name":"rebind","request":{},"grant":{},"status":"denied"},
+    {"name":"redirect","request":{},"grant":{},"status":"denied"},
+    {"name":"lease-lost","request":{},"grant":{},"status":"denied"},
+    {"name":"late","request":{},"grant":{},"status":"denied"},
+    {"name":"unconfirmed","request":{},"grant":{},"status":"indeterminate"}
+  ]
+}

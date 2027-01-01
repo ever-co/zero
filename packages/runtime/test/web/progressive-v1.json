@@ -1,0 +1,36 @@
+{
+  "navigation": {
+    "label": "Library & guide",
+    "links": [
+      {
+        "path": "/",
+        "title": "Reading room"
+      },
+      {
+        "path": "/articles/%C3%A9",
+        "title": "Café guide"
+      }
+    ]
+  },
+  "markup": "<nav aria-label=\"Library &amp; guide\"><a href=\"/\" aria-current=\"page\"><strong>Reading room</strong></a> · <a href=\"/articles/%C3%A9\">Café guide</a></nav>",
+  "section": {
+    "heading": "Reading notes",
+    "paragraphs": [
+      "The café has a copy of <Fieldwork> & a French edition."
+    ]
+  },
+  "html": "<section><h2>Reading notes</h2><p>The café has a copy of &lt;Fieldwork&gt; &amp; a French edition.</p></section>",
+  "failure": "<section><h2>Can&#39;t load page</h2><p>Try again.</p></section>",
+  "invalid": [
+    "/",
+    "/workspace/blue",
+    "/start",
+    "/unknown",
+    "https://example.com",
+    "//example.com",
+    "/articles/x?x",
+    "/articles/%2f",
+    "/articles/%41",
+    "/articles/.."
+  ]
+}

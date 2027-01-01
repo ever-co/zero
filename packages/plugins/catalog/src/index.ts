@@ -101,3 +101,6 @@ export type {
 
 /** Package version marker (parity with sibling @ever-zero/* packages). */
 export const VERSION = '0.0.0';
+
+export * from './integrations.js';
+export * from './host-providers.js';

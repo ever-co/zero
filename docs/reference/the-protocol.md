@@ -138,7 +138,7 @@ Memory is per-site, versioned with the repo, and distinct from grounding (RAG ov
 
 ### Tool-calling — a budgeted render-time loop (§16b.3)
 
-During a render the Agent runs a **bounded tool loop** — the AI SDK 6 `ToolLoopAgent` in the TypeScript reference. The loop runs call → execute-tools → feed-results → repeat, terminated by `stopWhen` (default `stepCountIs(20)`; also `hasToolCall(name)` / `isLoopFinished()`).
+During a render the Agent runs a **bounded tool loop** — the AI SDK 7 tool loop in the TypeScript reference. The loop runs call → execute-tools → feed-results → repeat, terminated by `stopWhen` (default `stepCountIs(20)`; also `hasToolCall(name)` / `isLoopFinished()`).
 
 A **`prepareStep`** callback runs before each step and does per-step context engineering: it can swap the model, restrict the active tool set (`activeTools` / `toolChoice`), and select which skills, tools, and memory enter that step — all under the permission gate (§58).
 

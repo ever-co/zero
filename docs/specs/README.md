@@ -1,6 +1,6 @@
 # Ever Zero Specs — Roadmap Index
 
-This directory holds the [Spec Kit](https://github.com/github/spec-kit) feature specs for **Ever Zero**, the AI-native web framework. Each subfolder is a single feature, named `<NNN>-<slug>`, and contains the full Spec Kit set: `spec.md`, `plan.md`, `research.md`, `data-model.md`, `quickstart.md`, `contracts/`, and `tasks.md`. There are 50 feature specs, numbered 001–055; the numbers 020–024 are not used.
+This directory holds the [Spec Kit](https://github.com/github/spec-kit) feature specs for **Ever Zero**, the AI-native web framework. Each subfolder is a single feature, named `<NNN>-<slug>`, and contains the full Spec Kit set: `spec.md`, `plan.md`, `research.md`, `data-model.md`, `quickstart.md`, `contracts/`, and `tasks.md`. The numbers 020–024 are reserved. Later entries use the linked acceptance tasks and implementation guides.
 
 Every feature `spec.md` opens with a metadata line carrying its **Feature Key**, **Product** (`framework` for the open-core engine, `ui` for the optional dashboard), **Status**, and the design-doc references it implements. Many specs are **Draft**; several have advanced as their code landed. The early pair carry an "Implementation Status & Alignment" section — **[006-cli-console](006-cli-console/spec.md)** (*Implemented (core)*) and **[011-scaffolder-init](011-scaffolder-init/spec.md)** (*Implemented (MVP; specs aligned to shipped code)*) — and the whole **[048–055](#dashboard-operational-surfaces--plugin-control-v4)** is now *Implemented* (aligned to shipped code). The per-spec **Status** column in the tables below is the source of truth.
 
@@ -128,6 +128,26 @@ Two swappable execution backends so a project/deployment can choose its compute.
 |---|---|---|---|---|
 | [054-server-sandbox-providers](054-server-sandbox-providers/spec.md) | Server-sandbox providers (`SandboxProviderRef`) | framework | Formalizes the existing `@ever-zero/core` server-sandbox seam (`ServerSandbox`/`SandboxProvider`, locked `node:vm` OSS default) as an `ever.sandbox`-selectable provider, and adds **AgentOS** (rivet-dev/agentos, Apache-2.0 in-process VM kernel) as an OSS opt-in backend — exposed via the 048 surface + 053 plugin management, with a typed degrade-to-`node:vm`. **(v5)** | Implemented |
 | [055-durable-execution-providers](055-durable-execution-providers/spec.md) | Durable-execution / runner providers (`DurableExecutionProviderRef`) | framework | A new swappable seam for the backend that hosts long-lived durable jobs (the hosted console + re-bake jobs), generalizing the platform runner — a creds-free local/process default + **Rivet** (rivet-dev/rivet, Apache-2.0 actor runtime), with the transport-agnostic `DurableChannel` fitting Temporal / Trigger.dev. **(v5)** | Implemented |
+| [056-portable-agent-runtime](056-portable-agent-runtime/spec.md) | Portable agent runtime | framework | [Acceptance tasks](056-portable-agent-runtime/tasks.md) | In progress |
+| [057-optional-integrations](057-optional-integrations/spec.md) | Optional integrations and execution providers | framework | [Acceptance tasks](057-optional-integrations/tasks.md) | In progress |
+| [058-portable-web](058-portable-web/spec.md) | Web application and Rust conformance | framework | [Acceptance tasks](058-portable-web/tasks.md) | In progress |
+| [059-agent-operations](059-agent-operations/spec.md) | Durable conversations and agent operations | framework | [Acceptance tasks](059-agent-operations/tasks.md) | In progress |
+| [060-agent-delegation](060-agent-delegation/spec.md) | Scoped agent delegation | framework | [Acceptance tasks](060-agent-delegation/tasks.md) | Implemented |
+| [061-portable-queues](061-portable-queues/spec.md) | Portable job queues | framework | [Acceptance tasks](061-portable-queues/tasks.md) | Implemented |
+| [062-rust-agent](062-rust-agent/spec.md) | Rust agent runtime | framework | [Acceptance tasks](062-rust-agent/tasks.md) | Implemented |
+| [063-turn-composition](063-turn-composition/spec.md) | Private tool discovery and turn composition | framework | [Acceptance tasks](063-turn-composition/tasks.md) | Implemented |
+| [064-scoped-recall](064-scoped-recall/spec.md) | Scoped recall providers | framework | [Acceptance tasks](064-scoped-recall/tasks.md) | Implemented |
+| [065-api-connections](065-api-connections/spec.md) | Scoped API reads | framework | [Acceptance tasks](065-api-connections/tasks.md) | Implemented |
+| [066-conversation-channels](066-conversation-channels/spec.md) | Scoped channel delivery | framework | [Acceptance tasks](066-conversation-channels/tasks.md) | In progress |
+| [067-conversation-clients](067-conversation-clients/spec.md) | Browser conversation clients | framework | [Acceptance tasks](067-conversation-clients/tasks.md) | In progress |
+| [068-agent-protocols](068-agent-protocols/spec.md) | Agent and editor protocols | framework | [Acceptance tasks](068-agent-protocols/tasks.md) | In progress |
+| [069-agent-workspace](069-agent-workspace/guide.md) | Private text workspaces | framework | [Service binding](069-agent-workspace/service.md) | In progress |
+| [070-release-controls](070-release-controls/spec.md) | Server configuration and feature flags | framework | [Acceptance tasks](070-release-controls/tasks.md) | In progress |
+| [071-operational-telemetry](071-operational-telemetry/spec.md) | Operational telemetry | framework | [Acceptance tasks](071-operational-telemetry/tasks.md) | In progress |
+| [072-sandbox-sessions](072-sandbox-sessions/spec.md) | Persistent sandbox sessions | framework | [Acceptance tasks](072-sandbox-sessions/tasks.md) | In progress |
+| [073-session-records](073-session-records/spec.md) | Conditional session records | framework | [Acceptance tasks](073-session-records/tasks.md) | In progress |
+| [074-turn-steering](074-turn-steering/spec.md) | Correct a running private turn | framework | [Acceptance tasks](074-turn-steering/tasks.md) | In progress |
+| [075-model-context](075-model-context/spec.md) | Per-model context windows | framework | [Acceptance tasks](075-model-context/tasks.md) | In progress |
 
 ## Suggested build order
 

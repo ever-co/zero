@@ -107,3 +107,21 @@ it.each(["default", "no tools", "one step", "stop tool", "own choice", "custom s
     expect(calls[0]?.tool_choice).not.toBe("required");
   },
 );
+
+it.each(["generate", "stream"])("keeps the host's model plan in control during %s", async mode => {
+  const { agent, opts, calls, execute } = fixture("save");
+  const planStep = vi.fn(() => ({ maxTokens: 48 }));
+  const options = { ...opts, maxTokens: 64, planStep };
+  if (mode === "generate") {
+    await agent.generate("A question", options);
+  } else {
+    const kinds = [];
+    for await (const event of agent.stream("A question", options)) kinds.push(event.kind);
+    expect(kinds.at(-1)).toBe("final");
+  }
+  expect(planStep).toHaveBeenCalledOnce();
+  expect(calls).toHaveLength(1);
+  expect(calls[0]?.response_format?.type).toBe("json_schema");
+  expect(calls[0]?.tools?.map(t => t.function.name)).toEqual(["save"]);
+  expect(execute).not.toHaveBeenCalled();
+});

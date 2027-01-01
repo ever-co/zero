@@ -139,3 +139,5 @@ export const VERSION = "0.0.0";
 
 // Re-export the options type for ergonomic typed configuration of the contribution.
 export type { BuildMcpServerOptions as McpServerOptions };
+
+export { callIntegration, type ConnectionGrant } from "./connection.js";

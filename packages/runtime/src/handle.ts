@@ -15,6 +15,8 @@
  */
 
 import { DEGRADED_HEADER } from "@ever-zero/core";
+import { decideWebRequest, type WebRoutes, type WebDecision } from "./web/policy.js";
+import type { DocumentHost } from "./web/routes.js";
 import { RuntimeError } from "./errors.js";
 import type { RuntimeHookable } from "./hooks.js";
 import { ingress } from "./pipeline/ingress.js";
@@ -58,6 +60,8 @@ export type RouteBuildStatus =
 export type BuildStateResolver = (route: string) => RouteBuildStatus;
 
 export interface ConductorDeps {
+  documents?: DocumentHost;
+  webRoutes?: WebRoutes;
   stages: BoundStages;
   telemetry: Telemetry;
   hooks: RuntimeHookable;
@@ -106,6 +110,28 @@ export function makeConductor(deps: ConductorDeps): (raw: Request) => Promise<Re
     try {
       // 1 · Ingress — terminate + parse.
       ctx = await withSpan(telemetry, "stage.ingress", {}, () => ingress(ctx));
+      const path = ctx.parsed?.path;
+      if (deps.documents) {
+        if (!path) return rejectedDocument(400);
+        const match = deps.documents.table.resolve(path);
+        if (match.status !== 200) return rejectedDocument(match.status);
+        ctx.document = match;
+      }
+      if (path && (ctx.document || (deps.webRoutes && Object.hasOwn(deps.webRoutes, path)))) {
+        const decision = decideWebRequest({
+          method: raw.method,
+          accept: raw.headers.get("accept"),
+          credentials: raw.headers.has("authorization") || raw.headers.has("cookie"),
+          privateRoute: (ctx.document?.access ?? deps.webRoutes?.[path]) !== "public",
+        });
+        if (decision.status !== 200) {
+          return webResponse(new Response(null, { status: decision.status }), decision);
+        }
+        ctx.web = decision;
+        if (ctx.document?.access === "private" && await deps.documents?.authorize?.(raw, ctx.document) !== true) {
+          return rejectedDocument(403);
+        }
+      }
       // 2 · Resolve — classify + normalize → RenderRequest (cohort-aware when an auth source is bound).
       ctx = await withSpan(telemetry, "stage.resolve", {}, () => resolveStage(ctx));
       // 3 · Ground — request-scoped retrieval + data-version hash (cheap, deterministic).
@@ -126,10 +152,10 @@ export function makeConductor(deps: ConductorDeps): (raw: Request) => Promise<Re
         // critical path. The page resolves IN PLACE once the tail caches the live render (the URL is
         // stable throughout, NFR-006). OPT-IN: only when a `buildState` resolver is bound AND it
         // reports `building` for this route; otherwise the miss generates exactly as before.
-        const skeleton = buildState
+        const skeleton = buildState && (!ctx.web || (ctx.web.shared && ctx.web.audience === "human-html"))
           ? skeletonForBuildingRoute(buildState, ctx, prebakeUserAgent)
           : undefined;
-        if (skeleton) return skeleton;
+        if (skeleton) return webResponse(skeleton, ctx.web);
 
         // 5 · Generate — MISS only: cheapest viable tier; the ONE model call.
         ctx = await withSpan(
@@ -149,6 +175,12 @@ export function makeConductor(deps: ConductorDeps): (raw: Request) => Promise<Re
         { audience: ctx.request?.audience ?? "" },
         () => stages.project(ctx),
       );
+      if (ctx.web && ctx.contentType?.split(";")[0]?.trim().toLowerCase() !== ctx.web.mediaType) {
+        void ctx.body?.cancel().catch(() => {});
+        throw new RuntimeError("projection-failed", "Renderer returned a different representation", {
+          stage: "project",
+        });
+      }
       // 8 · Persist — stream/cache-write/trace/demand. Does not block the body (already projected).
       ctx = await withSpan(
         telemetry,
@@ -157,11 +189,27 @@ export function makeConductor(deps: ConductorDeps): (raw: Request) => Promise<Re
         () => stages.persist(ctx),
       );
 
-      return toResponse(ctx);
+      return webResponse(toResponse(ctx), ctx.web);
     } catch (err) {
-      return errorResponse(err);
+      return webResponse(errorResponse(err), ctx.web);
     }
   };
+}
+
+function rejectedDocument(status: 400 | 403 | 404): Response {
+  return new Response(null, { status, headers: { "cache-control": "private, no-store" } });
+}
+
+/** Apply cache and method semantics to every document path, including errors and skeletons. */
+function webResponse(response: Response, decision?: WebDecision): Response {
+  if (!decision) return response;
+  response.headers.append("vary", "Accept, Accept-Language, User-Agent, Cookie, Authorization, X-Ever-Role");
+  if (!decision.shared || !response.ok) response.headers.set("cache-control", "private, no-store");
+  else if (!response.headers.has("cache-control")) response.headers.set("cache-control", "no-cache");
+  if (decision.status === 405) response.headers.set("allow", "GET, HEAD");
+  if (decision.sendBody || !response.body) return response;
+  void response.body.cancel().catch(() => {});
+  return new Response(null, { status: response.status, headers: response.headers });
 }
 
 /**

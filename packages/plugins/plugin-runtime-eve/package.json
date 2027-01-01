@@ -15,6 +15,48 @@
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./src/index.ts"
+    },
+    "./sandbox": {
+      "types": "./dist/sandbox.d.ts",
+      "default": "./dist/sandbox.js"
+    },
+    "./evals": {
+      "types": "./dist/evals.d.ts",
+      "default": "./dist/evals.js"
+    },
+    "./slack": {
+      "types": "./dist/slack.d.ts",
+      "import": "./dist/slack.js",
+      "default": "./dist/slack.js"
+    },
+    "./delegation": {
+      "types": "./dist/delegation.d.ts",
+      "default": "./dist/delegation.js"
+    },
+    "./sessions": {
+      "types": "./dist/sessions.d.ts",
+      "import": "./dist/sessions.js",
+      "default": "./dist/sessions.js"
+    },
+    "./embedded": {
+      "types": "./dist/embedded.d.ts",
+      "import": "./dist/embedded.js",
+      "default": "./dist/embedded.js"
+    },
+    "./memory": {
+      "types": "./dist/memory.d.ts",
+      "import": "./dist/memory.js",
+      "default": "./dist/memory.js"
+    },
+    "./hooks": {
+      "types": "./dist/hooks.d.ts",
+      "import": "./dist/hooks.js",
+      "default": "./dist/hooks.js"
+    },
+    "./programs": {
+      "types": "./dist/programs.d.ts",
+      "import": "./dist/programs.js",
+      "default": "./dist/programs.js"
     }
   },
   "files": [
@@ -44,7 +86,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc -p tsconfig.test.json",
     "test": "vitest run",
     "test:watch": "vitest"
   },
@@ -54,18 +96,30 @@
     "@ever-zero/runtime": "workspace:*"
   },
   "peerDependencies": {
-    "eve": "*"
+    "eve": "^1.30.0",
+    "@ever-zero/sandbox-hosted": "workspace:*",
+    "@ever-zero/plugin-recall": "workspace:*"
   },
   "peerDependenciesMeta": {
     "eve": {
+      "optional": true
+    },
+    "@ever-zero/sandbox-hosted": {
+      "optional": true
+    },
+    "@ever-zero/plugin-recall": {
       "optional": true
     }
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "ai": "^7.1.21",
+    "ai": "^7.1.23",
+    "eve": "1.32.0",
     "typescript": "^5.9.3",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "@ever-zero/sandbox-hosted": "workspace:*",
+    "@ever-zero/runtime-native": "workspace:*",
+    "@ever-zero/plugin-recall": "workspace:*"
   },
   "publishConfig": {
     "access": "restricted",
@@ -76,6 +130,51 @@
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js",
         "default": "./dist/index.js"
+      },
+      "./sandbox": {
+        "types": "./dist/sandbox.d.ts",
+        "import": "./dist/sandbox.js",
+        "default": "./dist/sandbox.js"
+      },
+      "./evals": {
+        "types": "./dist/evals.d.ts",
+        "import": "./dist/evals.js",
+        "default": "./dist/evals.js"
+      },
+      "./slack": {
+        "types": "./dist/slack.d.ts",
+        "import": "./dist/slack.js",
+        "default": "./dist/slack.js"
+      },
+      "./delegation": {
+        "types": "./dist/delegation.d.ts",
+        "import": "./dist/delegation.js",
+        "default": "./dist/delegation.js"
+      },
+      "./sessions": {
+        "types": "./dist/sessions.d.ts",
+        "import": "./dist/sessions.js",
+        "default": "./dist/sessions.js"
+      },
+      "./embedded": {
+        "types": "./dist/embedded.d.ts",
+        "import": "./dist/embedded.js",
+        "default": "./dist/embedded.js"
+      },
+      "./memory": {
+        "types": "./dist/memory.d.ts",
+        "import": "./dist/memory.js",
+        "default": "./dist/memory.js"
+      },
+      "./hooks": {
+        "types": "./dist/hooks.d.ts",
+        "import": "./dist/hooks.js",
+        "default": "./dist/hooks.js"
+      },
+      "./programs": {
+        "types": "./dist/programs.d.ts",
+        "import": "./dist/programs.js",
+        "default": "./dist/programs.js"
       }
     }
   }

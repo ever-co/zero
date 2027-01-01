@@ -179,6 +179,19 @@ describe("EveRuntimeProvider — materialize path-rooting arms (P1)", () => {
     };
   }
 
+  it.each(["../outside", "agent/../../facts", "agent\\agent.ts", ".ever/x", "/tmp/file",
+    "agent/undeclared.ts", "agent/agent.ts"])("rejects a bad batch before writing %s", async (path) => {
+    const writer = recordingWriter();
+    const ctx = bootCtx({
+      provider: fixedArtifactsProvider(["agent/agent.ts", path]),
+      writeArtifact: writer.writeArtifact,
+      outDir: "build",
+      includeTargetContext: true,
+    });
+    await expect(createEveRuntime(ctx).boot(ctx)).rejects.toThrow("undeclared service artifact");
+    expect(writer.written).toEqual([]);
+  });
+
   it("an artifact path ALREADY under outDir is left AS-IS (never double-prefixed)", async () => {
     const outDir = ".ever-build/eve";
     const alreadyRooted = `${outDir}/agent/agent.ts`;

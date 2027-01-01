@@ -228,6 +228,8 @@ export interface ScheduleFacet {
 export interface ScheduleDescriptor {
   readonly name: string;
   readonly cron: string;
+  /** Named calendar zone when declared. Omission uses the provider's default. */
+  readonly timezone?: string;
 }
 
 // ---------------------------------------------------------------------------

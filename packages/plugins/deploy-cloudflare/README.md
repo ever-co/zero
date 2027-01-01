@@ -117,3 +117,7 @@ Runtime deps: `@ever-zero/core`, `@ever-zero/plugin`, `@ever-zero/kernel`, `@eve
 ## License
 
 [Apache-2.0](../../../LICENSE).
+
+### Versioned public files
+
+Pass `createCloudflarePageEdge({ zoneId, token })` to [openPublicPage](../../../docs/specs/058-portable-web/page-cache.md). Supply a server-side function for `token` with cache purge permission for that zone. Only revisioned public files receive cache tags. Configure the matching cache rule, verify preview bypass and retry pending purges separately from publication.

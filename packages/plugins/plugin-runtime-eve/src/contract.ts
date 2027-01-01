@@ -109,6 +109,7 @@ export type EveSandboxBackend =
   | "just-bash" // pure-JS, zero-dependency — the OSS default
   | "docker"
   | "microsandbox"
+  | "custom"
   | "vercel"; // COMMERCIAL — explicit opt-in only, NEVER a default (OSS-only rule)
 
 /** The merged `runtime.eve` options block (deep-merge waterfall; all keys optional). */

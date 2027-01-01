@@ -11,6 +11,7 @@
  */
 
 import type { NetworkPolicy } from "@vercel/sandbox";
+import { exactHosts } from "@ever-zero/sandbox-hosted";
 import type { Host } from "@ever-zero/core";
 
 /**
@@ -23,7 +24,7 @@ import type { Host } from "@ever-zero/core";
  */
 export function toNetworkPolicy(egressAllow: readonly Host[]): NetworkPolicy {
   // De-dupe + drop empties without changing host order semantics (the allowlist is a set of hosts).
-  const hosts = Array.from(new Set(egressAllow.map((h) => String(h).trim()).filter((h) => h.length > 0)));
+  const hosts = exactHosts(egressAllow);
   if (hosts.length === 0) {
     // No allowlisted host ⇒ the microVM gets NO egress. Fail-closed (never "allow-all").
     return "deny-all";

@@ -35,8 +35,8 @@ export type {
 // These shapes are owned by @ever-zero/core (`src/agentic/*`): the render-time Agent's three optional,
 // gated primitives — Skills (progressive disclosure), Memory (the memory-tool interface), and the
 // budgeted Tool loop — plus the §58 gate hook. The runner consumes them as TYPES only; the loop
-// that EXECUTES them (the AI SDK 6 `generateText`/`streamText` + `stopWhen` tool loop — the same one
-// ai@6's `ToolLoopAgent` class wraps, driven here via the functional API) lives in THIS package
+// that EXECUTES them (the AI SDK 7 `generateText`/`streamText` + `stopWhen` tool loop — the same one
+// ai@7's `ToolLoopAgent` class wraps, driven here via the functional API) lives in THIS package
 // (tool-loop.ts / memory-tool.ts / skills-loader.ts) with the single vendor edge. No vendor type
 // leaks across the core seam (FR-016, CON-001, Principle 8).
 export type {

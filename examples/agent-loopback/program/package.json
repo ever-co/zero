@@ -1,0 +1,8 @@
+{
+  "name": "local-reading-program",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "eve": "1.32.0"
+  }
+}

@@ -40,6 +40,7 @@ import type {
   Output,
   Prompt,
   RuntimeCapabilities,
+  PageLayoutPlanner,
   RuntimeCtx,
   ScheduleFacet,
   Session,
@@ -73,7 +74,10 @@ import {
   type SuperviseReadinessOptions,
 } from "./service/supervise.js";
 import { createAttachedService } from "./service/attach.js";
-import type { EveClientApi, EveClientOptions } from "./service/eve-client.js";
+import type { EveClientApi, EveClientOptions, EveSession } from "./service/eve-client.js";
+import type { ApplicationDataPolicy, ApplicationDataReader } from "@ever-zero/core";
+import { serviceDataReader } from "./service/application-data.js";
+import { callerClient, checkServiceOrigin, type EveCallerAuth } from "./service/caller.js";
 import { loadEveClient } from "./service/eve-client.js";
 
 /**
@@ -153,8 +157,13 @@ function injectedDeps(options: Record<string, unknown>): InjectedServiceDeps {
  */
 async function defaultSpawn(): Promise<InjectedSpawn> {
   const { spawn } = await import("node:child_process");
-  return (command, args, opts): SpawnedChild => {
-    const child = spawn(command, [...args], {
+  const { createRequire } = await import("node:module");
+  const { resolve, dirname } = await import("node:path");
+  return (_command, args, opts): SpawnedChild => {
+    // Resolve the installed peer directly, including on Windows where .cmd needs a shell.
+    const project = createRequire(resolve(opts.cwd ?? ".", "package.json"));
+    const cli = resolve(dirname(project.resolve("eve/package.json")), "bin", "eve.js");
+    const child = spawn(process.execPath, [cli, ...args], {
       ...(opts.cwd === undefined ? {} : { cwd: opts.cwd }),
       ...(opts.env === undefined ? {} : { env: { ...opts.env } }),
       stdio: "inherit",
@@ -163,7 +172,8 @@ async function defaultSpawn(): Promise<InjectedSpawn> {
       ...(child.pid === undefined ? {} : { pid: child.pid }),
       kill: (signal?: NodeJS.Signals): boolean => child.kill(signal),
       on: (event, listener): void => {
-        child.on(event, (code: number | null, signal: NodeJS.Signals | null) => {
+        child.once("error", () => listener(1, null));
+        child.once(event, (code: number | null, signal: NodeJS.Signals | null) => {
           listener(code, signal);
         });
       },
@@ -177,11 +187,29 @@ async function defaultSpawn(): Promise<InjectedSpawn> {
  * produced bytes — the artifact lands ONLY under the gitignored build dir (P1; never `.ever/`).
  */
 async function defaultWriteArtifact(): Promise<WriteArtifact> {
-  const { mkdir, writeFile } = await import("node:fs/promises");
-  const { dirname } = await import("node:path");
-  return async (artifact: MaterializedArtifact): Promise<void> => {
-    await mkdir(dirname(artifact.path), { recursive: true });
-    await writeFile(artifact.path, artifact.bytes);
+  const { lstat, mkdir, rename, writeFile } = await import("node:fs/promises");
+  const { dirname, parse, resolve, sep } = await import("node:path");
+  return async ({ path, bytes }) => {
+    // The operator owns the build root. Never follow pre-existing links into other projects.
+    const dest = resolve(path);
+    const parent = dirname(dest);
+    let cursor = parse(parent).root;
+    for (const part of parent.slice(cursor.length).split(sep)) {
+      cursor = resolve(cursor, part);
+      try {
+        await mkdir(cursor);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      }
+      const entry = await lstat(cursor);
+      if (entry.isSymbolicLink() || !entry.isDirectory() || part.toLowerCase() === ".ever") {
+        throw new Error("Unsafe project directory for service artifacts.");
+      }
+    }
+    // A same-directory rename replaces the entry without modifying a linked file.
+    const pending = dest + "." + crypto.randomUUID() + ".tmp";
+    await writeFile(pending, bytes, { flag: "wx" });
+    await rename(pending, dest);
   };
 }
 
@@ -205,7 +233,10 @@ export class EveRuntimeProvider implements EveRuntime {
   /** Idempotency latch — `teardown`/`dispose` reap exactly once (NFR-008). */
   private tornDown = false;
 
-  constructor(ctx: RuntimeCtx) {
+  private readonly callerAuth?: EveCallerAuth;
+
+  constructor(ctx: RuntimeCtx, callerAuth?: EveCallerAuth) {
+    this.callerAuth = callerAuth;
     this.ctx = ctx;
     this.config = parseEveConfig(ctx.options);
     this.deps = injectedDeps(ctx.options);
@@ -226,9 +257,14 @@ export class EveRuntimeProvider implements EveRuntime {
     void ctx; // boot context already captured at construction; the signature matches the seam.
     this.tornDown = false;
 
-    const makeClient =
+    const factory =
       this.deps.makeClient ??
       ((options: EveClientOptions): Promise<EveClientApi> => loadEveClient(options));
+
+    const makeClient = (options: EveClientOptions) => {
+      if (this.callerAuth) checkServiceOrigin(options.baseUrl);
+      return factory(options);
+    };
 
     if (this.config.mode === "attach" || this.config.mode === "remote") {
       const supervisor = createAttachedService({
@@ -249,6 +285,7 @@ export class EveRuntimeProvider implements EveRuntime {
       // dir (never `.ever/`; P1). Materialization OFF ⇒ this is skipped and boot is unchanged.
       await this.materializeAgentArtifacts(projectDir);
       const supervisor = createSupervisedService({
+        checkPort: this.deps.spawn === undefined,
         config: this.config,
         projectDir,
         spawn,
@@ -262,12 +299,17 @@ export class EveRuntimeProvider implements EveRuntime {
     }
 
     // Resolve the running client ONCE against the now-reachable origin (the request facet reuses it).
-    this.client = await makeClient({
-      baseUrl: this.supervisor.baseUrl,
-      ...(Object.keys(this.supervisor.authHeaders()).length === 0
-        ? {}
-        : { authHeaders: this.supervisor.authHeaders() }),
-    });
+    try {
+      const authHeaders = this.supervisor.authHeaders();
+      const probe = await makeClient({
+        baseUrl: this.supervisor.baseUrl,
+        ...(Object.keys(authHeaders).length ? { authHeaders } : {}),
+      });
+      this.client = this.callerAuth ? callerClient(this.supervisor.baseUrl, this.callerAuth, probe) : probe;
+    } catch (error) {
+      await this.supervisor.stop();
+      throw error;
+    }
 
     // Observability (FR-015): record which runtime is active + the run mode once the service is up.
     // The base URL is a non-secret origin (already echoed in the handle); no secret VALUE is emitted.
@@ -314,6 +356,35 @@ export class EveRuntimeProvider implements EveRuntime {
     return createEveRequestFacet(() => this.requireClient());
   }
 
+  /** Use a new, scoped service session for each approved page request. */
+  pagePlanner(timeoutMs = 30_000): PageLayoutPlanner {
+    if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 3_600_000) {
+      throw new TypeError("Invalid page planning timeout");
+    }
+    return async (request, signal) => {
+      const timeout = AbortSignal.timeout(timeoutMs);
+      const stop = signal ? AbortSignal.any([signal, timeout]) : timeout;
+      try {
+        stop.throwIfAborted();
+        const client = this.requireClient();
+        const session = await client.createSession(undefined, stop);
+        let layout: unknown;
+        try {
+          if (!session.planPage || !session.end || this.requireClient() !== client) throw new Error();
+          stop.throwIfAborted();
+          layout = await session.planPage(request, stop);
+        } finally {
+          await session.end?.();
+        }
+        stop.throwIfAborted();
+        if (this.requireClient() !== client) throw new Error();
+        return layout;
+      } catch {
+        throw new Error("Page service unavailable");
+      }
+    };
+  }
+
   /** Contract alias: one Ever Zero render request → one Eve turn (Untrusted Output). */
   run(p: Prompt, o?: GenOpts): Promise<Output> {
     return createEveRequestFacet(() => this.requireClient()).generate(p, o);
@@ -338,15 +409,18 @@ export class EveRuntimeProvider implements EveRuntime {
     openSession: async (h, id): Promise<Session> => {
       void h;
       const eveSession = await this.requireClient().createSession(id);
-      return this.toSession(eveSession.id);
+      return this.toSession(eveSession);
     },
     resumeSession: async (h, id): Promise<Session> => {
       void h;
       const eveSession = await this.requireClient().createSession(id);
-      return this.toSession(eveSession.id);
+      return this.toSession(eveSession);
     },
-    closeSession: async (_s): Promise<void> => {
-      // The narrow `eve/client` surface has no explicit close; durable sessions persist on the Eve side.
+    closeSession: async (session): Promise<void> => {
+      const current = this.opened.get(session)?.handle;
+      if (!current) return;
+      await current.end?.();
+      this.opened.delete(session);
     },
   };
 
@@ -422,15 +496,23 @@ export class EveRuntimeProvider implements EveRuntime {
     const emptyFacts: FactBundle = { entries: new Map() };
     const produced = unwrap(await provider.materialize(emptyFacts, EVE_TARGET_ID));
 
-    // PERSIST each artifact into projectDir, rooting every relative path UNDER codegen.outDir (P1). An
-    // artifact path already under projectDir is left as-is; a relative agent/ path is prefixed.
+    // Validate the entire batch before performing the first write. The target's own
+    // manifest determines the allowed paths, independently of the generator.
+    const allowed = new Set(declareEveManifest(tctx).artifacts.map((item) => item.path));
+    const seen = new Set<string>();
+    const batch = produced.map((artifact) => {
+      const prefix = projectDir + "/";
+      const path = artifact.path.startsWith(prefix) ? artifact.path.slice(prefix.length) : artifact.path;
+      const key = path.toLowerCase();
+      if (!allowed.has(path) || seen.has(key) || /[\\:\x00-\x1f]/.test(path) ||
+          key.split("/").some(part => !part || part === ".ever" || /[. ]$/.test(part))) {
+        throw new Error("Unsafe or undeclared service artifact.");
+      }
+      seen.add(key);
+      return { ...artifact, path: prefix + path };
+    });
     const write = this.deps.writeArtifact ?? (await defaultWriteArtifact());
-    for (const artifact of produced) {
-      const rooted = artifact.path.startsWith(`${projectDir}/`)
-        ? artifact
-        : { ...artifact, path: `${projectDir}/${artifact.path}` };
-      await write(rooted);
-    }
+    for (const artifact of batch) await write(artifact);
   }
 
   /** Resolve the running client or fail LOUD (request before boot is a misconfiguration, not a fake). */
@@ -444,13 +526,62 @@ export class EveRuntimeProvider implements EveRuntime {
     return this.client;
   }
 
-  /** Build a 035 `Session` whose per-turn facet is the request facet scoped to the running client. */
-  private toSession(id: string): Session {
-    return {
-      id,
-      durable: true, // Eve sessions survive restarts (honest detail; capabilities report durable).
-      facet: createEveRequestFacet(() => this.requireClient()),
+  private readonly opened = new WeakMap<Session, { handle: EveSession; client: EveClientApi }>();
+
+  /** Read an approved data kind from a caller-bound session. No broad service credential fallback. */
+  applicationData(session: Session, policy: ApplicationDataPolicy, signal?: AbortSignal): ApplicationDataReader {
+    const opened = this.opened.get(session);
+    if (!opened?.handle.owner || !opened.handle.dataItems) throw new Error("Caller-bound session required");
+    return serviceDataReader(opened.handle, policy,
+      () => this.client === opened.client && this.opened.get(session) === opened, signal);
+  }
+
+  private toSession(handle: EveSession): Session {
+    const client = this.requireClient();
+    const check = () => {
+      if (this.requireClient() !== client || !this.opened.has(session)) {
+        throw new Error("Session is no longer open on this runtime.");
+      }
+      return client;
     };
+    const controls = handle.controls;
+    const session: Session = {
+      id: handle.id,
+      durable: true,
+      facet: createEveRequestFacet(check, handle),
+      ...(controls ? { conversation: {
+        ...(controls.behavior && { behavior: controls.behavior }),
+        ...(controls.withdraw && { withdraw: async (id: string) => { check(); await controls.withdraw!(id); } }),
+        send: async (...args) => { check(); return controls.send(...args); },
+        respond: async (...args) => { check(); return controls.respond(...args); },
+        cancel: async (...args) => { check(); return controls.cancel(...args); },
+        ...(controls.attachments && { attachments: {
+          mediaTypes: controls.attachments.mediaTypes,
+          send: async (...args) => { check(); return controls.attachments!.send(...args); },
+        } }),
+        ...(controls.inspect && { inspect: async (signal?: AbortSignal) => {
+          check();
+          const view = await controls.inspect!(signal);
+          check();
+          return view;
+        } }),
+        ...(controls.progress && { progress: async (...args) => {
+          check();
+          const progress = await controls.progress!(...args);
+          check();
+          return progress;
+        } }),
+        ...(controls.recover && { recover: async (id: string, signal?: AbortSignal) => {
+          check();
+          return controls.recover!(id, signal);
+        } }),
+        ...(controls.compact && { compact: async () => { check(); await controls.compact!(); } }),
+        ...(controls.clear && { clear: async () => { check(); await controls.clear!(); } }),
+        ...(controls.prewarm && { prewarm: async () => { check(); await controls.prewarm!(); } }),
+      } } : {}),
+    };
+    this.opened.set(session, { handle, client });
+    return session;
   }
 }
 
@@ -459,6 +590,6 @@ export class EveRuntimeProvider implements EveRuntime {
  * Returns the CONCRETE {@link EveRuntimeProvider} (a superset of the contract `EveRuntime`) so callers
  * also reach the additive {@link EveRuntimeProvider.reloadDirective} (CL-6) — additive, no narrowing.
  */
-export function createEveRuntime(ctx: RuntimeCtx): EveRuntimeProvider {
-  return new EveRuntimeProvider(ctx);
+export function createEveRuntime(ctx: RuntimeCtx, callerAuth?: EveCallerAuth): EveRuntimeProvider {
+  return new EveRuntimeProvider(ctx, callerAuth);
 }

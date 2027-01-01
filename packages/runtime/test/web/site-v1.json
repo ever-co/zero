@@ -1,0 +1,90 @@
+{
+  "site": {
+    "language": "en-GB",
+    "pages": {
+      "/": {
+        "title": "Résumé & \"notes\"",
+        "description": "Today's <garden> guide."
+      },
+      "/articles/:slug": {
+        "title": "Articles",
+        "description": "Reading room"
+      },
+      "/workspace/:team": {
+        "title": "Desk",
+        "description": "Signed-in readers"
+      },
+      "/broken": {
+        "title": "Broken",
+        "description": "Unused"
+      }
+    },
+    "notFound": {
+      "title": "Page not found",
+      "description": "Check the address."
+    },
+    "error": {
+      "title": "Can't load page",
+      "description": "Try again."
+    },
+    "redirects": [
+      {
+        "from": "/old",
+        "to": "/articles/%C3%A9",
+        "status": 307
+      },
+      {
+        "from": "/start",
+        "to": "/",
+        "status": 308
+      }
+    ]
+  },
+  "templates": {
+    "home": "<!doctype html><html lang=\"en-GB\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Résumé &amp; &quot;notes&quot;</title><meta name=\"description\" content=\"Today&#39;s &lt;garden&gt; guide.\"></head><body>{fragment}</body></html>",
+    "article": "<!doctype html><html lang=\"en-GB\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Articles</title><meta name=\"description\" content=\"Reading room\"></head><body>{fragment}</body></html>",
+    "workspace": "<!doctype html><html lang=\"en-GB\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Desk</title><meta name=\"description\" content=\"Signed-in readers\"><meta name=\"robots\" content=\"noindex\"></head><body>{fragment}</body></html>",
+    "missing": "<!doctype html><html lang=\"en-GB\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Page not found</title><meta name=\"description\" content=\"Check the address.\"><meta name=\"robots\" content=\"noindex\"></head><body><main><h1>Page not found</h1><p>Check the address.</p></main></body></html>",
+    "failed": "<!doctype html><html lang=\"en-GB\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><title>Can&#39;t load page</title><meta name=\"description\" content=\"Try again.\"><meta name=\"robots\" content=\"noindex\"></head><body><main><h1>Can&#39;t load page</h1><p>Try again.</p></main></body></html>"
+  },
+  "invalid": [
+    {"from":"/x","to":"//external.example","status":307},
+    {"from":"/x","to":"/workspace/blue","status":308},
+    {"from":"/x","to":"/unknown","status":307},
+    {"from":"/x","to":"/start","status":308},
+    {"from":"/start","to":"/","status":307},
+    {"from":"/workspace/blue","to":"/","status":307},
+    {"from":"/x","to":"/","status":302},
+    {"from":"/x","to":"/articles/%2F","status":307},
+    {"from":"/x","to":"/articles/..","status":307},
+    {"from":"/x","to":"/articles/x?foo","status":308},
+    {"from":"/","to":"/articles/a","status":308},
+    {"from":"//external.example","to":"/","status":307}
+  ],
+  "cases": [
+    {"name":"plain","method":"GET","path":"/","status":200,"media":"text/html","public":true,"frame":"home"},
+    {"name":"nested","method":"GET","path":"/articles/%C3%A9","status":200,"media":"text/html","public":true,"frame":"article"},
+    {"name":"canonical","method":"GET","path":"/articles/%C3%A9","accept":"application/json","status":200,"media":"application/json","public":true},
+    {"name":"outline","method":"GET","path":"/","accept":"text/*;q=0.1, text/markdown","status":200,"media":"text/markdown","public":true},
+    {"name":"head","method":"HEAD","path":"/","accept":"application/json","status":200,"media":"application/json","public":true},
+    {"name":"cookie","method":"GET","path":"/","credential":"cookie","status":200,"media":"text/html","frame":"home"},
+    {"name":"authorization","method":"GET","path":"/","credential":"authorization","accept":"text/markdown","status":200,"media":"text/markdown"},
+    {"name":"guest denied","method":"GET","path":"/workspace/blue","status":403},
+    {"name":"wrong team","method":"GET","path":"/workspace/blue","actor":"red","status":403},
+    {"name":"authorized","method":"GET","path":"/workspace/blue","actor":"blue","status":200,"media":"text/html","frame":"workspace"},
+    {"name":"private head","method":"HEAD","path":"/workspace/blue","actor":"blue","status":200,"media":"text/html"},
+    {"name":"invalid","method":"GET","path":"/articles/%2F","status":400},
+    {"name":"missing","method":"GET","path":"/not-mounted","status":404,"media":"text/html","frame":"missing"},
+    {"name":"method","method":"POST","path":"/workspace/blue","status":405},
+    {"name":"unacceptable","method":"GET","path":"/workspace/blue","accept":"text/csv","status":406},
+    {"name":"invalid layout","method":"GET","path":"/broken","status":500,"media":"text/html","frame":"failed"},
+    {"name":"error head","method":"HEAD","path":"/broken","status":500,"media":"text/html"},
+    {"name":"temporary alias","method":"GET","path":"/old?private=1","status":307,"location":"/articles/%C3%A9"},
+    {"name":"permanent alias","method":"HEAD","path":"/start","status":308,"location":"/"},
+    {"name":"alias mutation","method":"POST","path":"/start","status":405},
+    {"name":"machine not found","method":"GET","path":"/unknown","accept":"application/json","status":404},
+    {"name":"missing head","method":"HEAD","path":"/elsewhere","status":404,"media":"text/html"},
+    {"name":"machine failure","method":"GET","path":"/broken","accept":"application/json","status":500,"media":"application/json"},
+    {"name":"browser refuses html","method":"GET","path":"/broken","accept":"text/html;q=0,*/*","status":500,"media":"application/json"}
+  ]
+}

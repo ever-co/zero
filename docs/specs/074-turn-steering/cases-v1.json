@@ -1,0 +1,53 @@
+{
+  "opening": "List the books.",
+  "edits": [
+    "Only fiction.",
+    "In French.",
+    "Limit to three.",
+    "Show dates."
+  ],
+  "overflow": "Add a fifth change.",
+  "joint": "List the books.\nOnly fiction.\nIn French.\nLimit to three.\nShow dates.",
+  "answer": "Revised selection.",
+  "late": "Obsolete answer.",
+  "limits": [
+    ["A", "\ufeff", 1, false],
+    ["A", "\u0085", 1, false],
+    [
+      "A",
+      "é",
+      4095,
+      true
+    ],
+    [
+      "AB",
+      "é",
+      4095,
+      false
+    ],
+    [
+      "A",
+      "",
+      1,
+      false
+    ],
+    [
+      "A",
+      " ",
+      1,
+      false
+    ],
+    [
+      "A",
+      "x",
+      8190,
+      true
+    ],
+    [
+      "A",
+      "x",
+      8191,
+      false
+    ]
+  ]
+}

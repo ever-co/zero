@@ -14,6 +14,8 @@
  */
 
 import { PolicyResolver } from "./cache/policy.js";
+import type { WebRoutes } from "./web/policy.js";
+import type { DocumentHost } from "./web/routes.js";
 import { invalidate, type InvalidationEvent } from "./cache/invalidate.js";
 import { TwoLayerCache } from "./cache/two-layer.js";
 import { SingleFlight } from "./concurrency/single-flight.js";
@@ -109,6 +111,10 @@ export interface CspHardeningConfig {
 
 /** Runtime-level configuration read from ever.yml at boot (declarative; never executable). */
 export interface RuntimeConfig {
+  /** Closed, ordered route manifest with optional private-document authorization (058). */
+  documents?: DocumentHost;
+  /** Opt exact document paths into negotiated responses with isolated private renders (058). */
+  webRoutes?: WebRoutes;
   /** Per-route cache policy: exact-match-only, TTL, namespace, semantic threshold (§10, FR-022). */
   cachePolicy?: Record<string, unknown>;
   /** Per-tier model selection: small for classify/embed/Tier-2; large for Tier-3 (§12, FR-026). */
@@ -586,7 +592,11 @@ export function createRuntime(providers: ResolvedProviders, config: RuntimeConfi
   const promotion = new PromotionEngine(config.promotion ?? {});
   const recorder = new TrafficRecorder();
 
-  const manifest = new ManifestResolver(config.manifest ?? { version: "0", routes: [] });
+  if (config.documents && (config.webRoutes || config.shadow || config.manifest)) {
+    throw new TypeError("A document application owns its route manifest and request dispatch");
+  }
+  const manifest = config.documents?.table.manifest ??
+    new ManifestResolver(config.manifest ?? { version: "0", routes: [] });
 
   // --- Placement (026 §58.2): the post-gate WHERE-does-cleared-output-run decider, bound around
   //     the project stage. DEFAULT = the server-edge policy (prior behaviour). A consumer can disable
@@ -793,6 +803,7 @@ export function createRuntime(providers: ResolvedProviders, config: RuntimeConfi
     project: makeProject({
       render: providers.render,
       manifest,
+      layoutSchema: resolvedKitSchema,
       // Wire the placement decider + policy around projection (026 §58.2). Default = server-edge.
       placement: placementDecider,
       placementPolicy,
@@ -822,6 +833,8 @@ export function createRuntime(providers: ResolvedProviders, config: RuntimeConfi
     stages,
     telemetry,
     hooks,
+    ...(config.webRoutes ? { webRoutes: { ...config.webRoutes } } : {}),
+    ...(config.documents ? { documents: config.documents } : {}),
     // 030 FR-003: bind the build-state port so a still-building route serves a skeleton on a cache
     // miss (opt-in; absent ⇒ no skeleton path, byte-identical to before). The prebaker/tail's own
     // synthetic build requests (PREBAKE_USER_AGENT) bypass the skeleton so they render the route for

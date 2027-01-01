@@ -121,3 +121,11 @@ spec `027-agentic-primitives`.
 ## License
 
 [Apache-2.0](../../../LICENSE).
+
+## Optional integrations
+
+`listIntegrations(query?)` searches the 135-entry directory by provider name or qualified ID. `listIntegrations(query, { all: true })` includes 17 additional tools and project setup options. The CLI exposes the same choice through `0 integrations list --all`. `resolveIntegration(id)` requires an exact match and returns the installation mode. `integrationEndpoint(id, shop?)` returns the HTTPS endpoint for an MCP connection. A shop is a single DNS label. Catalog reads are offline and grant no network access. See the [integration guide](../../../docs/specs/057-optional-integrations/guide.md).
+
+## Host provider bindings
+
+Use `listHostProviders("sandbox", { host: "typescript" })` for offline discovery and `resolveHostProvider("host/recall/lexical", { host: "rust", local: true })` for an exact match. Each result names a module or crate, an exported symbol, any required Rust feature and the setup obligations. An interface needs an application implementation. Registry setup stays separate. See [choosing a host provider](../../../docs/specs/057-optional-integrations/guide.md#choose-a-host-provider).

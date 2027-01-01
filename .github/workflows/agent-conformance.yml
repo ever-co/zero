@@ -1,0 +1,303 @@
+name: Agent conformance
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "rust/agent/**"
+      - "scripts/verify-host-bindings.mjs"
+      - "packages/plugins/catalog/**"
+      - "apps/cli/src/commands/integrations.ts"
+      - "apps/cli/src/integrations.ts"
+      - "apps/cli/test/integrations.test.ts"
+      - "rust/web/**"
+      - "rust/examples/site-agent/**"
+      - "docs/specs/062-rust-agent/**"
+      - "docs/specs/059-agent-operations/reading-desk*"
+      - "docs/specs/059-agent-operations/conversation-*.json"
+      - "packages/runtime/src/evaluations.ts"
+      - "packages/runtime/src/programs.ts"
+      - "packages/runtime/test/programs*"
+      - "packages/runtime/test/evaluations.test.ts"
+      - "examples/agent-loopback/**"
+      - "examples/portable-app/**"
+      - "docs/specs/058-portable-web/forms*"
+      - "docs/specs/058-portable-web/assets.md"
+      - "packages/plugins/deploy-node/src/**"
+      - "packages/plugins/deploy-vercel/src/*stag*"
+      - "packages/plugins/deploy-vercel/src/static-documents*"
+      - "packages/plugins/deploy-vercel/src/build-output.ts"
+      - "packages/plugins/deploy-cloudflare/src/images*"
+      - "docs/specs/058-portable-web/uploads*"
+      - "packages/plugins/plugin-runtime-eve/**"
+      - "packages/plugins/sandbox-hosted/**"
+      - "packages/plugins/sandbox-e2b/**"
+      - "packages/plugins/sandbox-daytona/**"
+      - "docs/specs/072-sandbox-sessions/**"
+      - "docs/specs/073-session-records/**"
+      - "docs/specs/074-turn-steering/**"
+      - "docs/specs/075-model-context/**"
+      - "packages/core/test/context-window.test.ts"
+      - "packages/core/test/receipt-check.test.ts"
+      - "docs/specs/059-agent-operations/receipt-check-v1.json"
+      - "docs/specs/059-agent-operations/cadence-v1.json"
+      - "docs/specs/059-agent-operations/session-events.md"
+      - "docs/specs/059-agent-operations/application-data.md"
+      - "packages/plugins/runtime-native/**"
+      - "packages/plugins/provider-ai-sdk/**"
+      - "packages/core/src/agent/**"
+      - "docs/specs/063-turn-composition/**"
+      - "docs/specs/064-scoped-recall/**"
+      - "packages/plugins/recall/**"
+      - "packages/plugins/agent-delegation/**"
+      - "packages/plugins/release-controls/**"
+      - "packages/plugins/telemetry/**"
+      - "docs/specs/071-operational-telemetry/**"
+      - "docs/specs/070-release-controls/**"
+      - "docs/specs/066-conversation-channels/**"
+      - "docs/specs/067-conversation-clients/**"
+      - "docs/specs/068-agent-protocols/**"
+      - "packages/plugins/agent-workspace/**"
+      - "docs/specs/069-agent-workspace/**"
+      - "packages/plugins/agent-protocols/**"
+      - "packages/plugins/api-accounts/**"
+      - "packages/plugins/proto-rest/**"
+      - "docs/specs/065-api-connections/**"
+      - "packages/plugins/queue/**"
+      - "packages/plugins/queue-vercel/**"
+      - "docs/specs/061-portable-queues/**"
+      - "packages/plugins/conversation-channel/**"
+      - "packages/core/src/runtime/files.ts"
+      - "packages/plugins/conversation-client/**"
+      - "packages/runtime/src/actions/**"
+      - "docs/specs/058-portable-web/library-site-v1.json"
+      - "packages/runtime/src/web/**"
+      - "packages/plugins/kit-html/**"
+      - "packages/runtime/src/node.ts"
+      - "packages/runtime/package.json"
+      - "packages/runtime/test/web/**"
+      - "packages/core/src/runtime/**"
+      - ".github/workflows/agent-conformance.yml"
+  pull_request:
+    paths:
+      - "rust/agent/**"
+      - "scripts/verify-host-bindings.mjs"
+      - "packages/plugins/catalog/**"
+      - "apps/cli/src/commands/integrations.ts"
+      - "apps/cli/src/integrations.ts"
+      - "apps/cli/test/integrations.test.ts"
+      - "rust/web/**"
+      - "rust/examples/site-agent/**"
+      - "docs/specs/062-rust-agent/**"
+      - "docs/specs/059-agent-operations/reading-desk*"
+      - "docs/specs/059-agent-operations/conversation-*.json"
+      - "packages/runtime/src/evaluations.ts"
+      - "packages/runtime/src/programs.ts"
+      - "packages/runtime/test/programs*"
+      - "packages/runtime/test/evaluations.test.ts"
+      - "examples/agent-loopback/**"
+      - "examples/portable-app/**"
+      - "docs/specs/058-portable-web/forms*"
+      - "docs/specs/058-portable-web/assets.md"
+      - "packages/plugins/deploy-node/src/**"
+      - "packages/plugins/deploy-vercel/src/*stag*"
+      - "packages/plugins/deploy-vercel/src/static-documents*"
+      - "packages/plugins/deploy-vercel/src/build-output.ts"
+      - "packages/plugins/deploy-cloudflare/src/images*"
+      - "docs/specs/058-portable-web/uploads*"
+      - "packages/plugins/plugin-runtime-eve/**"
+      - "packages/plugins/sandbox-hosted/**"
+      - "packages/plugins/sandbox-e2b/**"
+      - "packages/plugins/sandbox-daytona/**"
+      - "docs/specs/072-sandbox-sessions/**"
+      - "docs/specs/073-session-records/**"
+      - "docs/specs/074-turn-steering/**"
+      - "docs/specs/075-model-context/**"
+      - "packages/core/test/context-window.test.ts"
+      - "packages/core/test/receipt-check.test.ts"
+      - "docs/specs/059-agent-operations/receipt-check-v1.json"
+      - "docs/specs/059-agent-operations/cadence-v1.json"
+      - "docs/specs/059-agent-operations/session-events.md"
+      - "docs/specs/059-agent-operations/application-data.md"
+      - "packages/plugins/runtime-native/**"
+      - "packages/plugins/provider-ai-sdk/**"
+      - "packages/core/src/agent/**"
+      - "docs/specs/063-turn-composition/**"
+      - "docs/specs/064-scoped-recall/**"
+      - "packages/plugins/recall/**"
+      - "packages/plugins/agent-delegation/**"
+      - "packages/plugins/release-controls/**"
+      - "packages/plugins/telemetry/**"
+      - "docs/specs/071-operational-telemetry/**"
+      - "docs/specs/070-release-controls/**"
+      - "docs/specs/066-conversation-channels/**"
+      - "docs/specs/067-conversation-clients/**"
+      - "docs/specs/068-agent-protocols/**"
+      - "packages/plugins/agent-workspace/**"
+      - "docs/specs/069-agent-workspace/**"
+      - "packages/plugins/agent-protocols/**"
+      - "packages/plugins/api-accounts/**"
+      - "packages/plugins/proto-rest/**"
+      - "docs/specs/065-api-connections/**"
+      - "packages/plugins/queue/**"
+      - "packages/plugins/queue-vercel/**"
+      - "docs/specs/061-portable-queues/**"
+      - "packages/plugins/conversation-channel/**"
+      - "packages/core/src/runtime/files.ts"
+      - "packages/plugins/conversation-client/**"
+      - "packages/runtime/src/actions/**"
+      - "docs/specs/058-portable-web/library-site-v1.json"
+      - "packages/runtime/src/web/**"
+      - "packages/plugins/kit-html/**"
+      - "packages/runtime/src/node.ts"
+      - "packages/runtime/package.json"
+      - "packages/runtime/test/web/**"
+      - "packages/core/src/runtime/**"
+      - ".github/workflows/agent-conformance.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  sessions:
+    runs-on: ubuntu-latest
+    env:
+      EVER_TEST_CONFIG_DIR: ""
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - name: Check both Rust session stores
+        working-directory: rust/agent
+        run: |
+          cargo +stable fmt --check
+          cargo +stable clippy --locked --all-targets --all-features -- -D warnings
+          cargo +stable test --locked --no-default-features
+          cargo +stable test --locked --all-features
+          cargo +stable run --locked --example offline
+          cargo +stable run --locked --features recall --example preference
+          cargo +stable test --locked --features catalog --test mounts --test programs
+          cargo +stable test --locked --features session-data --test session_data
+          cargo +stable run --locked --features catalog --example catalog
+      - name: Exercise public and private Rust routes
+        working-directory: rust/examples/site-agent
+        run: |
+          cargo +stable fmt --check
+          cargo +stable clippy --locked --all-targets -- -D warnings
+          cargo +stable test --locked
+          cargo +stable run --locked -- export
+          cargo +stable run --locked -- files > "$RUNNER_TEMP/reading-desk.json"
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.1
+          cache: pnpm
+      - name: Check both TypeScript session stores
+        run: |
+          pnpm --filter '@ever-zero-example/agent-loopback...' --filter '@ever-zero-example/portable-app...' --filter '@ever-zero/plugin-conversation-channel...' --filter '@ever-zero/plugin-queue-vercel...' --filter '@ever-zero/plugin-api-accounts...' --filter '@ever-zero/plugin-agent-delegation...' --filter '@ever-zero/plugin-recall...' --filter '@ever-zero/plugin-agent-workspace...' --filter '@ever-zero/plugin-sandbox-e2b...' --filter '@ever-zero/plugin-sandbox-daytona...' --filter '@ever-zero/deploy-node...' --filter '@ever-zero/deploy-vercel...' --filter '@ever-zero/deploy-cloudflare...' --filter '@ever-zero/provider-ai-sdk...' --filter '@ever-zero/kit-html...' --filter '@ever-zero/catalog...' --filter ever-zero-cli --filter ever-zero-monorepo install --frozen-lockfile
+          cargo +stable doc --locked --all-features --no-deps --manifest-path rust/agent/Cargo.toml
+          cargo +stable doc --locked --all-features --no-deps --manifest-path rust/web/Cargo.toml
+          node scripts/verify-host-bindings.mjs
+          pnpm --filter ever-zero-cli exec vitest run test/integrations.test.ts
+          pnpm --filter '@ever-zero/plugin-sandbox-e2b...' --filter '@ever-zero/plugin-sandbox-daytona...' build
+          pnpm --filter '@ever-zero-example/agent-loopback^...' build
+          pnpm --filter @ever-zero/runtime-native build
+          pnpm --filter @ever-zero/runtime-native typecheck
+          pnpm --filter @ever-zero/plugin-runtime-eve build
+          pnpm --filter @ever-zero/sandbox-hosted --filter @ever-zero/plugin-sandbox-e2b --filter @ever-zero/plugin-runtime-eve --filter @ever-zero/plugin-sandbox-daytona typecheck
+          node --input-type=module -e "await import('./packages/plugins/sandbox-e2b/dist/sessions.js')"
+          pnpm --filter @ever-zero/sandbox-hosted test
+          pnpm --filter @ever-zero/plugin-sandbox-e2b exec vitest run test/provider.test.ts test/sessions.test.ts
+          pnpm --filter @ever-zero/plugin-sandbox-daytona exec vitest run test/provider.test.ts test/sessions.test.ts
+          pnpm --filter @ever-zero/plugin-runtime-eve exec vitest run test/sandbox.test.ts test/sessions.test.ts test/embedded.test.ts test/transport.test.ts test/progress.test.ts test/hooks.test.ts test/memory.test.ts test/evals.test.ts test/slack.test.ts test/programs.test.ts
+          pnpm --filter @ever-zero-example/agent-loopback typecheck
+          pnpm --filter '@ever-zero-example/portable-app^...' build
+          pnpm --filter @ever-zero/runtime exec vitest run test/evaluations.test.ts test/action-form.test.ts test/uploads.test.ts
+          cargo +stable test --locked --manifest-path rust/web/Cargo.toml --features conversation --test forms --test uploads --test conversation
+          cargo +stable test --locked --manifest-path rust/web/Cargo.toml --features progress-card --lib --test conversation
+          pnpm --filter @ever-zero-example/portable-app smoke
+          pnpm --filter @ever-zero/core exec vitest run test/context-window.test.ts test/receipt-check.test.ts test/application-data.test.ts
+          pnpm --filter @ever-zero/runtime-native test
+          cargo +stable test --locked --manifest-path rust/agent/Cargo.toml --features schedules --test schedules
+          cargo +stable test --locked --manifest-path rust/agent/Cargo.toml --features sqlite-schedules --test schedules -- --include-ignored
+          pnpm --filter @ever-zero/plugin-agent-protocols typecheck
+          pnpm --filter @ever-zero/plugin-agent-protocols test
+          pnpm --filter @ever-zero/plugin-agent-protocols build
+          cargo +stable test --locked --manifest-path rust/agent/Cargo.toml --features editor --test editor
+          node --import tsx packages/plugins/agent-protocols/test/editor-interop.mjs
+          pnpm --filter '@ever-zero/plugin-api-accounts...' build
+          pnpm --filter @ever-zero/proto-rest test
+          pnpm --filter @ever-zero/plugin-api-accounts typecheck
+          pnpm --filter @ever-zero/plugin-api-accounts test
+          cargo +stable test --locked --manifest-path rust/agent/Cargo.toml --features subscriptions --test subscriptions
+          cargo +stable test --locked --all-features --manifest-path rust/agent/Cargo.toml --test subscriptions -- --include-ignored
+          cargo +stable test --locked --all-features --manifest-path rust/web/Cargo.toml --test changes -- --ignored
+          pnpm --filter '@ever-zero/provider-ai-sdk...' build
+          pnpm --filter @ever-zero/provider-ai-sdk exec vitest run test/step-policy.test.ts test/chat-protocol.test.ts test/no-vendor-leak.test.ts test/page-planner.test.ts
+          pnpm --filter @ever-zero/queue build
+          pnpm --filter @ever-zero/plugin-queue-vercel build
+          pnpm --filter @ever-zero/queue typecheck
+          pnpm --filter @ever-zero/queue test
+          pnpm --filter @ever-zero/plugin-queue-vercel typecheck
+          pnpm --filter @ever-zero/plugin-queue-vercel test
+          cargo +stable test --locked --manifest-path rust/agent/Cargo.toml --features queues --test queues
+          cargo +stable test --locked --manifest-path rust/agent/Cargo.toml --features sqlite-queues --test queues -- --include-ignored
+          pnpm --filter @ever-zero/plugin-agent-delegation build
+          pnpm --filter @ever-zero/plugin-agent-delegation typecheck
+          pnpm --filter @ever-zero/plugin-agent-delegation test
+          pnpm --filter @ever-zero/plugin-release-controls typecheck
+          pnpm --filter @ever-zero/plugin-release-controls test
+          pnpm --filter @ever-zero/plugin-telemetry typecheck
+          pnpm --filter @ever-zero/plugin-telemetry test
+          pnpm --filter @ever-zero/plugin-recall build
+          pnpm --filter @ever-zero/plugin-recall typecheck
+          pnpm --filter @ever-zero/plugin-recall test
+          pnpm --filter @ever-zero/plugin-agent-workspace build
+          pnpm --filter @ever-zero/plugin-agent-workspace typecheck
+          pnpm --filter @ever-zero/plugin-agent-workspace test
+          cargo +stable test --locked --all-features --manifest-path rust/agent/Cargo.toml --test workspace -- --ignored
+          cargo +stable test --locked --all-features --manifest-path rust/agent/Cargo.toml --test tasks -- --ignored
+          cargo +stable test --locked --all-features --manifest-path rust/agent/Cargo.toml --test sandboxes --test records --test selection -- --ignored
+          cargo +stable test --locked --all-features --manifest-path rust/agent/Cargo.toml --test shared_sessions -- --include-ignored
+          cargo +stable test --locked --all-features --manifest-path rust/agent/Cargo.toml --test events -- --include-ignored
+          pnpm --filter @ever-zero/plugin-conversation-channel build
+          pnpm --filter @ever-zero/plugin-conversation-channel typecheck
+          pnpm --filter @ever-zero/plugin-conversation-channel test
+          cargo +stable test --locked --manifest-path rust/web/Cargo.toml --features notices --test notices
+          cargo +stable test --locked --all-features --manifest-path rust/web/Cargo.toml --test notices -- --include-ignored
+          pnpm --filter @ever-zero/plugin-conversation-client typecheck
+          pnpm --filter @ever-zero/plugin-conversation-client test
+          cargo +stable test --locked --manifest-path rust/examples/site-agent/Cargo.toml browser_transport_replays_against_rust -- --ignored
+          pnpm --filter @ever-zero-example/agent-loopback exec tsx src/export.ts "$RUNNER_TEMP/reading-desk.json"
+      - name: Bundle and mount five private clients in Chromium
+        timeout-minutes: 10
+        run: |
+          pnpm --filter @ever-zero/plugin-conversation-client exec playwright install --with-deps chromium --only-shell
+          pnpm --filter @ever-zero/plugin-conversation-client run test:browser
+          pnpm --filter @ever-zero/plugin-conversation-client exec tsx test/browser/sections.mjs
+          cargo +stable test --locked --all-features --manifest-path rust/web/Cargo.toml --test http_stream -- --include-ignored
+          pnpm --filter @ever-zero/plugin-conversation-client exec node test/browser/embedded.mjs
+          pnpm --filter @ever-zero/plugin-conversation-client exec node test/browser/assets.mjs
+          pnpm --filter @ever-zero/runtime exec vitest run test/programs.test.ts test/web/node.test.ts test/web/rendered.test.ts test/web/discovery.test.ts test/web/assets.test.ts test/web/grounded.test.ts
+          cargo +stable test --locked --manifest-path rust/web/Cargo.toml --features page --test assets
+          pnpm --filter '@ever-zero/deploy-node...' --filter '@ever-zero/deploy-vercel...' --filter '@ever-zero/deploy-cloudflare...' build
+          pnpm --filter @ever-zero/deploy-node exec vitest run src/bake.test.ts
+          node --import tsx packages/plugins/conversation-client/test/browser/stream-http.mjs --packaged
+          pnpm --filter @ever-zero/deploy-vercel --filter @ever-zero/deploy-node exec vitest run src/asset-staging.test.ts src/static-documents.test.ts
+          pnpm --filter @ever-zero/deploy-cloudflare exec vitest run src/images.test.ts
+          cargo +stable test --locked --manifest-path rust/web/Cargo.toml --test rendered
+          cargo +stable test --locked --manifest-path rust/examples/site-agent/Cargo.toml chromium_private_forms -- --ignored
+      - name: Check the same application on native and service sessions
+        timeout-minutes: 10
+        run: |
+          pnpm --filter '@ever-zero/kit-html...' build
+          export EVER_ZERO_TEST_RUST_PEER=1
+          export EVER_ZERO_TEST_PAGE_LAYOUT="$RUNNER_TEMP/approved-layout.json"
+          pnpm --filter @ever-zero-example/agent-loopback start --save-layout "$EVER_ZERO_TEST_PAGE_LAYOUT"
+          cargo +stable test --locked --manifest-path rust/web/Cargo.toml --features planning --test grounded -- --include-ignored
+          pnpm --filter @ever-zero-example/agent-loopback run test:eval
+      - name: Restart the isolated program worker during a question
+        timeout-minutes: 8
+        run: pnpm --filter @ever-zero-example/agent-loopback run test:program

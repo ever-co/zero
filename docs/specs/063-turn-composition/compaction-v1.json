@@ -1,0 +1,30 @@
+{
+  "keep": 2,
+  "steps": [
+    {"session":"trim","op":"open","expect":"opened","calls":0},
+    {"session":"trim","op":"compact","expect":"compacted","calls":0},
+    {"session":"trim","op":"send","message":"old","key":"one","receipt":"first","expect":"completed","text":"Echo: old","calls":1},
+    {"session":"trim","op":"send","message":"fail","key":"two","receipt":"failure","expect":"failed","calls":2},
+    {"session":"trim","op":"send","message":"today","key":"three","receipt":"latest","expect":"completed","text":"Echo: today","calls":3},
+    {"session":"trim","op":"compact","actor":"otherPrincipal","expect":"unavailable","calls":3},
+    {"session":"trim","op":"inspect","turns":3,"cursor":3,"expect":"inspected","calls":3},
+    {"session":"trim","op":"compact","expect":"compacted","calls":3},
+    {"session":"trim","op":"compact","expect":"compacted","calls":3},
+    {"session":"trim","op":"inspect","turns":2,"cursor":3,"expect":"inspected","calls":3},
+    {"session":"trim","op":"recover","receipt":"first","expect":"missing","calls":3},
+    {"session":"trim","op":"send","message":"old","key":"one","expect":"conflict","calls":3},
+    {"session":"trim","op":"send","message":"fail","key":"two","receipt":"failure","expect":"failed","calls":3},
+    {"session":"trim","op":"send","message":"today","key":"three","receipt":"latest","expect":"completed","text":"Echo: today","calls":3},
+    {"session":"trim","op":"recover","receipt":"latest","expect":"completed","text":"Echo: today","calls":3},
+    {"session":"trim","op":"send","message":"next","key":"four","receipt":"fourth","expect":"completed","text":"Echo: next","calls":4},
+    {"session":"trim","op":"inspect","turns":3,"cursor":4,"expect":"inspected","calls":4},
+    {"session":"trim","op":"compact","expect":"compacted","calls":4},
+    {"session":"trim","op":"send","message":"fail","key":"two","expect":"conflict","calls":4},
+    {"session":"trim","op":"inspect","turns":2,"cursor":4,"expect":"inspected","calls":4},
+    {"session":"trim","op":"clear","expect":"cleared","calls":4},
+    {"session":"trim","op":"inspect","turns":0,"cursor":4,"expect":"inspected","calls":4},
+    {"session":"trim","op":"recover","receipt":"latest","expect":"missing","calls":4},
+    {"session":"trim","op":"close","expect":"closed","calls":4},
+    {"session":"trim","op":"compact","expect":"unavailable","calls":4}
+  ]
+}

@@ -53,6 +53,8 @@ agent:
 
 ## Develop
 
+The adapter uses the shared AI SDK 7 provider. Model credentials and routing remain specific to this plugin.
+
 ```bash
 pnpm build       # tsc -p tsconfig.json → dist/
 pnpm typecheck   # tsc --noEmit

@@ -1,11 +1,11 @@
 /**
- * output.test.ts — `outputSpecFor` drives the REAL `ai@6` `Output.object`, so it must accept a
+ * output.test.ts — `outputSpecFor` drives the REAL `ai@7` `Output.object`, so it must accept a
  * VALIDATE-ONLY Standard Schema (the vendor-free core alias the kit/console hand it) without the
  * SDK throwing on a missing JSON-Schema converter.
  *
  * REGRESSION (the hosted-console "agent only echoes / errors" bug): the console threads a permissive
  * `DEFAULT_KIT_OUTPUT_SCHEMA` whose `~standard` carries ONLY `{ version, vendor: "ever-cli", validate }`
- * — no `~standard.jsonSchema`. On the ONLINE path `Output.object({ schema })` → AI SDK v6 `asSchema`
+ * — no `~standard.jsonSchema`. On the ONLINE path `Output.object({ schema })` → AI SDK v7 `asSchema`
  * routes a non-Zod `~standard` schema through `standardSchema()`, whose lazy `get jsonSchema` evaluates
  * `schema["~standard"].jsonSchema.input(...)` → reads `.input` on `undefined` →
  * "Cannot read properties of undefined (reading 'input')". `outputSpecFor` now BRIDGES such a schema

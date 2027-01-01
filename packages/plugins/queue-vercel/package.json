@@ -1,0 +1,73 @@
+{
+  "name": "@ever-zero/plugin-queue-vercel",
+  "author": "Ever Co. LTD",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ever-co/zero.git",
+    "directory": "packages/plugins/queue-vercel"
+  },
+  "version": "0.1.0",
+  "description": "Optional polling adapter for managed Vercel Queues and the portable Ever Zero job contract (061).",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./schedules": {
+      "types": "./dist/schedules.d.ts",
+      "import": "./dist/schedules.js",
+      "default": "./dist/schedules.js"
+    }
+  },
+  "engines": {
+    "node": ">=26.15.1"
+  },
+  "files": [
+    "dist",
+    "src"
+  ],
+  "scripts": {
+    "prepack": "node ../../../scripts/pack-notices.mjs",
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ever-zero/queue": "workspace:*",
+    "@vercel/queue": "^0.12.1"
+  },
+  "peerDependencies": {
+    "@vercel/schedules": "^0.1.0"
+  },
+  "peerDependenciesMeta": {
+    "@vercel/schedules": { "optional": true }
+  },
+  "devDependencies": {
+    "@vercel/schedules": "0.1.0",
+    "@types/node": "^26.6.12",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "publishConfig": {
+    "access": "restricted"
+  },
+  "ever": {
+    "name": "@ever-zero/plugin-queue-vercel",
+    "provides": [],
+    "needs": {
+      "network": [
+        "*.vercel-queue.com",
+        "vercel-schedules.com"
+      ],
+      "secrets": [
+        "VERCEL_OIDC_TOKEN"
+      ],
+      "filesystem": []
+    }
+  }
+}

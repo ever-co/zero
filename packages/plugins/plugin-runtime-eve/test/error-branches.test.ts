@@ -6,8 +6,7 @@
  * `eve`, no network, no model. Each asserts the typed wrap / honest fail / safe degradation:
  *
  *   request-facet (U5):
- *     - a terminal event with NO recognizable plan → `planOf` degrades to a minimal empty `fragment`
- *       (still a typed plan; the `final` contract holds), reading neither `data.plan` nor `.output.plan`;
+ *     - a malformed terminal result is rejected before the final delta;
  *     - a stream that ends with NO terminal event → `generate()` throws a typed "no terminal result"
  *       error (the §75.3 honest-fail; never a fabricated final), AND `stream()` emits no `final`;
  *     - an abort that fires MID-stream (not pre-aborted) → the stream stops with NO final (C1).
@@ -45,18 +44,13 @@ async function collect(stream: AsyncIterable<Delta>): Promise<Delta[]> {
 // ---------------------------------------------------------------------------
 
 describe("request-facet — planOf degradation + honest no-terminal fail (U5)", () => {
-  it("a terminal event with NO recognizable plan degrades to a minimal empty fragment", async () => {
-    // `result` carries neither `data.plan` nor `data.output.plan` that is a valid PlanNode (its `plan`
-    // is a string, not an object with `type`+`props`), so `planOf` falls through to the empty fragment.
+  it("a malformed terminal plan cannot become a successful page", async () => {
     const events: readonly EveEvent[] = [
       { type: "result", data: { plan: "not-a-plan-node", output: { plan: 42 } } },
     ];
     const client = createFakeEveClient({ events });
     const facet = createEveRequestFacet(() => client);
-    const out = await facet.generate({ intent: "x" });
-    expect(out.plan.type).toBe("fragment");
-    expect(out.plan.props).toEqual({});
-    expect(out.plan.children).toEqual([]);
+    await expect(facet.generate({ intent: "x" })).rejects.toThrow("invalid structured plan");
   });
 
   it("reads data.output.plan when the top-level data.plan is absent (the wrapped-result branch)", async () => {

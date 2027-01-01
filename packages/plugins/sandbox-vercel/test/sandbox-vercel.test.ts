@@ -136,7 +136,7 @@ describe("the ServerSandbox seam — backend + GatePass-only + provisioned run",
       token: "tok_fake",
       teamId: "team_fake",
       projectId: "proj_fake",
-      runtime: "node24",
+      runtime: "node26",
     });
     // The cleared artifact's command ran with the per-command timeout.
     expect(calls.ran).toEqual([{ command: "node", args: ["build.js"], timeoutMs: 5000 }]);

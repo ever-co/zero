@@ -17,6 +17,14 @@ License: **Apache-2.0** — the whole framework, including the `@ever-zero/plugi
 
 ---
 
+## Sites, applications and agents
+
+Start with [document routes and static export](docs/specs/058-portable-web/documents.md). Keep private mutations behind [server actions](docs/specs/058-portable-web/actions.md) and connect a [conversation](docs/specs/059-agent-operations/application.md) to an authorized session. The [integration catalog](docs/specs/057-optional-integrations/guide.md) is available offline with `0 integrations list`. Run the [TypeScript trail guide](examples/portable-app/) or the [Rust reading desk](rust/examples/site-agent/) to try an offline application. Both examples combine public documents and private conversations. Run the [local agent example](examples/agent-loopback/) to try an authenticated service turn without cloud credentials.
+
+TypeScript and [Rust](rust/web/) serve public and private documents, export HTML, JSON and Markdown, and share request, route, action admission, stream and rendering fixtures. Both hosts can [arrange approved sections](docs/specs/058-portable-web/grounded-pages.md) with a saved layout or an optional model. Rust supports a bounded set of 14 components. The TypeScript host also runs the plugin system. The [Rust agent crate](rust/agent/) runs local conversations with memory or SQLite. Both languages exercise the same [agent scenarios](docs/specs/062-rust-agent/conversation-v1.json). Use [durable actions](docs/specs/059-agent-operations/durable-ledger.md) and [queues](docs/specs/061-portable-queues/spec.md) when work must survive a restart. Use the [capability table](docs/specs/056-portable-agent-runtime/delivery.md) to choose a host and the [roadmap](docs/specs/056-portable-agent-runtime/plan.md) to check upcoming work.
+
+Run `0 integrations providers` to see the available TypeScript and Rust bindings. For example, `0 integrations plan host/events/registration --host rust` identifies the crate, feature and method for a [shared event registration](docs/specs/065-api-connections/registrations.md). A worker can also [send an approved follow-up](docs/specs/066-conversation-channels/notices.md) and let a worker in the other language recognize its receipt.
+
 ## 💡 The thesis
 
 A traditional web framework asks you to *author the response*: you write components, routes,
@@ -49,7 +57,7 @@ selected by token in `ever.yml` — swap it, never fork the core (Constitution P
 
 | Seam | Interface (token) | Default provider |
 |------|-------------------|------------------|
-| Agent | `AgentProviderRef` | AI SDK v6 + AI Gateway (hosted-first) |
+| Agent | `AgentProviderRef` | AI SDK 7 + AI Gateway (hosted-first) |
 | Grounding | `GroundingProviderRef` | retrieval over the data repo |
 | Decode (optional) | `DecodeBackendRef` | constrained-decoding backend |
 | Render engine (UI IR) | `RenderEngineRef` | `@ever-zero/kit-html` (json-render-style IR) |
@@ -88,7 +96,7 @@ exercise the real packages end-to-end. The tables below highlight the core famil
 
 | Package | Purpose |
 |---------|---------|
-| [`@ever-zero/provider-ai-sdk`](packages/plugins/provider-ai-sdk/) | Default `AgentProvider`, backed by the Vercel AI SDK v6 (+ AI Gateway, hosted-first). The model is one config field of the Agent, never the contract. |
+| [`@ever-zero/provider-ai-sdk`](packages/plugins/provider-ai-sdk/) | Default `AgentProvider`, backed by the Vercel AI SDK 7 (+ AI Gateway, hosted-first). The model is one config field of the Agent, never the contract. |
 | [`@ever-zero/kit-html`](packages/plugins/kit-html/) | The default render kit: a json-render-style IR + Zod catalog, the inert-HTML renderer (Solid-island hook points, no iframes), the pre-compile **policy gate** (banned patterns, allowlists, budgets, SRI), and the site/app/mobile lowering seam. |
 | [`@ever-zero/git-github`](packages/plugins/git-github/) | `GitProvider` for GitHub: isomorphic-git (data plane) + Octokit (capability-flagged control plane); plus a read-only GitHub `DataSource`. Facts only. |
 | [`@ever-zero/git-gitlab`](packages/plugins/git-gitlab/) | `GitProvider` for GitLab: isomorphic-git + Gitbeaker (MR-as-PR). The swap-proof second provider. |
@@ -113,7 +121,7 @@ The table above highlights the core families; `packages/plugins/` ships **more**
 - **Deploy targets** — beyond `deploy-node`/`deploy-vercel`/`deploy-cloudflare`: `deploy-aws`, `deploy-azure`, `deploy-digitalocean`, `deploy-kubernetes`, `deploy-container`.
 - **Client execution tier** — `client-detect`, `client-sandbox-quickjs`, `client-sandbox-ses` (the governed client boundary of spec 026).
 - **Render engines** — `render-react`, `render-mobile` (the `RenderEngineRef` seam beside `kit-html`).
-- **Runners & sandboxes** — `runner-rivet`, `runner-temporal` (durable execution, spec 055) and `sandbox-agentos`, `sandbox-vercel` (spec 054).
+- **Runners & sandboxes** — `runner-rivet`, `runner-temporal`, `runner-workflow` (durable execution, spec 055) and `sandbox-agentos`, `sandbox-vercel`, `sandbox-e2b`, `sandbox-daytona` (spec 054).
 - **Secrets providers** — `provider-secrets-ever`, `provider-secrets-ever-one` (Ever One's hosted store), `provider-secrets-doppler`, `provider-secrets-github` (secrets-by-name resolution).
 - **Grounding, logs, traffic & compliance** — `grounding-data-repo`, `logs`, `traffic-prerender`, `shadow`, `compliance-sec`, `runtime-native`.
 - **Opt-in guest runtimes** — `plugin-runtime-eve`, `plugin-runtime-flue`, `plugin-opengap` (never a default; each an opt-in integration behind `AgentRuntimeRef`).
@@ -272,7 +280,7 @@ set (force either way with `EVER_AGENT_OFFLINE`).
 
 ## 🚀 Quickstart
 
-Requires **Node 24+** and **pnpm 9** (see `package.json` `engines` / `packageManager`).
+Requires **Node 26.15.1 or later** and **pnpm 9.15.0** (see `package.json` `engines` / `packageManager`).
 The monorepo is orchestrated by **Turborepo** (`turbo.json`) — every root script below is a
 `turbo run` pipeline with `^build` dependency ordering and caching.
 

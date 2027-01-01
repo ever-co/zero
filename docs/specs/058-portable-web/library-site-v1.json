@@ -1,0 +1,28 @@
+{
+  "language": "en",
+  "pages": {
+    "/": {
+      "title": "Central Library",
+      "description": "Plan a visit to the reading room and garden."
+    },
+    "/desk": {
+      "title": "Reading desk",
+      "description": "Review your private questions and answers."
+    }
+  },
+  "notFound": {
+    "title": "Page not found",
+    "description": "Check the address and try again."
+  },
+  "error": {
+    "title": "Library temporarily unavailable",
+    "description": "Please try again in a few minutes."
+  },
+  "redirects": [
+    {
+      "from": "/library",
+      "to": "/",
+      "status": 308
+    }
+  ]
+}

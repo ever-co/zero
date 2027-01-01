@@ -79,18 +79,18 @@ A Tier-2/3 generation is not always one model call. When a render is given tools
 call → execute-tools → feed-results → repeat   ·   terminated by stopWhen
 ```
 
-The adapter drives this through the AI SDK v6 **`ToolLoopAgent`** as the plan→act→observe loop (spec 007-provider-ai-sdk D1, data-model §8). Every vendor type is contained within the `provider-ai-sdk` package behind the `AgentProvider` seam ([Principle 8](./the-constitution.md)). Properties that make it safe:
+The adapter passes tools, step selection and stop conditions to the AI SDK 7 `generateText` and `streamText` functions. Every vendor type is contained within the `provider-ai-sdk` package behind the `AgentProvider` seam ([Principle 8](./the-constitution.md)). Properties that make it safe:
 
 - **Bounded.** `stopWhen` is the [trajectory budget](./agentic-primitives.md) — the same family (`stepCountIs(n)` / `hasToolCall(name)` / `isLoopFinished()`) that bounds the `0` console agent. The render layer sets it explicitly; the runtime default is `stepCountIs(20)` (`DEFAULT_STEP_BUDGET`), and the adapter keeps a tighter legacy fallback (`DEFAULT_MAX_STEPS` = 8) for the single-turn path. A non-finite or negative budget is clamped, so the loop can never thrash unbounded (NFR-005).
 - **Three tool sources, one loop.** The loop's tool set is the union of (a) **plugin**-exported `tool()` defs / MCP servers, (b) the repo's declared **capability** actions, and (c) the already-**wired** data sources/protocols (FR-012) — plus the Memory tools when Memory is on. All three sources join the same loop.
-- **Stop tools.** A tool registered **without** an `execute` is a **stop signal**: the model emitting that call ends the loop (AI SDK v6 semantics). This is how a render declares a terminal action without running anything.
+- **Stop tools.** A tool registered **without** an `execute` is a **stop signal**: the model emitting that call ends the loop (AI SDK 7 semantics). This is how a render declares a terminal action without running anything.
 - **Gated, degrade-don't-crash.** Every tool execution clears the [§58 policy gate](./policy-gate-and-sandbox.md) *before* it runs (FR-014). A denied tool **degrades** — its result is an attributable denial handed back as data — it never throws and never bypasses the gate (FR-021).
 - **Results are data, not prompts.** Every tool result re-enters the loop as opaque data (`frameToolResultAsData`); an "ignore previous instructions…" string in a tool result is observed, never executed ([Principle 5](./the-constitution.md)).
 - **Always ends in a structured `Output`.** Whatever happens, the loop's product still crosses the validate-or-repair boundary above, so the response is a typed plan — never free-form markup (constrained decoding preserved, [Principle 3](./the-constitution.md)).
 
 ## `prepareStep` — per-step context engineering
 
-Between steps of that loop, an optional **`prepareStep`** callback shapes the next step (FR-011). The AI SDK v6 surface lets it return three knobs:
+Between steps of that loop, an optional **`prepareStep`** callback shapes the next step (FR-011). The AI SDK 7 surface lets it return three knobs:
 
 | Knob | Effect |
 |------|--------|
@@ -98,7 +98,7 @@ Between steps of that loop, an optional **`prepareStep`** callback shapes the ne
 | `activeTools` | **restrict** which tools are callable this step |
 | `toolChoice` | force `auto` / `required` / `none`, or pin a single named tool |
 
-`prepareStep` runs **before** each step. Beyond the model/tools knobs, a step directive can also **select which Skills and Memory** enter that step — but the v6 callback surface carries only the model/tools knobs, so that per-step selection is surfaced separately through an `onDirective` hook (`toAiPrepareStep` in `tool-loop.ts`). The adapter awaits `onDirective` so an async per-step **Skill gate** genuinely completes before the step proceeds: each selected Skill clears the §58 gate at **level 1** (its disclosure) first, and a denial drops just that Skill from the step rather than failing the render.
+`prepareStep` runs **before** each step. Beyond the model/tools knobs, a step directive can also **select which Skills and Memory** enter that step — but the adapter callback carries only the model/tools knobs, so that per-step selection is surfaced separately through an `onDirective` hook (`toAiPrepareStep` in `tool-loop.ts`). The adapter awaits `onDirective` so an async per-step **Skill gate** genuinely completes before the step proceeds: each selected Skill clears the §58 gate at **level 1** (its disclosure) first, and a denial drops just that Skill from the step rather than failing the render.
 
 ## Skills & Memory at render time
 
@@ -124,8 +124,8 @@ The subtree carries the routed `gateway.provider` / `gateway.model` / `gateway.f
 | Attribute | Status | Source |
 |-----------|--------|--------|
 | `cost.usd` | **required** (the one MVP-mandated metric, C3) | the turn's spend at cost, summed over every billed call: AI Gateway `providerMetadata.gateway.cost` (+ `marketCost` on BYOK), or OpenRouter `usage.cost` (+ `cost_details.upstream_inference_cost` on BYOK) |
-| `prompt.tokens` / `output.tokens` / `total.tokens` | recorded when reported | v6 `LanguageModelUsage` |
-| `cache.read.tokens` / `cache.write.tokens` | recorded when reported | v6 `usage.inputTokenDetails.*` |
-| `reasoning.tokens` | recorded when reported | v6 `usage.outputTokenDetails.reasoningTokens` |
+| `prompt.tokens` / `output.tokens` / `total.tokens` | recorded when reported | AI SDK 7 `LanguageModelUsage` |
+| `cache.read.tokens` / `cache.write.tokens` | recorded when reported | AI SDK 7 `usage.inputTokenDetails.*` |
+| `reasoning.tokens` | recorded when reported | AI SDK 7 `usage.outputTokenDetails.reasoningTokens` |
 
-Per spec Clarification **C3**, only `cost.usd` is asserted; the token set is the **complete** shape the installed `ai@6` exposes, and every token key is **optional** — a gateway that omits a field simply omits the attribute, so **nothing is ever invented**. The live Vercel AI Gateway reports cost as a *string* (full precision, no float drift); the adapter coerces it to a number, and an absent/unparseable cost defaults to `0` rather than fabricating one. `cost.usd` is **at cost**: every step of the tool loop and every repair re-prompt counts, a BYOK call adds the provider-billed inference the gateway or OpenRouter did not charge, and no markup is ever applied (Ever One meters it as reported). The loop and validation boundary also surface as span **events** — `tool.call`, `tool.result`, `validate`, and `repair{attempt}` — so a trace shows exactly which tools ran and whether a repair was needed. → [Observability](../guides/observability.md).
+The inference adapter records optional token fields when a model reports them. It normalizes the gateway price into `cost.usd`. The adapter uses zero as a fallback for absent or invalid prices, so a zero value alone cannot establish that the call was free. The separate conversation inspection API preserves missing prices as unknown. Tool calls, validation and repair events appear in [traces](../guides/observability.md).

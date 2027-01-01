@@ -26,6 +26,8 @@ operate -> the platform -> the full design**. Read top-to-bottom, or jump to wha
 
 ### 1. Start here (use it)
 
+- [A public site with a private agent](./guides/site-and-agent.md) covers TypeScript and Rust from local startup to private conversations.
+
 - [Getting Started](./getting-started.md) - prerequisites, install, and the quickstart.
 - [What You Can Build](./guides/what-you-can-build.md) - the kinds of sites and apps Zero serves.
 - [The `0` CLI](./cli.md) - conventional verbs, the ops surface, the agentic console, and teaching commands.

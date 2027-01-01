@@ -1,0 +1,55 @@
+[
+  {
+    "route": "local-reader-session-01",
+    "id": "one",
+    "kind": "approval",
+    "prompt": "Send report?",
+    "options": [
+      {
+        "id": "approve",
+        "label": "Approve"
+      },
+      {
+        "id": "deny",
+        "label": "Deny"
+      }
+    ],
+    "allowFreeform": false,
+    "actions": [
+      "9c10f880a90bb52a879a9715d60b9af46b08effe8a8c3fa956a7f0299ac922ea.0",
+      "9c10f880a90bb52a879a9715d60b9af46b08effe8a8c3fa956a7f0299ac922ea.1"
+    ]
+  },
+  {
+    "route": "local-reader-session-01",
+    "id": "two",
+    "kind": "question",
+    "prompt": "Café or tea?",
+    "options": [
+      {
+        "id": "cafe",
+        "label": "Café ☕"
+      },
+      {
+        "id": "tea",
+        "label": "茶"
+      }
+    ],
+    "allowFreeform": false,
+    "actions": [
+      "0b5f5d306137aaff68cfe075f18a564c8899fd9907b2e016cdaa79c04b4dfe4c.0",
+      "0b5f5d306137aaff68cfe075f18a564c8899fd9907b2e016cdaa79c04b4dfe4c.1"
+    ]
+  },
+  {
+    "route": "local-reader-session-01",
+    "id": "three",
+    "kind": "question",
+    "prompt": "Title?",
+    "options": [],
+    "allowFreeform": true,
+    "actions": [
+      "140286cd01c32211e6222a5a25a993d1217bee7d650ca72b47b1d18917a8e742.text"
+    ]
+  }
+]

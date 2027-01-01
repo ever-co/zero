@@ -24,6 +24,41 @@ export const VERSION = "0.0.0";
 
 // --- Public surface (runtime-api.ts contract) ---
 export { createRuntime } from "./runtime.js";
+export { createMemoryPageStore, openPublicPage, pageTag } from "./web/page.js";
+export type { PageAddress, PageContent, PageEdge, PageRecord, PageStore, PublicPageSource } from "./web/page.js";
+export { createSqlitePageStore } from "./web/sqlite-page.js";
+export { planDiscovery } from "./web/discovery.js";
+export type { DocumentDiscovery } from "./web/discovery.js";
+export { compileAssets, imageProvider } from "./web/assets.js";
+export type { AssetAddress, AssetCatalog, PublicAsset, PublicMediaType, ImageProvider, ImageSettings } from "./web/assets.js";
+export { decideWebRequest } from "./web/policy.js";
+export { createDocumentApplication, planStaticDocuments } from "./web/application.js";
+export type { DocumentApplicationOptions, DocumentArtifact } from "./web/application.js";
+export type { DocumentSite, PageMetadata, PageSection, SectionReader, SiteNavigation } from "./web/site.js";
+export { planGroundedPage } from "./web/grounded.js";
+export type { PageBrief, PageFormat, PageLayout, GroundedNode, GroundedPage } from "./web/grounded.js";
+export { compileDocumentRoutes } from "./web/routes.js";
+export type {
+  DocumentHost, DocumentMatch, DocumentParameters, DocumentResolution, DocumentRoute, DocumentTable,
+} from "./web/routes.js";
+export type { WebRequest, WebDecision, WebRoutes } from "./web/policy.js";
+export { createTurnConsumer, TurnProtocolError } from "./turn.js";
+export { authorizeAction } from "./actions/authorize.js";
+export type { ActionAuthorization, ActionIdentity } from "./actions/authorize.js";
+export { createServerAction } from "./actions/handler.js";
+export { transferConversation, type ConversationTransfer, type TransferHost, type TransferStatus } from "./actions/transfer.js";
+export { parseActionForm } from "./actions/form.js";
+export { createConversationEndpoint, type ConversationEndpoint } from "./actions/endpoint.js";
+export { createConversationAction, type ConversationAction, type ConversationUploads } from "./actions/conversation.js";
+export { parseConversationForm, type ConversationForm, type UploadLimits } from "./actions/uploads.js";
+export type { ActionAudit, ActionContext, ActionOutcome, ServerAction } from "./actions/handler.js";
+export { createMemoryActionLedger } from "./actions/ledger.js";
+export { createSqliteActionLedger } from "./actions/sqlite-ledger.js";
+export type { SqliteActionLedger, SqliteActionLedgerOptions, ActionReservation } from "./actions/sqlite-ledger.js";
+export type { ActionLedger, ActionOperation, ActionRecord } from "./actions/ledger.js";
+export type {
+  TurnConsumer, TurnFrame, TurnProgress, TurnProtocolCode, TurnReceipt, TurnSettlement,
+} from "./turn.js";
 export type { Runtime, RuntimeConfig, RenderResult, WarmResult, WarmOptions } from "./runtime.js";
 // --- The 030 progressive-instant-home build-state port (FR-003): config.buildState resolves a route's
 //     build state so a still-building route serves a skeleton on a cache miss (opt-in). ---
@@ -828,6 +863,7 @@ export {
 } from "./deploy/traffic-normalize.js";
 
 // --- Trace: replayable trace, replay, telemetry ---
+export { traceConversation } from "./trace/conversation.js";
 export {
   buildTrace,
   InMemoryTraceSink,
@@ -1168,3 +1204,12 @@ export type {
   ProcessSpawner,
   SpawnedProcess,
 } from "./durable/process-runner.js";
+
+export {
+  conversationArtifacts, evaluateConversations, gradeConversationTurn, parseConversationCases,
+  publishConversationReport, sessionEvaluationTarget,
+} from "./evaluations.js";
+export type {
+  ConversationCase, ConversationReport, ConversationResult, EvaluationFailure,
+  EvaluationSession, EvaluationTarget, EvaluationUsage,
+} from "./evaluations.js";

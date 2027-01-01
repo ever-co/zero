@@ -1,0 +1,124 @@
+{
+  "inputs": [
+    {
+      "id": "cover",
+      "type": "image/png",
+      "bytes": [
+        137,
+        80,
+        78,
+        71,
+        13,
+        10,
+        26,
+        10,
+        1
+      ],
+      "width": 800,
+      "height": 400
+    },
+    {
+      "id": "small",
+      "type": "image/jpeg",
+      "bytes": [
+        255,
+        216,
+        255,
+        1
+      ],
+      "width": 320,
+      "height": 160
+    },
+    {
+      "id": "body",
+      "type": "font/woff2",
+      "bytes": [
+        119,
+        79,
+        70,
+        50,
+        2
+      ]
+    }
+  ],
+  "urls": [
+    "/_zero/assets/275f1bcbbb585c71e3b2184304eccfa0e37de92022ca3b6f4e9c10df32318d85/cover.png",
+    "/_zero/assets/2501302c0464719ae433103d7f70c01350d8dceee909f52197fe284905e20a96/small.jpg",
+    "/_zero/assets/6ae840456d3b89a97cb12a54f83a3f154223fc6aa8eb91c73ed67db3f9ed91a6/body.woff2"
+  ],
+  "alt": "Book & \"notes\" <1>",
+  "image": "<img src=\"/_zero/assets/275f1bcbbb585c71e3b2184304eccfa0e37de92022ca3b6f4e9c10df32318d85/cover.png\" width=\"800\" height=\"400\" alt=\"Book &amp; &quot;notes&quot; &lt;1&gt;\" loading=\"lazy\" decoding=\"async\" srcset=\"/_zero/assets/2501302c0464719ae433103d7f70c01350d8dceee909f52197fe284905e20a96/small.jpg 320w, /_zero/assets/275f1bcbbb585c71e3b2184304eccfa0e37de92022ca3b6f4e9c10df32318d85/cover.png 800w\" sizes=\"(max-width: 800px) 100vw, 800px\">",
+  "font": "<link rel=\"preload\" href=\"/_zero/assets/6ae840456d3b89a97cb12a54f83a3f154223fc6aa8eb91c73ed67db3f9ed91a6/body.woff2\" as=\"font\" type=\"font/woff2\" crossorigin>",
+  "cases": [
+    {
+      "method": "GET",
+      "validator": null,
+      "credentials": false,
+      "status": 200,
+      "cache": true
+    },
+    {
+      "method": "HEAD",
+      "validator": null,
+      "credentials": false,
+      "status": 200,
+      "cache": true
+    },
+    {
+      "method": "GET",
+      "validator": null,
+      "credentials": true,
+      "status": 200,
+      "cache": false
+    },
+    {
+      "method": "HEAD",
+      "validator": null,
+      "credentials": true,
+      "status": 200,
+      "cache": false
+    },
+    {
+      "method": "GET",
+      "validator": "\"275f1bcbbb585c71e3b2184304eccfa0e37de92022ca3b6f4e9c10df32318d85\"",
+      "credentials": false,
+      "status": 304,
+      "cache": true
+    },
+    {
+      "method": "GET",
+      "validator": "W/\"275f1bcbbb585c71e3b2184304eccfa0e37de92022ca3b6f4e9c10df32318d85\"",
+      "credentials": false,
+      "status": 304,
+      "cache": true
+    },
+    {
+      "method": "HEAD",
+      "validator": "\"old\", W/\"275f1bcbbb585c71e3b2184304eccfa0e37de92022ca3b6f4e9c10df32318d85\"",
+      "credentials": true,
+      "status": 304,
+      "cache": false
+    },
+    {
+      "method": "GET",
+      "validator": "*",
+      "credentials": false,
+      "status": 304,
+      "cache": true
+    },
+    {
+      "method": "GET",
+      "validator": "\"miss\"",
+      "credentials": false,
+      "status": 200,
+      "cache": true
+    },
+    {
+      "method": "POST",
+      "validator": "\"275f1bcbbb585c71e3b2184304eccfa0e37de92022ca3b6f4e9c10df32318d85\"",
+      "credentials": false,
+      "status": 405,
+      "cache": false
+    }
+  ]
+}

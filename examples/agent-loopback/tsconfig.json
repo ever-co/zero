@@ -1,0 +1,17 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true
+  },
+  "include": [
+    "src/**/*.ts",
+    "agent/**/*.ts",
+    "program/**/*.ts",
+    "evals/**/*.ts"
+  ],
+  "exclude": [
+    ".eve",
+    ".output",
+    "node_modules"
+  ]
+}

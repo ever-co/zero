@@ -20,7 +20,8 @@
 
 import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { isAbsolute, join, resolve as resolvePath } from "node:path";
+import { isAbsolute, join, resolve as resolvePath, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import type { BuildArtifact, DeployPreset } from "./deploy-target.js";
 import { projectTier0StaticHeads } from "./static-path.js";
@@ -38,6 +39,8 @@ const NITRO_PRESET_FOR: Record<DeployPreset, string> = {
 
 /** Options for a real local bake. All optional; defaults match the standalone runtime. */
 export interface BakeOptions {
+  /** Absolute path to a trusted NodeApplication default export. Dynamic builds own all routes. */
+  readonly nodeApplication?: string;
   /** Ever Zero deploy preset → selects the Nitro preset baked (default `node-server`). */
   readonly preset?: DeployPreset;
   /**
@@ -83,6 +86,45 @@ export interface BakedBundle {
   readonly bytes: number;
 }
 
+export type NodeApplication = (
+  request: import("node:http").IncomingMessage,
+  signal: AbortSignal,
+) => Response | Promise<Response>;
+
+// Only the deployment host supplies this path. Never inspect a BuildArtifact for code.
+async function applicationEntry(opts: BakeOptions, artifact: BuildArtifact): Promise<string | undefined> {
+  const entry = opts.nodeApplication;
+  if (entry === undefined) return;
+  if ((opts.preset ?? "node-server") !== "node-server" || opts.scaffoldDir !== undefined ||
+      artifact.tier0Routes.length !== 0) {
+    throw new Error("A Node application needs the node-server preset, a fresh scaffold and no static routes.");
+  }
+  if (typeof entry !== "string" || !isAbsolute(entry) || !/\.[cm]?[jt]s$/.test(entry) ||
+      !(await stat(entry).catch(() => undefined))?.isFile()) {
+    throw new Error("Expected an absolute path to a Node application module.");
+  }
+  return entry;
+}
+
+function applicationHandler(entry: string): string {
+  const writer = fileURLToPath(import.meta.resolve("@ever-zero/runtime/node"));
+  const specifier = (path: string) => JSON.stringify(path.split(sep).join("/"));
+  return `import handle from ${specifier(entry)};
+import { writeNodeResponse } from ${specifier(writer)};
+
+export default defineEventHandler(async event => {
+  const { req, res } = event.node;
+  try {
+    await writeNodeResponse(res, signal => handle(req, signal));
+  } catch {
+    if (res.headersSent || res.destroyed) return;
+    res.writeHead(500, { "cache-control": "private, no-store", "content-type": "text/plain; charset=utf-8" });
+    res.end("Application unavailable");
+  }
+});
+`;
+}
+
 /** Resolve a (possibly relative) path against a working dir. */
 function absolutize(p: string, cwd: string): string {
   return isAbsolute(p) ? p : resolvePath(cwd, p);
@@ -99,11 +141,16 @@ function absolutize(p: string, cwd: string): string {
  *  - `public/<staticPath>` — every committed Tier-0 head, so `copyPublicAssets` carries the
  *    prebaked static head into `<outputDir>/public` exactly as the deploy step expects (§15.3 d).
  */
-async function scaffoldNitroSource(rootDir: string, artifact: BuildArtifact): Promise<void> {
+async function scaffoldNitroSource(rootDir: string, artifact: BuildArtifact, application?: string): Promise<void> {
   const routesDir = join(rootDir, "routes");
   const publicSrc = join(rootDir, "public");
   await mkdir(routesDir, { recursive: true });
   await mkdir(publicSrc, { recursive: true });
+
+  if (application) {
+    await writeFile(join(routesDir, "[...].ts"), applicationHandler(application), "utf8");
+    return;
+  }
 
   // A real Nitro event handler — the runtime entry the long-running process serves. `defineEventHandler`
   // is a Nitro auto-import (resolved by the build), so this is a valid handler with no extra imports.
@@ -193,6 +240,7 @@ export async function bakeNitroBundle(
     );
   }
 
+  const application = await applicationEntry(opts, artifact);
   const preset = opts.preset ?? "node-server";
   const nitroPreset = NITRO_PRESET_FOR[preset];
   const cwd = opts.cwd ?? process.cwd();
@@ -211,7 +259,7 @@ export async function bakeNitroBundle(
     : await mkdtemp(join(tmpdir(), "ever-bake-src-"));
 
   // Build the committed Nitro source tree, then run the REAL Nitro pipeline against it.
-  await scaffoldNitroSource(scaffoldDir, artifact);
+  await scaffoldNitroSource(scaffoldDir, artifact, application);
 
   // Import nitropack lazily so merely loading the plugin never pulls in the heavy build toolchain;
   // the import resolves the package's pinned nitropack (~2.13.4) from node_modules.

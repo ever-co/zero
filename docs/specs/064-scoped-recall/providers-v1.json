@@ -1,0 +1,79 @@
+{
+  "identity": [
+    "library",
+    "north/team",
+    "zoë"
+  ],
+  "owner": "ever-zero-memory-v1-1e5ab6de5ed56aabb7368653ffc678fe0f46914f8fc48742fdf2e9597881f96a",
+  "query": "Which tea?",
+  "limit": 2,
+  "providers": {
+    "mem0": {
+      "secret": "MEM0_API_KEY",
+      "scheme": "Token",
+      "url": "https://api.mem0.ai/v3/memories/search/",
+      "body": {
+        "query": "Which tea?",
+        "top_k": 2,
+        "filters": {
+          "user_id": "{owner}"
+        },
+        "metadata": {
+          "ever_zero_scope": "{owner}"
+        }
+      }
+    },
+    "supermemory": {
+      "secret": "SUPERMEMORY_API_KEY",
+      "scheme": "Bearer",
+      "url": "https://api.supermemory.ai/ns/{owner}/search",
+      "body": {
+        "query": "Which tea?",
+        "limit": 2,
+        "searchMode": "memories",
+        "filter": {
+          "field": "ever_zero_scope",
+          "operator": "eq",
+          "value": "{owner}"
+        }
+      }
+    },
+    "hindsight": {
+      "secret": "HINDSIGHT_API_KEY",
+      "scheme": "Bearer",
+      "url": "https://api.hindsight.ai/v1/default/banks/{owner}/memories/recall",
+      "body": {
+        "query": "Which tea?",
+        "max_tokens": 1024,
+        "types": [
+          "world",
+          "experience"
+        ],
+        "tags": [
+          "{owner}"
+        ],
+        "tags_match": "exact",
+        "trace": false
+      }
+    }
+  },
+  "cases": [
+    ["mem0",[{"id":"one","memory":"Green","metadata":{"ever_zero_scope":"{owner}"},"score":0.9}],[0.9]],
+    ["mem0",[{"id":"one","memory":"Green","metadata":{"ever_zero_scope":"{owner}"},"score":0.9,"user_id":"x"}],"scope"],
+    ["mem0",[{"id":"one","memory":"Green","metadata":{"ever_zero_scope":"{owner}"},"score":-1}],"response"],
+    ["supermemory",[{"id":"one","memory":"Green","metadata":{"ever_zero_scope":"{owner}"},"similarity":0.81}],[0.81]],
+    ["supermemory",[{"id":"one","memory":"Green","metadata":{"ever_zero_scope":"{owner}"},"similarity":0.81,"isLatest":false}],"response"],
+    ["supermemory",[{"id":"one","memory":"Green","metadata":{"ever_zero_scope":"{owner}"},"similarity":0.81,"namespace":"x"}],"scope"],
+    ["hindsight",[],[]],
+    ["hindsight",[{"id":"one","text":"Green","metadata":{"ever_zero_scope":"{owner}"},"tags":["{owner}"]},{"id":"two","text":"Black","metadata":{"ever_zero_scope":"{owner}"},"tags":["{owner}"]},{"id":"three","text":"White","metadata":{"ever_zero_scope":"{owner}"},"tags":["{owner}"]}],[1,0.5]],
+    ["hindsight",[{"id":"one","text":"Green","metadata":{"ever_zero_scope":"{owner}"},"tags":["{owner}"]},{"id":"two","text":"Black","metadata":{"ever_zero_scope":"{owner}"},"tags":["{owner}"]},{"id":"three","text":"White","metadata":{"ever_zero_scope":"{owner}"},"tags":["x"]}],"scope"],
+    ["hindsight",[{"id":"one","text":"Green","metadata":{"ever_zero_scope":"{owner}"},"tags":["{owner}"]},{"id":"two","text":"Black","metadata":{"ever_zero_scope":"{owner}"},"tags":["{owner}"]},{"id":"one","text":"Green","metadata":{"ever_zero_scope":"{owner}"},"tags":["{owner}"]}],"response"],
+    ["hindsight",[{"id":"one","text":"Green","metadata":{"ever_zero_scope":"{owner}"},"tags":["{owner}","shared"]}],"scope"],
+    ["hindsight",[{"id":"one","text":"Green","metadata":{"ever_zero_scope":"{owner}"},"tags":[]}],"scope"],
+    ["hindsight",[{"id":"one","text":"Green","metadata":{"ever_zero_scope":"{owner}"}}],"scope"],
+    ["hindsight",[{"id":"one","text":"Green","metadata":{"ever_zero_scope":"{owner}"},"tags":["{owner}"],"bank_id":"x"}],"scope"],
+    ["hindsight",[{"id":"one","text":"Green","metadata":{},"tags":["{owner}"]}],"scope"],
+    ["hindsight",[{"id":"one","text":"private-test-key","metadata":{"ever_zero_scope":"{owner}"},"tags":["{owner}"]}],"response"],
+    ["hindsight",[{"id":"one","text":"","metadata":{"ever_zero_scope":"{owner}"},"tags":["{owner}"]}],"response"]
+  ]
+}

@@ -7,7 +7,7 @@
  * on full exhaustion it raises a fatal `gateway-exhausted` error — never partial/fabricated output
  * (edge case, data-model §4).
  *
- * AI SDK v6 surface (verified against the v6 docs, not stale memory):
+ * AI SDK v7 surface:
  *   - The AI Gateway is the DEFAULT global provider, so a plain `provider/model` string passed as
  *     `model:` to `generateText`/`streamText` is already a routed gateway call.
  *   - The gateway credential is the `AI_GATEWAY_API_KEY` env var; we resolve it BY NAME via the
@@ -16,8 +16,11 @@
  *     env, keeping the credential under the least-privilege grant (secrets.ts).
  */
 
-import { gateway as defaultGateway, createGateway } from "ai";
+import { gateway as defaultGateway, createGateway, wrapLanguageModel, generateText, jsonSchema, Output } from "ai";
+import { bindTokenWindow, type PageLayoutRequest } from "@ever-zero/core";
+import { modelData, type ModelWindow } from "./model-window.js";
 import type { LanguageModel } from "ai";
+import { strictChatFetch } from "./chat-stream.js";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { createAnthropic } from "@ai-sdk/anthropic";
 import { modelChain, type AgentConfig } from "./config.js";
@@ -28,6 +31,7 @@ import { modelChain, type AgentConfig } from "./config.js";
  * gives callers autocomplete + exhaustiveness without narrowing the existing `string` contract.
  */
 export type AgentErrorCode =
+  | "context-window"
   | "validation-exhausted"
   | "gateway-exhausted"
   | "tool-failed"
@@ -124,6 +128,8 @@ export interface CustomGatewayOptions {
    * `json_schema` support can pass `false` to opt back into `json_object`.
    */
   supportsStructuredOutputs?: boolean;
+  /** Require a bounded, single-choice event stream and complete tool decisions at EOF. */
+  strictChatStream?: boolean;
   /**
    * Extra top-level fields merged into EVERY chat request body (streamed or not) the OpenAI-compatible
    * client sends. Used ONLY when `protocol` is `"openai-compatible"`; absent ⇒ the body is unchanged.
@@ -154,6 +160,9 @@ export function resolveCustomGateway(config: AgentConfig, options: CustomGateway
   // This is the branch OpenRouter / Ollama / vLLM / Groq etc. take — they serve `/chat/completions`,
   // NOT the AI-Gateway protocol, so `createGateway({ baseURL })` would POST the wrong shape and the
   // call would fail with `gateway-exhausted` (the BUG 1 root cause). Default stays AI-Gateway.
+  if (options.strictChatStream && options.protocol !== "openai-compatible") {
+    throw new Error("Strict chat streaming requires the compatible chat protocol");
+  }
   if (options.protocol === "openai-compatible") {
     return resolveOpenAICompatibleGateway(config, options);
   }
@@ -202,6 +211,14 @@ export function resolveOpenAICompatibleGateway(
   options: CustomGatewayOptions,
 ): ResolvedGateway {
   const { apiKey, baseURL, name, supportsStructuredOutputs, extraBody } = options;
+  if (options.strictChatStream) {
+    if (!baseURL?.trim() || (options.protocol && options.protocol !== "openai-compatible")) {
+      throw new Error("Strict chat streaming requires a compatible chat endpoint");
+    }
+    if (extraBody && ["stream", "stream_options", "n"].some(key => Object.hasOwn(extraBody, key))) {
+      throw new Error("Strict chat streaming owns stream options and choice count");
+    }
+  }
   // No base URL → nothing OpenAI-compatible to point at; degrade to the AI-Gateway path (keeps the
   // ambient-default / OIDC behavior intact rather than constructing a host-less client that 404s).
   if (baseURL === undefined) {
@@ -210,6 +227,7 @@ export function resolveOpenAICompatibleGateway(
   const provider = createOpenAICompatible({
     baseURL,
     name: name ?? "openai-compatible",
+    ...(options.strictChatStream ? { includeUsage: true, fetch: strictChatFetch } : {}),
     // Default ON: use strict `json_schema` structured outputs so the framework's `Output.object` path
     // returns a schema-valid object directly. Without it the SDK uses `json_object`, which OpenAI/Azure
     // reject unless "json" is in the messages (HTTP 400). Hosts without `json_schema` can opt out.
@@ -219,7 +237,7 @@ export function resolveOpenAICompatibleGateway(
     ...(extraBody !== undefined ? { transformRequestBody: (body: Record<string, unknown>) => ({ ...body, ...extraBody }) } : {}),
   });
   return {
-    model: (id: string): LanguageModel => provider(id) as unknown as LanguageModel,
+    model: (id: string): LanguageModel => provider(id),
     chain: modelChain(config),
   };
 }
@@ -256,7 +274,7 @@ export function resolveAnthropicGateway(config: AgentConfig, options: CustomGate
     ...(baseURL !== undefined ? { baseURL } : {}),
   });
   return {
-    model: (id: string): LanguageModel => provider(stripAnthropicVendorPrefix(id)) as unknown as LanguageModel,
+    model: (id: string): LanguageModel => provider(stripAnthropicVendorPrefix(id)),
     chain: modelChain(config),
   };
 }
@@ -296,6 +314,7 @@ export async function withFailover<T>(
       const value = await attempt(gw.model(modelId), modelId, hop);
       return { value, modelId, hop };
     } catch (err) {
+      if (err instanceof AgentError && err.code === "context-window") throw err;
       lastError = err;
       // An abort is a cancel, not a provider failure: stop the chain immediately (don't fail over).
       if (isAbortError(err) || opts?.signal?.aborted) {
@@ -310,4 +329,58 @@ export async function withFailover<T>(
     true,
     { cause: lastError },
   );
+}
+
+/** Scope one refusal to this generation, including retries, fallback routes and repairs. */
+export function guardModelWindow(gateway: ResolvedGateway, resolve: ModelWindow): ResolvedGateway {
+  let refused = false;
+  function deny(): never {
+    refused = true;
+    throw new AgentError("context-window", "Model context unavailable");
+  }
+  return {
+    chain: gateway.chain,
+    model(id) {
+      if (refused) return deny();
+      const model = gateway.model(id);
+      // A global model name would be resolved outside the guarded provider.
+      if (typeof model === "string") return deny();
+      return wrapLanguageModel({
+        model,
+        middleware: {
+          specificationVersion: "v4",
+          async transformParams({ params }) {
+            if (refused) return deny();
+            params.abortSignal?.throwIfAborted();
+            let maximum: number;
+            try {
+              const profile = resolve(id);
+              if (!profile) return deny();
+              const meter = bindTokenWindow(profile);
+              if (!meter.fits(modelData(params))) return deny();
+              maximum = Math.min(params.maxOutputTokens ?? meter.outputTokens, meter.outputTokens);
+              if (!Number.isSafeInteger(maximum) || maximum < 1) return deny();
+            } catch { return deny(); }
+            params.abortSignal?.throwIfAborted();
+            return { ...params, maxOutputTokens: maximum };
+          },
+        },
+      });
+    },
+  };
+}
+
+/** Internal structured turn on exactly one bound receiver. */
+export async function requestPageLayout(
+  route: ResolvedGateway, model: string, { prompt, schema }: PageLayoutRequest, limit: number, abortSignal: AbortSignal,
+): Promise<unknown> {
+  const receiver = route.model(model);
+  if (typeof receiver === "string") throw new Error();
+  const result = await generateText({
+    model: receiver, prompt, maxRetries: 0, maxOutputTokens: limit, abortSignal,
+    output: Output.object({ name: "ever_page_layout", schema: jsonSchema(schema) }),
+  });
+  abortSignal.throwIfAborted();
+  if (result.finishReason !== "stop" || (result.usage.outputTokens ?? 0) > limit) throw new Error();
+  return result.output;
 }

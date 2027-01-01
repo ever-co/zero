@@ -7,7 +7,7 @@
     "directory": "packages/plugins/provider-ai-sdk"
   },
   "version": "0.1.9",
-  "description": "Default AgentProvider plugin, backed by the Vercel AI SDK v6 (+ AI Gateway, hosted-first). The model is one config field of the Agent, never the contract. Siblings: provider-ai-langchain, provider-ai-claude, provider-ai-open-ai.",
+  "description": "Default AgentProvider plugin, backed by the Vercel AI SDK v7 (+ AI Gateway, hosted-first). The model is one config field of the Agent, never the contract. Siblings: provider-ai-langchain, provider-ai-claude, provider-ai-open-ai.",
   "license": "Apache-2.0",
   "type": "module",
   "exports": {
@@ -42,19 +42,22 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@ai-sdk/anthropic": "^3.0.150",
-    "@ai-sdk/openai-compatible": "^2.0.96",
+    "@ai-sdk/anthropic": "^4.0.129",
+    "@ai-sdk/openai-compatible": "^3.0.112",
     "@ever-zero/core": "workspace:*",
     "@ever-zero/plugin": "workspace:*",
-    "ai": "^6.0.354",
+    "ai": "^7.1.23",
     "unstorage": "^1.17.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@ever-zero/kernel": "workspace:*",
+    "@ever-zero/runtime-native": "workspace:*",
     "@types/node": "^26.6.12",
     "typescript": "^5.9.3",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "@vercel/blob": "^3.0.1",
+    "redis": "^6.4.0"
   },
   "publishConfig": {
     "access": "restricted",
@@ -66,6 +69,18 @@
         "import": "./dist/index.js",
         "default": "./dist/index.js"
       }
+    }
+  },
+  "peerDependencies": {
+    "redis": "^6.4.0",
+    "@vercel/blob": "^3.0.1"
+  },
+  "peerDependenciesMeta": {
+    "redis": {
+      "optional": true
+    },
+    "@vercel/blob": {
+      "optional": true
     }
   }
 }

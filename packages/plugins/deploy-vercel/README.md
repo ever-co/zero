@@ -109,3 +109,11 @@ Runtime deps: `@ever-zero/core`, `@ever-zero/plugin`, `@ever-zero/runtime`, `nit
 ## License
 
 [Apache-2.0](../../../LICENSE).
+
+### Static document sites
+
+Use `stageStaticDocuments(files, approvedPaths, newDirectory)` for the [public file table](../../../docs/specs/058-portable-web/static-files.md) from TypeScript or Rust. The directory must be new. The build contains public HTML, JSON and Markdown, explicit media types and no functions. Application deployments use the existing render and revalidation path with Node.js 26 functions.
+
+### Versioned public files
+
+Pass `createVercelPageEdge(60)` to [openPublicPage](../../../docs/specs/058-portable-web/page-cache.md). The optional binding emits project cache headers for revisioned files and purges the single page tag through the Functions SDK. The SDK is installed as `vercel-functions-sdk` to keep its major version separate from the storage driver's peer range. Run the publisher inside a function with a purge context. Retry a pending purge inside that same project.
