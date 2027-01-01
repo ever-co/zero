@@ -26,8 +26,7 @@
  *   4. `0 build`               — the binary's DEFAULT live bake: the no-model content scan → routes,
  *                                then the bake seam producing a deployable bundle ON DISK whose
  *                                `public/<route>/index.html` Tier-0 heads are baked by the binary itself
- *                                (the as-built default head: a placeholder whose HTML comment NAMES the
- *                                real scanned source file — grounded provenance).
+ *                                from the authored headings, paragraphs and taught fact.
  *   5. LOAD + SERVE            — the SHIPPED `0` binary cannot resolve `@ever-zero/deploy-node` from its own
  *                                node_modules (it is a kernel-discovered OPTIONAL adapter, never a static
  *                                dep of `0`), so creds-free the default bake falls back to the REAL
@@ -47,17 +46,9 @@
  * path. This suite asserts unknown→404 and known→200 (compare E-F9, whose real Nitro node-server
  * likewise 404s unknown routes).
  *
- * GROUNDING NOTE (asserted against the as-built, never faked): the DEFAULT `0 build` bake does NOT
- * inline the markdown BODY into the static head — it bakes a deterministic Tier-0 head per scanned
- * route whose HTML comment is `<!-- ever tier-0 head: <source-file> -->` (see
- * `apps/cli/src/ops/bake-seam.ts#artifactFromPlan`, which the spawned binary calls with no `htmlFor`).
- * The `<source-file>` the scan reports (and bakes into the head) is the path RELATIVE TO THE CONTENT
- * ROOT (e.g. `index.md`, `about.md`) — the `content/`/`pages/`/`data/` prefix is stripped by the scan
- * (`apps/cli/src/ops/plan.ts#scanRoutes`). So the served-bytes assertion proves the SERVED route is
- * GROUNDED in a REAL committed content file by name (the scan's provenance reached the wire), and that
- * the route SET on the wire equals the route SET the binary reported from the committed data — the
- * genuine data→serve coupling. We assert the as-built behavior exactly; if the binary ever started
- * inlining the body we would tighten this to the body text, but we never weaken it to a tautology.
+ * The scanner reports content-root-relative sources. Check those names against the route manifest,
+ * then verify the actual heading and body on each authored page in the shipped bundle. A placeholder
+ * comment alone would miss a lost body or two routes accidentally sharing the same page.
  *
  * CREDS-FREE BY DESIGN: the child env forces the offline floor (`EVER_AGENT_OFFLINE=1`) and strips any
  * ambient gateway key, so the teaching path is deterministic and the bake is a purely local fs build —
@@ -291,19 +282,20 @@ describe("E-F44 · spawned `0` build → loaded bundle → grounded served Tier-
 
   it("the binary baked one grounded static Tier-0 head per scanned route into public/ (committed prebake)", async () => {
     const publicDir = path.join(built.bundle!.outputDir, "public");
-    // The binary baked one static head per scanned route into public/ (the committed prebake travels
-    // onto the deployable bundle — FR-010). Each head's HTML comment names the REAL committed source
-    // file the scan tied it to (content-root-relative — see header note), so the static head is grounded.
+    // Exercise the spawned CLI's output on disk, independently of the manifest assertions above.
     const homeOnDisk = await fs.readFile(path.join(publicDir, "index.html"), "utf8");
     const aboutOnDisk = await fs.readFile(path.join(publicDir, "about", "index.html"), "utf8");
-    expect(homeOnDisk).toContain("ever tier-0 head: index.md");
-    expect(aboutOnDisk).toContain("ever tier-0 head: about.md");
+    expect(homeOnDisk).toContain("<h1>Acme Robotics</h1>");
+    expect(homeOnDisk).toContain("We build and ship autonomous fulfillment robots worldwide.");
+    expect(aboutOnDisk).toContain("<h1>About Acme</h1>");
+    expect(aboutOnDisk).toContain("Founded to put robots to work in warehouses.");
     // The taught fact's route also baked a head dir (the DATA → a crawlable static head on disk).
     const factRoute = built.routes.find((r) => r.route !== "/" && r.route !== "/about");
     expect(factRoute).toBeDefined();
     const factHeadDir = path.join(publicDir, factRoute!.route.replace(/^\/+/, ""));
     const factHead = await fs.readFile(path.join(factHeadDir, "index.html"), "utf8");
-    expect(factHead).toContain(`ever tier-0 head: ${factRoute!.source.replace(/\\/g, "/")}`);
+    expect(factHead).toContain(`data-route="${factRoute!.route}"`);
+    expect(factHead).toContain("Acme operates fulfillment centers in 23 countries.");
   });
 
   it(
