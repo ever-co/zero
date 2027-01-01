@@ -162,6 +162,9 @@ describe("ops/serve-surfaces — bi-modal default surfaces (P7)", () => {
 
   it("preferredAudience parses the canonical media types (table)", () => {
     expect(preferredAudience(null)).toBe("html");
+    expect(preferredAudience("application/json;q=0")).toBe("html");
+    expect(preferredAudience("text/markdown;q=0.00")).toBe("html");
+    expect(preferredAudience("text/html;q=0, application/json")).toBe("json");
     expect(preferredAudience("text/html,application/json")).toBe("html"); // explicit html wins
     expect(preferredAudience("application/json")).toBe("json");
     expect(preferredAudience("text/markdown")).toBe("markdown");
@@ -327,6 +330,10 @@ describe("ops/serve-surfaces — bi-modal default surfaces (P7)", () => {
     const baked = await bakeSurfaceBodies(dir, ["/jobs", "/jobs/staff-eng"]);
     // The stable surface paths are captured with real bodies.
     expect(baked.surfaces["/llms-full.txt"]?.body).toContain(TITLE);
+    for (const key of ["/llms.txt", "/llms-full.txt", "/api/openapi.json", "/mcp"]) {
+      expect(baked.surfaces[key]?.ignoreSearch).toBe(true);
+    }
+    expect(baked.surfaces["/api/jobs"]?.ignoreSearch).toBeUndefined();
     expect(baked.surfaces["/api/openapi.json"]?.contentType).toContain("application/json");
     expect(baked.surfaces["/mcp"]?.body).toContain("mcp");
     // The record route carries its narrowed REST body + the per-route audience routing.

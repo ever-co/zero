@@ -36,6 +36,8 @@ export interface BakeSurfaceBody {
   readonly body: string;
   /** The content type the surface responds with (e.g. `application/json`, `text/markdown`). */
   readonly contentType: string;
+  /** Discovery documents keep their body when a link adds a query string. */
+  readonly ignoreSearch?: true;
 }
 
 /**
@@ -312,10 +314,13 @@ export const bakeLocalBundle: BakeFn = async (artifact, opts = {}): Promise<Bake
     `export const manifest = ${manifest};\n` +
     `export const runtime = "ever-node";\n` +
     `function prefersAgent(accept) {\n` +
-    `  const a = (accept || "").toLowerCase();\n` +
-    `  if (/\\btext\\/html\\b/.test(a)) return null; // human path — serve HTML head\n` +
-    `  if (/\\bapplication\\/json\\b/.test(a)) return "json";\n` +
-    `  if (/\\btext\\/markdown\\b/.test(a) || /\\btext\\/x-markdown\\b/.test(a)) return "markdown";\n` +
+    `  const types = (accept || "").toLowerCase().split(",")\n` +
+    `    .map(item => item.split(";").map(part => part.trim()))\n` +
+    `    .filter(([, ...params]) => !params.some(param => /^q\\s*=\\s*0(?:\\.0*)?$/.test(param)))\n` +
+    `    .map(([type]) => type);\n` +
+    `  if (types.includes("text/html")) return null;\n` +
+    `  if (types.includes("application/json")) return "json";\n` +
+    `  if (types.includes("text/markdown") || types.includes("text/x-markdown")) return "markdown";\n` +
     `  return null;\n` +
     `}\n` +
     `function serveSurface(key) {\n` +
@@ -328,9 +333,9 @@ export const bakeLocalBundle: BakeFn = async (artifact, opts = {}): Promise<Bake
     `    const url = new URL(request.url);\n` +
     `    const accept = request.headers && request.headers.get ? request.headers.get("accept") : null;\n` +
     `    // (1) A direct request to a bundled agent surface path serves its baked body (P7).\n` +
-    `    if (Object.prototype.hasOwnProperty.call(manifest.surfaces, url.pathname)) {\n` +
-    `      return serveSurface(url.pathname);\n` +
-    `    }\n` +
+    `    const key = url.pathname + url.search;\n` +
+    `    if (Object.prototype.hasOwnProperty.call(manifest.surfaces, key)) return serveSurface(key);\n` +
+    `    if (manifest.surfaces[url.pathname]?.ignoreSearch) return serveSurface(url.pathname);\n` +
     `    // EXACT-match only: an unknown route must 404, not silently fall back to the home head\n` +
     `    // (the home head is served ONLY for its own "/" path). Mirrors a real Nitro node-server.\n` +
     `    const head = Object.prototype.hasOwnProperty.call(manifest.heads, url.pathname)\n` +
@@ -342,10 +347,13 @@ export const bakeLocalBundle: BakeFn = async (artifact, opts = {}): Promise<Bake
     `    const routing = manifest.routeAudiences[url.pathname];\n` +
     `    if (audience && routing && routing[audience]) {\n` +
     `      const served = serveSurface(routing[audience]);\n` +
-    `      if (served) return served;\n` +
+    `      if (served) {\n` +
+    `        served.headers.set("vary", "Accept");\n` +
+    `        return served;\n` +
+    `      }\n` +
     `    }\n` +
     `    // Default human path: the Tier-0 HTML head (byte-unchanged from the historical bake).\n` +
-    `    return new Response("ok:" + head, { status: 200 });\n` +
+    `    return new Response("ok:" + head, { status: 200, headers: routing ? { vary: "Accept" } : {} });\n` +
     `  },\n` +
     `};\n` +
     `export default handler;\n` +
@@ -410,6 +418,7 @@ const LISTEN_WHEN_RUN =
   `          return;\n` +
   `        }\n` +
   `        if (rel !== undefined && (method === "GET" || method === "HEAD") && !(audience && routing && routing[audience])) {\n` +
+  `          if (routing) res.setHeader("Vary", "Accept");\n` +
   `          const html = await readFile(join(publicDir, rel));\n` +
   `          res.writeHead(200, { "content-type": "text/html; charset=utf-8" });\n` +
   `          res.end(method === "HEAD" ? undefined : html);\n` +

@@ -18,6 +18,7 @@
  * Trace: FR-006/007/013, NFR-002, §15.3 d, §37, §N.2, Appendix L.1/L.5.
  */
 
+import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, resolve as resolvePath } from "node:path";
@@ -89,6 +90,45 @@ function absolutize(p: string, cwd: string): string {
 }
 
 /**
+ * Nitro serves public files before route middleware. Its request hook runs first,
+ * so an agent can ask for the same URL as a browser and get the recorded body.
+ * Only snapshot keys select a response. Serialize the data as entries to preserve arbitrary keys.
+ */
+function surfacePlugin(artifact: BuildArtifact): string {
+  return `const surfaces = new Map(${JSON.stringify(Object.entries(artifact.surfaces ?? {}))});
+const routes = new Map(${JSON.stringify(Object.entries(artifact.routeAudiences ?? {}))});
+
+export default function install(app) {
+  app.hooks.hook("request", (event) => {
+    const { req, res } = event.node;
+    if (req.method !== "GET" && req.method !== "HEAD") return;
+    const url = event.path;
+    const path = url.split("?", 1)[0];
+    const route = routes.get(path);
+    const direct = surfaces.get(path);
+    let response = surfaces.get(url) ?? (direct?.ignoreSearch ? direct : undefined);
+    if (!response && route) {
+      const vary = res.getHeader("Vary");
+      res.setHeader("Vary", vary ? vary + ", Accept" : "Accept");
+      const types = String(req.headers.accept || "").toLowerCase().split(",")
+        .map(item => item.split(";").map(part => part.trim()))
+        .filter(([, ...params]) => !params.some(param => /^q\\s*=\\s*0(?:\\.0*)?$/.test(param)))
+        .map(([type]) => type);
+      if (types.includes("text/html")) return;
+      if (types.includes("application/json")) response = surfaces.get(route.json);
+      else if (types.includes("text/markdown") || types.includes("text/x-markdown")) {
+        response = surfaces.get(route.markdown);
+      }
+    }
+    if (!response) return;
+    res.setHeader("Content-Type", response.contentType);
+    res.end(req.method === "HEAD" ? undefined : response.body);
+  });
+}
+`;
+}
+
+/**
  * Scaffold a minimal, VALID Nitro source project from the committed artifact so the real Nitro
  * build has something to bundle. The scaffold is derived entirely from the artifact (determinism,
  * NFR-002) and touches only the throwaway `rootDir` — no DB, no network (FR-013).
@@ -96,6 +136,7 @@ function absolutize(p: string, cwd: string): string {
  * It writes:
  *  - `routes/index.ts` — a real web-standard event handler (the long-running server's runtime
  *    entry). It echoes the committed data/traffic versions so the baked bundle is self-describing.
+ *  - `plugins/ever-surfaces.mjs` when the snapshot has static responses for agents.
  *  - `public/<staticPath>` — every committed Tier-0 head, so `copyPublicAssets` carries the
  *    prebaked static head into `<outputDir>/public` exactly as the deploy step expects (§15.3 d).
  */
@@ -119,6 +160,18 @@ async function scaffoldNitroSource(rootDir: string, artifact: BuildArtifact): Pr
       `  trafficVersion: ${trafficVersion},\n` +
       `}));\n`,
   );
+
+  // Nitro discovers plugins in this static scaffold. Keep the response table beside
+  // its route sources so a separate application entry can own its whole request path.
+  const plugins = join(rootDir, "plugins");
+  const file = join(plugins, "ever-surfaces.mjs");
+  if (artifact.surfaces && Object.keys(artifact.surfaces).length > 0) {
+    await mkdir(plugins, { recursive: true });
+    await writeFile(file, surfacePlugin(artifact), "utf8");
+  } else if (existsSync(file)) {
+    // A caller-supplied scaffold may have held a previous snapshot.
+    await writeFile(file, "export default () => {};\n", "utf8");
+  }
 
   // The committed Tier-0 heads become Nitro public assets, mapped onto the same static paths the
   // deploy step resolves ("/" → index.html, "/docs" → docs/index.html, …). copyPublicAssets then

@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { bakeNitroBundle } from "./bake.js";
+import { startLocalNitroServer } from "./serve.js";
 import type { BuildArtifact, DeployContext, TrafficSummary } from "./deploy-target.js";
 import { createNodeDeployTarget } from "./target.js";
 
@@ -65,6 +66,74 @@ describe("bakeNitroBundle — REAL Nitro build produces a deployable bundle on d
   afterEach(async () => {
     await rm(dir, { recursive: true, force: true });
   });
+
+  it(
+    "serves the baked responses before static HTML and keeps Accept variants separate",
+    async () => {
+      const json = '{"name":"Café"}';
+      const text = "# Café\n\nRead `books` at noon.";
+      const artifact = fakeArtifact({
+        surfaces: {
+          "/api/pages?id=docs": { body: json, contentType: "application/json" },
+          "/llms-full.txt": { body: text, contentType: "text/plain; charset=utf-8", ignoreSearch: true },
+          "/api/pages": { body: "[]", contentType: "application/json" },
+          "/mcp": { body: "{}", contentType: "application/json" },
+        },
+        routeAudiences: { "/docs": { json: "/api/pages?id=docs", markdown: "/llms-full.txt" } },
+      });
+      const baked = await bakeNitroBundle(artifact, { outputDir: join(dir, "site") });
+      const server = await startLocalNitroServer(baked.runtimeBundleRef);
+      try {
+        const get = (path: string, accept = "*/*", method = "GET") =>
+          fetch(new URL(path, server.url), { method, headers: { accept } });
+        const response = await get("/docs", "application/json");
+        expect(response.headers.get("content-type")).toContain("application/json");
+        expect(response.headers.get("vary")).toMatch(/accept/i);
+        expect(await response.text()).toBe(json);
+        expect(await (await get("/api/pages?id=docs")).text()).toBe(json);
+        expect((await get("/api/pages?id=missing")).status).toBe(404);
+        expect(await (await get("/docs?a=1", "application/json; charset=utf-8")).text()).toBe(json);
+        expect(await (await get("/docs", "application/json;q=0")).text()).toBe(artifact.tier0Routes[1]!.html);
+        expect(await (await get("/docs", "text/markdown")).text()).toBe(text);
+        expect(await (await get("/docs", "text/x-markdown")).text()).toBe(text);
+        expect(await (await get("/llms-full.txt")).text()).toBe(text);
+        expect(await (await get("/llms-full.txt?source=guide")).text()).toBe(text);
+        expect(await (await get("/api/pages")).text()).toBe("[]");
+        expect(await (await get("/mcp")).text()).toBe("{}");
+        const browser = await get("/docs", "text/html,application/json");
+        expect(browser.headers.get("vary")).toMatch(/accept/i);
+        expect(await browser.text()).toBe(artifact.tier0Routes[1]!.html);
+        const head = await get("/docs", "application/json", "HEAD");
+        expect(head.status).toBe(200);
+        expect(await head.text()).toBe("");
+        expect(head.headers.get("content-type")).toContain("application/json");
+        expect((await get("/docs", "application/json", "POST")).status).not.toBe(200);
+        expect((await get("/missing", "application/json")).status).toBe(404);
+      } finally {
+        await server.close();
+      }
+    },
+    BAKE_TIMEOUT_MS,
+  );
+
+  it(
+    "does not serve an earlier response when reusing the scaffold for an HTML-only build",
+    async () => {
+      const scaffoldDir = join(dir, "reused");
+      const artifact = fakeArtifact({
+        surfaces: { "/llms.txt": { contentType: "text/plain", body: "first build" } },
+      });
+      await bakeNitroBundle(artifact, { scaffoldDir, outputDir: join(dir, "first") });
+      const second = await bakeNitroBundle(fakeArtifact(), { scaffoldDir, outputDir: join(dir, "second") });
+      const server = await startLocalNitroServer(second.runtimeBundleRef);
+      try {
+        expect((await fetch(new URL("/llms.txt", server.url))).status).toBe(404);
+      } finally {
+        await server.close();
+      }
+    },
+    BAKE_TIMEOUT_MS,
+  );
 
   it(
     "invokes nitropack to write a non-empty server/index.mjs and returns a real runtimeBundleRef",

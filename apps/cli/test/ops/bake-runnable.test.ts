@@ -66,7 +66,12 @@ describe("the dependency-free bake, started directly", () => {
     const artifact = artifactFromPlan({
       routes: ROUTES,
       htmlFor: (r) => `<!doctype html><title>${r.route}</title><h1>page ${r.route}</h1>`,
-      surfaces: { "/llms.txt": { body: "# llms\n", contentType: "text/plain; charset=utf-8" } },
+      surfaces: {
+        "/llms.txt": { body: "# llms\n", contentType: "text/plain; charset=utf-8", ignoreSearch: true },
+        "/api/pages": { body: '["about","home"]', contentType: "application/json" },
+        "/api/pages?id=about": { body: '["about"]', contentType: "application/json" },
+      },
+      routeAudiences: { "/about": { json: "/api/pages?id=about", markdown: "/llms.txt" } },
     });
     const outcome = await bakeLocalBundle(artifact, { cwd: repo });
     expect(outcome.baked).toBe(true);
@@ -92,6 +97,15 @@ describe("the dependency-free bake, started directly", () => {
     const surface = await request(port, "/llms.txt");
     expect(surface.status).toBe(200);
     expect(await surface.text()).toBe("# llms\n");
+    expect(await (await request(port, "/llms.txt?source=guide")).text()).toBe("# llms\n");
+    expect(await (await request(port, "/api/pages?id=about")).text()).toBe('["about"]');
+    expect((await request(port, "/api/pages?id=other")).status).toBe(404);
+    expect(about.headers.get("vary")).toMatch(/accept/i);
+    const json = await request(port, "/about?source=guide", { headers: { accept: "text/html;q=0, application/json" } });
+    expect(json.headers.get("vary")).toMatch(/accept/i);
+    expect(await json.text()).toBe('["about"]');
+    const declined = await request(port, "/about", { headers: { accept: "application/json;q=0.00" } });
+    expect(await declined.text()).toContain("<h1>page /about</h1>");
     const missing = await request(port, "/nope");
     expect(missing.status).toBe(404);
   });
