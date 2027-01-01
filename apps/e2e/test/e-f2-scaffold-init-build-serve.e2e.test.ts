@@ -13,7 +13,7 @@
  *      → copyPublicAssets → build) — a genuine Rollup build that BAKES a deployable, runtime-agnostic
  *      server bundle to disk. The multi-second bake is expected.
  *   4. SERVE — the baked `node-server` entry is BOOTED as a real child process on a chosen ephemeral
- *      port, and a real HTTP request fetches the served Tier-0 head — asserting the served HTML BYTES.
+ *      port. Both HTML responses must match the generated files and contain the authored content.
  *
  * CREDS-FREE: baking is purely local (a Rollup build over a scaffolded Nitro source tree + the committed
  * Tier-0 heads) — no production DB, no network (FR-013, Principle 4). The bake is wired through the SAME
@@ -106,11 +106,13 @@ async function freePort(): Promise<number> {
 /** Poll a URL until it answers (bounded), returning the first successful response body. */
 async function fetchWhenUp(url: string, attempts = 80, everyMs = 100): Promise<{ status: number; body: string }> {
   let lastErr: unknown;
+  const signal = AbortSignal.timeout(15_000);
   for (let i = 0; i < attempts; i++) {
     try {
-      const res = await fetch(url);
+      const res = await fetch(url, { signal, redirect: "manual" });
       return { status: res.status, body: await res.text() };
     } catch (err) {
+      if (signal.aborted) throw err;
       lastErr = err;
       await new Promise((r) => setTimeout(r, everyMs));
     }
@@ -188,8 +190,6 @@ describe("E-F2 · scaffold → init → build → serve (real Nitro bake + boote
       // `0 init` in place so the repo carries ever.yml + .ever/ (the build reads ever.yml).
       await initInPlace(site, { siteName: "acme-robotics" });
 
-      // A recognizable Tier-0 head so we can assert the EXACT served bytes after the bake+boot.
-      const MARKER = "E-F2-SERVED-HEAD-MARKER";
       const outputDir = path.join(base, "ever.output");
 
       // 3 · `0 build` — the deterministic plan + the LIVE Nitro bake (a multi-second real Rollup build).
@@ -211,12 +211,6 @@ describe("E-F2 · scaffold → init → build → serve (real Nitro bake + boote
       expect(st.size).toBeGreaterThan(0);
       expect(result.bundle!.nitroPreset).toBe("node-server");
 
-      // The bake carried the committed Tier-0 head into the bundle's public dir (copyPublicAssets).
-      // We overwrite the baked "/" head with our marker so the served-bytes assertion is unambiguous —
-      // a real static asset the node-server bundle serves verbatim.
-      const publicIndex = path.join(result.bundle!.outputDir, "public", "index.html");
-      await fs.writeFile(publicIndex, `<!doctype html><title>home</title><h1>${MARKER}</h1>`, "utf8");
-
       // 4 · SERVE — boot the baked node-server entry as a REAL child process on a chosen port, then
       // fetch a REAL HTTP response and assert the served HTML bytes (the booted bundle serves the head).
       const port = await freePort();
@@ -226,10 +220,19 @@ describe("E-F2 · scaffold → init → build → serve (real Nitro bake + boote
       });
       children.push(child);
 
-      const res = await fetchWhenUp(`http://127.0.0.1:${port}/`);
-      expect(res.status).toBe(200);
-      expect(res.body).toContain(MARKER); // REAL served HTML bytes from the booted baked bundle
-      expect(res.body).toContain("<!doctype html>");
+      // Replacing an asset after the bake hides rendering mistakes and can invalidate its size.
+      for (const [route, file, heading, sentence] of [
+        ["/", "index.html", "Acme Robotics", "We build and ship autonomous robotics platforms."],
+        ["/about", "about/index.html", "About", "Founded to put robots to work."],
+      ] as const) {
+        const html = await fs.readFile(path.join(result.bundle!.outputDir, "public", file), "utf8");
+        const res = await fetchWhenUp(`http://127.0.0.1:${port}${route}`);
+        expect(res.status).toBe(200);
+        expect(res.body).toBe(html);
+        expect(res.body).toContain("<!doctype html>");
+        expect(res.body).toContain(`<h1>${heading}</h1>`);
+        expect(res.body).toContain(sentence);
+      }
     },
     180_000,
   );

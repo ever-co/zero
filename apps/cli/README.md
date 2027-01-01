@@ -159,6 +159,20 @@ Open the `previewUrl` from `0 dev` in your browser. If your first page is
 `content/index.md` takes precedence at `/`. The preview uses the same home
 selection with `--no-instant-home`. Other unknown paths still return 404.
 
+`0 build` includes the text of plain Markdown files under `content/` and
+`pages/` in the generated HTML. For example, after teaching the site its
+opening hours with `0 fact`, run `0 build` and start the generated server
+with `node ever.output/server/index.mjs`. The first page in the route plan
+also serves as the home page if it is plain Markdown and there is no index.
+The extra copy at `/` does not count as another authored route.
+It inherits the original page’s JSON and Markdown mappings when available,
+so a server that supports content negotiation can serve both URLs alike.
+
+This works offline with the default build and `--local-bake`. The Markdown
+renderer escapes raw HTML and leaves out the preview reload script. Pages
+with front matter, MDX, collection records and other structured files keep
+their existing build behavior. `--no-bake` prints only the plan.
+
 ### Bi-modal by default — "one source, every audience" (P7)
 
 `0 dev` and `0 build` bundle the **first-party OSS agent surfaces** (`@ever-zero/proto-rest`,
@@ -174,8 +188,11 @@ projected from it through the EXISTING conflict gate (`resolveContributions`):
   the same grounded fact as REST JSON, `text/markdown` as the llms index. The default `Accept:
   text/html` (and a browser's `text/html,…`) returns the human HTML **byte-unchanged**.
 
-`0 build`'s local bake bakes these surface bodies + per-route audience routing into the deployable
-bundle, so the served bundle honors `Accept` too (the Nitro bake path stays preferred + untouched).
+`0 build` records these responses for the default Node server and for `--local-bake`.
+Both serve each recorded collection filter at its exact URL. An unknown filter returns
+404. The discovery files and the MCP discovery response can ignore a query such as
+`?source=guide`. Mapped pages send `Vary: Accept` so caches can distinguish formats.
+An explicit `q=0` removes that format from negotiation. HTML remains the default.
 `@ever-zero/proto-graphql` is **not** bundled by default — it stays opt-in (OSS-only-defaults). A
 content-free repo yields no surfaces, preserving the historical HTML-only behavior exactly.
 
@@ -191,6 +208,27 @@ The live half (mint a token, upload bytes, re-point an alias, start the dev serv
 provider's and is marked `TODO(infra)` where the credentialed backend is not yet wired — never silently
 faked. The plan is assembled by `buildOpPlan` (`src/ops/plan.ts`); `0 pull`'s analog is
 `DeployOps.pullPlan` (the binding + env refs in scope).
+
+### Serve a prebuilt preview locally
+
+Use the same environment for both commands. The build defaults to
+`development` and deployment defaults to `preview`.
+
+```sh
+0 build --target preview
+0 deploy --target-type node --prebuilt
+```
+
+A successful build in the default output folder records the environment
+and a digest of `server/` and `public/` in `ever.output/manifest.json`.
+This works with the default baker and `--local-bake`. The Node target starts
+a checked copy of those files on loopback. Editing content after the build
+leaves this preview unchanged. Rebuild to serve an edit.
+
+A new build replaces the working bundle, including when you change
+environments. A missing render or changed output fails before the local
+server starts. Use trusted build output only, as the server entry runs
+locally. Hosted Git deployments still build from the selected ref.
 
 ## `0 add <name>` — catalog-resolved install (IMPLEMENTED)
 

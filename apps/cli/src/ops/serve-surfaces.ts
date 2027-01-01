@@ -575,6 +575,8 @@ function contentRootAwareMcpResolver(
 export interface BakedSurfaceBody {
   readonly body: string;
   readonly contentType: string;
+  /** Only the fixed discovery documents can ignore a query string. */
+  readonly ignoreSearch?: true;
 }
 
 /** Per-route agent-audience routing baked into the bundle (which surface key serves each audience). */
@@ -612,6 +614,7 @@ export async function bakeSurfaceBodies(
   if (built.collections.length === 0) return { surfaces, routeAudiences };
 
   const origin = "http://ever.local";
+  const discovery = new Set<string>([OPENAPI_PATH, LLMS_TXT_PATH, LLMS_FULL_TXT_PATH, MCP_PATH]);
   /** Drive one surface path's handler once and capture its body + content type. */
   const capture = async (surfacePath: string, handler: FetchHandler): Promise<void> => {
     if (surfaces[surfacePath]) return; // already captured (one handler serves several paths)
@@ -620,6 +623,7 @@ export async function bakeSurfaceBodies(
     surfaces[surfacePath] = {
       body: await res.text(),
       contentType: res.headers.get("content-type") ?? "application/octet-stream",
+      ...(discovery.has(surfacePath) ? { ignoreSearch: true as const } : {}),
     };
   };
 
@@ -652,21 +656,19 @@ export async function bakeSurfaceBodies(
 }
 
 /**
- * Decide which audience an `Accept` header prefers, by the canonical agent media types. Returns the
- * FIRST agent type the header lists with positive quality (MCP > none here — MCP is content-negotiated
- * separately by POST in the dev server); otherwise `html` (the default human path). A missing/`* / *`
- * Accept is the default HTML path (browsers send `text/html,...` so they stay HTML; bare `*` too).
+ * Discard explicitly declined types. Keep an explicit browser request on HTML, then prefer
+ * JSON to Markdown. A missing header or a wildcard alone leaves the human default.
  *
  * Exported so the unit test asserts the negotiation table directly.
  */
 export function preferredAudience(acceptHeader: string | null): SurfaceAudience {
   if (acceptHeader === null) return "html";
-  const accept = acceptHeader.toLowerCase();
-  // Explicit HTML preference always wins → human path (a browser's `text/html,...` stays HTML).
-  // We only switch to an agent surface when the header asks for an agent type and NOT html.
-  const wantsHtml = /\btext\/html\b/.test(accept);
-  if (wantsHtml) return "html";
-  if (/\bapplication\/json\b/.test(accept)) return "json";
-  if (/\btext\/markdown\b/.test(accept) || /\btext\/x-markdown\b/.test(accept)) return "markdown";
+  const types = acceptHeader.toLowerCase().split(",")
+    .map(item => item.split(";").map(part => part.trim()))
+    .filter(([, ...params]) => !params.some(param => /^q\s*=\s*0(?:\.0*)?$/.test(param)))
+    .map(([type]) => type);
+  if (types.includes("text/html")) return "html";
+  if (types.includes("application/json")) return "json";
+  if (types.includes("text/markdown") || types.includes("text/x-markdown")) return "markdown";
   return "html";
 }
