@@ -108,7 +108,7 @@
 
 ## Phase E — Polish (docs, perf, edge cases, eval hooks)
 
-- [ ] **T029** [P] Author `packages/core/README.md` from `quickstart.md` — the three contracts, the model-as-field point (§2), the separate grounding seam (§3), the Agent swap proving byte-identical orchestration (§4), the optional Decode + two structured-output routes (§5), and the no-vendor invariant check (§6). Docs-only (FR-001–FR-016). **STATUS: not yet shipped** — `packages/core/README.md` does not exist as of this docs pass (the package self-documents via rich JSDoc in `src/index.ts` and per-file headers). Left OPEN, not removed; covers T040's scope too.
+- [x] **T029** [P] Document the three contracts in `packages/core/README.md` (FR-001–FR-016). The example retrieves facts separately and passes the model as a generation option. The swap test compares the serialized request bytes received by both agents. The README explains both structured output routes and gives commands for the contract and dependency checks.
 
 - [x] **T030** [P] Add the no-vendor dependency-boundary guard `packages/core/test/dependency-boundary.test.ts` (the **D4s** assertion + a lint rule) — assert no `@ever-zero/core` source file imports a concrete model SDK, agent framework, retrieval/vector engine, or decode engine, and **no** hard Zod import (only the Standard-Schema type) (FR-016, NFR-004, §30 invariant, quickstart §6). If any contract names a vendor, fail the build.
 
@@ -138,7 +138,7 @@
 
 - [x] **T039** Define the three capability-token refs in `packages/core/src/tokens.ts` (FR-023) — `AgentProviderRef`/`GroundingProviderRef`/`DecodeBackendRef`, each `defineToken<T>("@ever-zero/core:…")` via `@ever-zero/plugin`'s factory and pointing at the core interfaces; re-export `ProviderRef`. Exported from `@ever-zero/core`'s barrel. Covered by `test/swappability.test.ts` (assertion §E5).
 
-- [ ] **T040** [P] Update `packages/core/README.md` to document the shipped additive seams (the optional agentic `GenOpts` fields with the surface unchanged; data-repo conventions; the constructor/guard helper surface; the `@standard-schema/spec` types-only dependency) so the README matches the shipped `@ever-zero/core` barrel. Docs-only (FR-018…FR-023).
+- [x] **T040** [P] Document optional agentic `GenOpts` fields on the two-method interface, data-repo conventions, constructors, guards and the type-only role of `@standard-schema/spec` in `packages/core/README.md` (FR-018–FR-023).
 
 > **Open governance items (NOT tasks — pending decisions, encoded as stable seams):** C1 (stream-abort) — `GenOpts.signal` + `Delta` union, A6 `test.todo`; C2 (incapable-constrain) — separate `complete`/`constrain`, C3d `test.todo`; C3 (provenance-on-`Output`) — reserved `OutputPayload.provenance?` comment in `output.ts`. When Governance decides, the `test.todo`s become real assertions with no contract reshape (research.md "Known gaps / follow-ups").
 
@@ -202,5 +202,5 @@ T037 [P]  src/data-repo.ts                                        (datarepo: con
 T038 [P]  constructor/guard helpers + full StandardSchema surface (FR-019/FR-020)
 T035      src/agent/agent-provider.ts GenOpts surfacing           (needs T036; FR-018/FR-022)
 T039      src/tokens.ts defineToken instances                     (needs T020–T022; FR-023)
-T040 [P]  packages/core/README.md additive-seams update           (OPEN — README not yet created)
+T040 [P]  packages/core/README.md provider options, data-repo helpers and schema types
 ```

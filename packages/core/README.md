@@ -33,6 +33,54 @@ runtime, every plugin, the CLI — depends on these types.
   Principle 3). Hosted/gateway adapters use it not at all; the request pipeline never calls it
   directly.
 
+#### Try the same request with two agents
+
+Pass the resolved providers to one caller. Retrieval belongs to the grounding provider.
+The model and seed travel with the generation options. The caller can change either
+without changing how it retrieves facts or checks the returned plan.
+
+```ts
+import { isPlanNode, isSchemaSuccess, makeOutput, validate } from "@ever-zero/core";
+import type { AgentProvider, GroundingProvider } from "@ever-zero/core";
+
+async function probe(agent: AgentProvider, grounding: GroundingProvider) {
+  const refs = await grounding.retrieve("conformance");
+  if (refs.length === 0) return undefined;
+  const output = await agent.generate(
+    { intent: { kind: "probe" }, grounding: refs },
+    { model: "test/probe", seed: 42 },
+  );
+  const checked = await validate(output.schema, output.plan);
+  if (!isSchemaSuccess(checked) || !isPlanNode(checked.value)) {
+    throw new Error("Invalid plan");
+  }
+  return makeOutput({ plan: checked.value, schema: output.schema });
+}
+```
+
+The [swap test](test/swappability.test.ts) compares the UTF-8 bytes of the serialized
+arguments received by the hosted and local fakes. Their requests must match. Their
+plans must keep their distinct labels. This checks the caller at the provider boundary.
+The kernel selects providers and the runtime owns caching.
+
+A local adapter can construct a grammar with `grammarFromSchema` and use
+`DecodeBackend.constrain` to restrict the tokens it emits. A hosted adapter can use
+the provider's structured output mode without registering a decoder. Both return
+an `Output`. The [contract tests](test/contracts.test.ts) cover both the constrained
+token stream and the Agent interface with no decoder. Schema validation checks
+structure. The plan and retrieved facts still carry the untrusted brand.
+
+Run these checks from the workspace root with the workspace dependencies built.
+
+```sh
+pnpm --filter @ever-zero/core test contracts swappability
+pnpm --filter @ever-zero/core test edge-and-boundary improvements
+```
+
+The [dependency check](test/edge-and-boundary.test.ts) scans imports under `src/`.
+The package declares `@standard-schema/spec` for type compatibility. Core mirrors
+the interface locally and loads no validator from it.
+
 ### 2. The structured `Output` plan shape
 
 The single sanctioned final result of generation: a typed `PlanNode` tree plus the
@@ -70,6 +118,13 @@ The `datarepo:` URI scheme (`dataRepoUri` / `parseDataRepoUri` / `isDataRepoUri`
 `normalizeRepoPath`, `DataVersion`, `DataRepoRef`, and `dataRepoProvenance` — the vendor-free
 conventions tying every grounded fact to the reproducible repo state it was read at
 (**facts, never code** — Principle 1; the version feeds the deterministic cache key).
+
+For example, `dataRepoUri({ path: "facts/hours.md", dataVersion: "v2" })` produces
+`datarepo:facts/hours.md@v2`. Use `makeSourceRef` to attach the URI, version and a
+stable ID to a retrieved fact. Check an unknown payload with `isSourceRefPayload`
+before constructing the reference. For adapters that can embed text, `canEmbed`
+narrows the provider before calling `embed`. A provider that only implements
+`retrieve` remains valid.
 
 ### 7. Agentic primitives (027, §16b) + the policy seam (016 / 026)
 
