@@ -26,13 +26,15 @@ A host choice connects application code to a package or crate. Browse the choice
 0 integrations plan host/page-cache/sqlite
 ```
 
-The host directory contains 77 choices and 114 language bindings. Use `--host typescript` or `--host rust` to see only the selected binding. The CLI reports the import path or crate, symbol, any required Rust feature and setup guidance. A plan for an unavailable language or an incompatible `--local` request fails. An ID starting with `host/` never runs an installer. Add the selected dependency to the application, configure its binding and supply any live permissions in the host.
+The host directory contains 80 choices and 119 language bindings. Use `--host typescript` or `--host rust` to see only the selected binding. The CLI reports the import path or crate, symbol, any required Rust feature and setup guidance. A plan for an unavailable language or an incompatible `--local` request fails. An ID starting with `host/` never runs an installer. Add the selected dependency to the application, configure its binding and supply any live permissions in the host.
 
 | Task | Starting point | What to check |
 |---|---|---|
 | Generate text and use tools | `host/model/chat-completions` | Select a [compatible endpoint](../062-rust-agent/chat.md) explicitly. Rust receives the host's HTTP transport. |
 | Continue a conversation in either native host | `host/session/shared-sqlite` | Use a [private journal](../062-rust-agent/shared-sessions.md) on one machine. Choose the same identity and approval policy in both applications. |
 | Reuse a tool package | `host/tools/mounts` | [Mount reviewed tools](../063-turn-composition/mounts.md) with a separate namespace and permission check for each instance. |
+| Review program access | `host/tools/programs`, `host/tools/service-programs` | [Check a fixed inventory and budget](../063-turn-composition/programs.md). The optional service worker needs an isolated engine. |
+| Publish public indexes | `host/web/discovery` | [Select public documents](../058-portable-web/discovery.md). Use a configured origin and verify every exported Markdown URL. |
 | Dispatch scheduled work | `host/schedule/sqlite`, `host/schedule/route`, `host/queue/sqlite` | [Exchange scheduled jobs](../061-portable-queues/mixed-workers.md) across hosts. A [managed timer](../061-portable-queues/scheduled-providers.md) needs its own credential and verified consumer. |
 | Subscribe to a private conversation | `host/session/journal`, `host/session/event-source`, `host/session/hooks` | [Deliver committed events](../059-agent-operations/session-events.md) with a checkpoint per subscriber and an idempotent destination. A [follow-up](../059-agent-operations/session-events.md#request-a-follow-up) needs a separate grant. |
 | Ask for one more turn on a service | `host/session/service-follow-up` | Bind an [inline callback](../059-agent-operations/session-events.md#use-a-service-callback) on an authenticated channel. The native hosts use `host/session/hooks`. |

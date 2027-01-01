@@ -100,7 +100,21 @@ it("checks provider inventory without activating unreviewed content or exposing 
 it("keeps all host plans separate from project installers and service setup", async () => {
   const launch = vi.fn(async () => 0);
   const items = listHostProviders();
-  expect(items).toHaveLength(77);
+  expect(items).toHaveLength(80);
+  expect(items.flatMap(item => item.bindings)).toHaveLength(119);
+  expect(listHostProviders("tools/programs", { local: true })[0]?.bindings).toEqual([
+    { host: "typescript", module: "@ever-zero/runtime/programs", symbol: "compileProgram" },
+    { host: "rust", module: "ever-zero-agent", feature: "catalog", symbol: "programs::ProgramPolicy::compile" },
+  ]);
+  expect(listHostProviders("tools/service-programs")[0]?.bindings).toEqual([
+    { host: "typescript", module: "@ever-zero/plugin-runtime-eve/programs", symbol: "serviceProgramOptions" },
+  ]);
+  expect(listHostProviders("tools/service-programs", { host: "rust" })).toEqual([]);
+  expect(listHostProviders("tools/service-programs", { local: true })).toEqual([]);
+  expect(listHostProviders("web/discovery", { local: true })[0]?.bindings).toEqual([
+    { host: "typescript", module: "@ever-zero/runtime", symbol: "planDiscovery" },
+    { host: "rust", module: "ever-zero-web", symbol: "application::DocumentApplication::with_discovery" },
+  ]);
   expect(listHostProviders("agent/tasks")[0]?.bindings).toMatchObject([
     { module: "@ever-zero/plugin-agent-protocols", symbol: "connectTaskPeer" },
     { module: "ever-zero-agent", symbol: "peer::Peer::new", feature: "task-peer" },
