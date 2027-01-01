@@ -52,6 +52,8 @@ describe("offline floor — honest footer + go-live hint", () => {
     await flush();
     const seed = h.transcript().map((l) => l.content).join("\n");
     expect(seed).toMatch(/OFFLINE/i);
+    expect(seed).toContain("EVER_AGENT_OFFLINE");
+    expect(seed).toMatch(/before restarting/i);
     expect(seed).toMatch(/OPENROUTER_API_KEY|AI_GATEWAY_API_KEY/);
   });
 

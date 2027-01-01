@@ -102,8 +102,8 @@ export interface SlashDispatch {
    */
   pendingEdits(): ReadonlyArray<RepoEdit>;
   /**
-   * Resolve a render's provenance for `/why <url>` — the grounded facts/skills/data-source lineage,
-   * READ-ONLY by construction (FR-015). Returns a human-readable explanation string. Optional: a
+   * Resolve a render's provenance for `/why [url]`. An empty string selects the last render.
+   * Return a read-only explanation of facts, skills and data sources (FR-015). Optional: a
    * console without a wired provenance reader omits it (the fallback reports none-resolved).
    */
   provenance?(url: string): Promise<string>;
@@ -211,12 +211,16 @@ export type ConsoleToolSource = "builtin" | "plugin" | "mcp";
 
 export interface ToolContext {
   readonly sessionId: string;
-  readonly mode: PermissionMode;
+  readonly mode: PermissionMode | "plan";
   readonly repoRoot: string;
+  /** Check copy against the current user's teaching without handing a tool the full prompt. */
+  readonly isPromptExcerpt?: (text: string) => boolean;
 }
 
 export interface ConsoleTool<Args = unknown, Result = unknown> {
   readonly name: string;
+  /** Guidance for choosing this tool, shown to the provider alongside the input schema. */
+  readonly description?: string;
   readonly source: ConsoleToolSource;
   readonly kind: ConsoleToolKind;
   readonly capabilities: ReadonlyArray<string>;

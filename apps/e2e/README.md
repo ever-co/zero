@@ -267,7 +267,7 @@ The framework-owned corpus lives in `tasks/` (e.g. `add-contact-form.yaml`,
 | `otel-exporter.test.ts` | M7 span export: select the exporter via the `ever.yml` token → emit through the contribution → assert captured span names + C3 attrs + provenance; no-op/`none`, loud-on-unknown, OTLP pending-vs-injected |
 | `harness-improvements.test.ts` | the additive seams (options objects, custom predicates, etc.) |
 | `pipeline.e2e.test.ts`, `pipeline-v2.e2e.test.ts`, `self-building.e2e.test.ts` | end-to-end pipeline / self-building flows |
-| `e-f2-scaffold-init-build-serve.e2e.test.ts`, `e-f3-teach-watch-why.e2e.test.ts`, `e-f4-discover-boot.e2e.test.ts` | whole-product flows joining scaffold→init→build→serve, teach→watch→why, and kernel discover→boot |
+| `e-f2-scaffold-init-build-serve.e2e.test.ts`, `e-f3-teach-watch-why.e2e.test.ts`, `e-f4-discover-boot.e2e.test.ts` | scaffold→init→build→serve (check the home and about pages against the authored text and generated HTML), teach→watch→why, and kernel discover→boot |
 | `e-f5-cli-end-user-lifecycle.e2e.test.ts` | end-user `0` CLI lifecycle — SPAWNS the real `dist/bin/run.js` via the repo's `tsx` loader (plain `node` dies on the workspace `.ts` exports) and drives `0 --help` → `0 init` → `0 check` → `0 fact` → `0 build`, asserting real stdout JSON, real on-disk files, and the real offline-floor commit (creds-free) |
 
 ---

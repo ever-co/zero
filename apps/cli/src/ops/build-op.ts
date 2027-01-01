@@ -10,6 +10,7 @@
  * bake otherwise) so `0 build` actually produces a `baked: true` artifact creds-free.
  */
 
+import { lstat, readFile, realpath } from "node:fs/promises";
 import { join } from "node:path";
 import {
   FsTrafficStore,
@@ -28,7 +29,33 @@ import {
   type BakeSeamOptions,
   type BakedArtifact,
 } from "./bake-seam.js";
+import { registerBuild } from "./artifact.js";
 import { bakeSurfaceBodies } from "./serve-surfaces.js";
+import { escapeHtml, markdownToInertHtml } from "../inert-markdown.js";
+
+/** Lower authored pages locally. Collection records, data files and metadata are not page text. */
+async function markdownHeads(cwd: string, routes: readonly PlannedRoute[]): Promise<Map<string, string>> {
+  const pages = new Map<string, string>();
+  const root = await realpath(cwd);
+  for (const { route, source, dir } of routes) {
+    if ((dir !== "content" && dir !== "pages") || !/\.md$/i.test(source)) continue;
+    const file = join(root, dir, source);
+    // The scan also sees links with a Markdown extension. Only bake regular files in this tree.
+    if (!(await lstat(file)).isFile() || (await realpath(file)) !== file) continue;
+    const text = (await readFile(file, "utf8")).replace(/^\uFEFF/, "");
+    // Structured documents need their own renderer. Never send their front matter to the page.
+    if (/^\s*(?:---|\+\+\+)[ \t]*(?:\r?\n|$)/.test(text)) continue;
+    const title = /^# (.+)$/m.exec(text)?.[1]?.trim() || route;
+    pages.set(
+      route,
+      '<!doctype html><html lang="en"><head><meta charset="utf-8">' +
+        '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+        `<title>${escapeHtml(title)}</title></head><body data-route="${escapeHtml(route)}">` +
+        `<main>${markdownToInertHtml(text)}</main></body></html>`,
+    );
+  }
+  return pages;
+}
 
 /** The committed-traffic prebake phase outcome surfaced on the build result (FR-005/006). */
 export interface PrebakePhase {
@@ -193,6 +220,20 @@ export async function runBuild(
   // empty/codeless repo yields empty surface maps and the bake stays HTML-only exactly as before.
   const ranked = rankRoutesByHead(plan.routes, prebake.prebakedRoutes);
   const baked = await bakeSurfaceBodies(cwd, ranked.map((r) => r.route));
+  const pages = await markdownHeads(cwd, ranked);
+
+  // Match dev's home selection before traffic ranking. A missing index gets a copy of the
+  // first authored page at /, without changing route counts or the traffic plan.
+  const first = plan.routes[0];
+  if (first && !ranked.some((r) => r.route === "/")) {
+    const html = pages.get(first.route);
+    if (html !== undefined) {
+      pages.set("/", html);
+      const audiences = baked.routeAudiences[first.route];
+      if (audiences) baked.routeAudiences["/"] = audiences;
+      ranked.push({ ...first, route: "/" });
+    }
+  }
 
   // Lower the plan into the bake artifact and run the REAL bake seam (Nitro when installed, else a
   // dependency-free local bake) so the build produces a deployable bundle ON DISK (FR-006). The baked
@@ -200,6 +241,7 @@ export async function runBuild(
   // ahead of the tail — the bake reads the committed RANKING, not the raw plan order (FR-005/006).
   const artifact = artifactFromPlan({
     routes: ranked,
+    htmlFor: (r) => pages.get(r.route),
     ...(Object.keys(baked.surfaces).length > 0 ? { surfaces: baked.surfaces } : {}),
     ...(Object.keys(baked.routeAudiences).length > 0 ? { routeAudiences: baked.routeAudiences } : {}),
   });
@@ -217,6 +259,7 @@ export async function runBuild(
       : await bakeArtifact(artifact, seamOpts);
 
   if (outcome.baked) {
+    if (!opts.outputDir && !opts.bakers) await registerBuild(cwd, env);
     return {
       ...baseWithPrebake,
       // The bundle's output root is the durable deliverable; surface it as the build's outputDir.

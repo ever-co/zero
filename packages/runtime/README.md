@@ -60,6 +60,10 @@ versioned, schema-validated `TrafficArtifact` back to the data repo under `.ever
 **demand is auditable Git history**, and a bad prebake set is a revert, not an outage
 (spec `012-traffic-prerender`).
 
+When warming from a committed file, pass a plain path or a local `file://` URL.
+URL escapes are decoded once, so spaces, Unicode and literal percent signs in names
+work across platforms. Plain paths are used verbatim.
+
 ## The two-layer cache
 
 `TwoLayerCache` probes **L1 exact** then **L2 semantic** (similarity over embedded intents,

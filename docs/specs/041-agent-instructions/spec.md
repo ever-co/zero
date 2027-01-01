@@ -73,6 +73,7 @@ As an Ever Zero site owner (and as the Agent acting on my behalf), I want Ever Z
 - **FR-007**: Ever Zero MUST fold the recognized instruction content into the assembled prompt in a **fixed, documented order**: title → identity → rules → duties → prompt-template framing → agent-instruction sections (from the unified file) → the memory / skills / sub-agent blocks contributed by their own features. (a single system prompt assembled in a deterministic order, expressed as a native Ever Zero convention.)
 
 - **FR-008**: Prompt assembly from a given set of instruction files MUST be **deterministic** — the same files at the same `(intent, data-version)` MUST yield a **byte-identical** instruction layer, with a stable block order and stable de-duplication. (Principle 2; Principle 3 boundary.)
+  Normalize CRLF and CR to LF in each contributing block before assembling the text and computing its content hash. Preserve internal Markdown spacing and leave the source files untouched.
 
 - **FR-009**: When the same logical instruction appears in both a dedicated file and a unified-`AGENTS.md` section, assembly MUST **de-duplicate** so the instruction is presented once, under a deterministic merge order (dedicated file first), and MUST log the merge. ("logs its choice"; edge case.)
 

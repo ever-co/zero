@@ -30,7 +30,9 @@
         "127.0.0.1",
         "localhost"
       ],
-      "secrets": []
+      "secrets": [
+        "LOCAL_AI_API_KEY"
+      ]
     }
   },
   "scripts": {

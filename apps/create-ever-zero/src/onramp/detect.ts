@@ -114,8 +114,17 @@ function matchesConfigStem(name: string, stem: string): boolean {
  * @param cwd  Directory to inspect (read-only; never mutated).
  * @param opts Optional additive recognition overrides (see {@link DetectOptions}).
  */
-export async function detectApp(cwd: string, opts: DetectOptions = {}): Promise<DetectionResult> {
-  const [entries, pkg] = await Promise.all([readDirSafe(cwd), readPackageJson(cwd)]);
+export function detectApp(cwd: string, opts: DetectOptions = {}): Promise<DetectionResult> {
+  return detectFromEntries(cwd, readDirSafe(cwd), opts);
+}
+
+/** Reuse the classifier's listing, or await the standalone listing alongside the manifest. */
+export async function detectFromEntries(
+  cwd: string,
+  listing: readonly string[] | Promise<readonly string[]>,
+  opts: DetectOptions = {},
+): Promise<DetectionResult> {
+  const [entries, pkg] = await Promise.all([listing, readPackageJson(cwd)]);
   const entrySet = new Set(entries);
 
   const signals: FrameworkSignal[] = [];

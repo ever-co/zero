@@ -299,6 +299,33 @@ describe("autodiscover tuning + marker validation", () => {
     expect(tuned.folders.find((f) => f.path === "posts")?.use).toBe("collection");
   });
 
+  it("counts UTF-8 bytes including a BOM at the edge of the sniff window", async () => {
+    const site = join(workdir, "utf8");
+    await mkdir(join(site, "posts"), { recursive: true });
+    const prefix = "\uFEFF" + " ".repeat(FRONT_MATTER_SNIFF_BYTES - 5);
+    await writeFile(join(site, "posts", "a.md"), prefix + "---\ntitle: x\n---\n");
+    expect((await autodiscover(site)).folders[0]?.use).toBe("rag");
+    const more = await autodiscover(site, { frontMatterSniffBytes: FRONT_MATTER_SNIFF_BYTES + 1 });
+    expect(more.folders[0]?.use).toBe("collection");
+  });
+
+  it("keeps the documented minimum when a tuning value would shrink the window", async () => {
+    const site = join(workdir, "minimum");
+    await mkdir(join(site, "posts"), { recursive: true });
+    await writeFile(join(site, "posts", "a.md"), "  ---\ntitle: x\n---\n");
+    for (const frontMatterSniffBytes of [1, 0, -4, Number.NaN]) {
+      expect((await autodiscover(site, { frontMatterSniffBytes })).folders[0]?.use).toBe("collection");
+    }
+  });
+
+  it("recognizes a fence across chunks in a larger window", async () => {
+    const site = join(workdir, "large-window");
+    await mkdir(join(site, "posts"), { recursive: true });
+    await writeFile(join(site, "posts", "a.md"), " ".repeat(4095) + "---\ntitle: x\n---\n");
+    const more = await autodiscover(site, { frontMatterSniffBytes: 4098 });
+    expect(more.folders[0]?.use).toBe("collection");
+  });
+
   it("ignores a malformed marker `use:` and falls back to inference", async () => {
     const site = join(workdir, "badmarker");
     await mkdir(join(site, "docs"), { recursive: true });

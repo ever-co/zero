@@ -192,6 +192,73 @@ describe("startDevServer({ instantHome:true }) — HOME live now, the tail enque
     expect(pricing.body).toContain("per seat"); // content/pricing.md body — the tail actually built it.
   });
 
+  it.each([true, false])("serves the selected home at the preview origin without an index (instantHome=%s)", async (instantHome) => {
+    const solo = await makeTmpDir();
+    await makeEverRepo(solo);
+    const content = path.join(solo, "content");
+    await fs.mkdir(content, { recursive: true });
+    await fs.writeFile(path.join(content, "hours.md"), "# Hours\nopen at noon", "utf8");
+    const s = await startDevServer({
+      cwd: solo,
+      agent: makeOfflineEchoAgent(),
+      port: 0,
+      liveReload: false,
+      surfaces: null,
+      instantHome,
+    });
+    try {
+      const article = await get(s.url + "/hours");
+      expect(article.status).toBe(200);
+      expect(article.body).toContain("open at noon");
+      expect(await get(s.url + "/?preview=1")).toEqual(article);
+      expect(s.routes.map((r) => r.route)).toEqual(["/hours"]);
+      const md = await fetch(s.url, { headers: { Accept: "text/markdown" } });
+      expect(md.headers.get("content-type")).toContain("text/markdown");
+      expect(await md.text()).toContain("open at noon");
+      expect((await get(s.url + "/missing")).status).toBe(404);
+
+      await fs.writeFile(path.join(content, "hours.md"), "# Hours\nopen at ten", "utf8");
+      await s.rerender();
+      expect((await get(s.url)).body).toContain("open at ten");
+      await fs.writeFile(path.join(content, "index.md"), "# Home\nlibrary news", "utf8");
+      await s.rerender();
+      expect((await get(s.url)).body).toContain("library news");
+      expect((await get(s.url + "/hours")).body).toContain("open at ten");
+    } finally {
+      await s.close();
+      await rmTmpDir(solo);
+    }
+  });
+
+  it("keeps the first page at the origin after the other pages finish rendering", async () => {
+    const docs = await makeTmpDir();
+    await makeEverRepo(docs);
+    const content = path.join(docs, "content");
+    await fs.mkdir(content, { recursive: true });
+    await fs.writeFile(path.join(content, "about.md"), "# About\nour library", "utf8");
+    await fs.writeFile(path.join(content, "hours.md"), "# Hours\nopen at noon", "utf8");
+    const s = await startDevServer({
+      cwd: docs,
+      agent: makeOfflineEchoAgent(),
+      port: 0,
+      liveReload: false,
+      surfaces: null,
+      instantHome: true,
+    });
+    try {
+      const first = await get(s.url + "/about");
+      expect(first.body).toContain("our library");
+      expect(await get(s.url)).toEqual(first);
+      await s.whenTailIdle();
+      expect((await get(s.url + "/hours")).body).toContain("open at noon");
+      expect(await get(s.url)).toEqual(first);
+      expect(s.routes).toHaveLength(2);
+    } finally {
+      await s.close();
+      await rmTmpDir(docs);
+    }
+  });
+
   it("a single-route repo has an EMPTY tail (home is the only render — spec edge case)", async () => {
     const solo = await makeTmpDir();
     await makeEverRepo(solo);

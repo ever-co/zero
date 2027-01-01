@@ -19,6 +19,7 @@
  */
 
 import type { GitProvider } from "@ever-zero/plugin";
+import type { Walker, WalkerEntry } from "isomorphic-git";
 
 /** A local commit, captured as data so the provider stays vendor-agnostic. */
 export interface CommitRequest {
@@ -48,12 +49,17 @@ export interface CommitCapableGitProvider extends GitProvider {
  * and `fs` mismatches don't leak in. The real functions accept Node's `fs` module as `fs`.
  * Imported lazily inside each method so the module graph stays side-effect-free at import time.
  *
- * TODO(M2): the documented signatures (`git.init({ fs, dir, defaultBranch })`,
- *   `git.add({ fs, dir, filepath })`, `git.commit({ fs, dir, message, author })`,
- *   `git.listRemotes({ fs, dir })`, `git.resolveRef({ fs, dir, ref })`)
- *   are followed but unverified against the installed version — pin + integration-test before GA.
+ * The provider and staged-work tests exercise these calls against local repositories.
  */
 interface IsoGit {
+  TREE(): Walker;
+  STAGE(): Walker;
+  walk(opts: {
+    fs: unknown;
+    dir: string;
+    trees: Walker[];
+    map: (path: string, entries: (WalkerEntry | null)[]) => Promise<void>;
+  }): Promise<unknown>;
   init(opts: { fs: unknown; dir: string; defaultBranch?: string }): Promise<void>;
   add(opts: { fs: unknown; dir: string; filepath: string }): Promise<void>;
   commit(opts: {
@@ -81,6 +87,28 @@ async function loadGit(): Promise<{ git: IsoGit; fs: unknown }> {
   return gitHandle;
 }
 
+// git.commit includes the entire index, even when git.add names only the setup files.
+// Compare just HEAD and the index. Reading the working tree would also pick up unrelated
+// unstaged edits and untracked files. TREE uses an empty tree before the first commit.
+async function requireCleanIndex(dir: string): Promise<void> {
+  const { git, fs } = await loadGit();
+  await git.walk({
+    fs,
+    dir,
+    trees: [git.TREE(), git.STAGE()],
+    async map(path, [head, staged]) {
+      if (path === ".") return;
+      if (head && staged) {
+        if ((await head.type()) === "tree" && (await staged.type()) === "tree") return;
+        if ((await head.mode()) === (await staged.mode()) && (await head.oid()) === (await staged.oid())) {
+          return;
+        }
+      }
+      throw new Error("This repository has staged changes. Commit or unstage them before running setup.");
+    },
+  });
+}
+
 export class IsomorphicGitProvider implements CommitCapableGitProvider {
   async init(dir: string): Promise<void> {
     const root = await this.repositoryRoot(dir);
@@ -89,6 +117,7 @@ export class IsomorphicGitProvider implements CommitCapableGitProvider {
       if (root !== resolve(dir)) {
         throw new Error("Choose a project directory outside the existing Git checkout.");
       }
+      await requireCleanIndex(dir);
       return;
     }
     const { git, fs } = await loadGit();
@@ -134,6 +163,8 @@ export class IsomorphicGitProvider implements CommitCapableGitProvider {
 
     // Stage either the explicit paths or the whole working tree.
     if (req.add && req.add.length > 0) {
+      // Check again after the writer creates the files, before touching the index.
+      await requireCleanIndex(dir);
       for (const filepath of req.add) {
         await git.add({ fs, dir, filepath });
       }

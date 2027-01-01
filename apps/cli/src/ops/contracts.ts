@@ -66,6 +66,8 @@ export interface DeployFlags {
 export interface DeployTargetOps {
   /** `0 deploy [--prod] [--prebuilt] [--target]` — ship a render via the configured target (§37). */
   deploy(render: ImmutableRender, flags: DeployFlags): Promise<{ url: string }>;
+  /** Local targets can serve a verified, staged server without another bake (034 FR-005). */
+  deployBundle?(render: ImmutableRender, entry: string): Promise<{ url: string }>;
 
   /**
    * `0 promote <id>` — re-point the production alias at an EXISTING render. NO rebuild, NO re-render.

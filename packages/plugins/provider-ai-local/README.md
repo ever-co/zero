@@ -9,6 +9,22 @@ AgentProvider wins per environment** (§32), so selecting `provider-ai-local` by
 default with **no edit to `@ever-zero/core` or any other plugin** (FR-010, NFR-004). It is the true OSS
 inference path: it runs **creds-free**, talks only to a **local** server, and is **never marked up**.
 
+## When a local model answers without using a tool
+
+Some local servers always produce the final JSON if a request also offers tools.
+For these servers, set `EVER_LOCAL_AI_TOOL_MODE=separate` in the environment
+that starts Zero. Leave it unset for normal operation.
+
+The first request asks the model to choose an action or `answer-directly`.
+That choice reads and changes nothing. The same permission checks apply to
+every action. The next request receives the result and produces the structured
+reply. Even an ordinary question can cost two local calls when tools are available.
+This mode supports one batch of actions per turn. Leave it off for workflows
+that require several successive tool decisions.
+
+The normal path still handles turns without tools, a one-step budget, stop
+tools, a custom step policy or a tool already named `answer-directly`.
+
 ## Why it satisfies the OSS-only-defaults rule
 
 - **No credentials required.** A local server needs no API key; this provider is constructible and
@@ -47,6 +63,27 @@ agent:
 Defaults: model `ollama/llama3.1`, base URL `http://127.0.0.1:11434/v1` (overridable via
 `EVER_LOCAL_AI_BASE_URL`). No `secretRef` is required; a key-gated local server may name one.
 
+### Match the server's model IDs
+
+By default the request sends `vendor/name`. Check the IDs your local server
+lists at `GET /v1/models`. If it lists `model.one` and rejects
+`local/model.one`, set `agent.local.modelIdFormat` to `name`.
+
+```yaml
+agent:
+  provider: provider-ai-local
+  model: { vendor: local, name: model.one }
+  local:
+    baseURL: http://127.0.0.1:8080/v1
+    modelIdFormat: name
+```
+
+In this mode the provider sends each configured model's exact `name`,
+including any slashes or tags in that field. The same rule applies to
+`agent.routing.fallbacks`. Routing and traces keep the qualified IDs.
+An explicit `vendor/name` selects the default. The format by itself
+does not enable network access.
+
 ## Public API (named exports, `src/index.ts`)
 
 `default` (the `definePlugin` value), `plugin`, `agentProvider`, `localDepsFromContext`,
@@ -54,6 +91,14 @@ Defaults: model `ollama/llama3.1`, base URL `http://127.0.0.1:11434/v1` (overrid
 `zeroCostSink`, `zeroCostStartSpan`, `PLUGIN_NAME`, `PROVIDER_ID`, `DEFAULT_LOCAL_BASE_URL`,
 `DEFAULT_LOCAL_MODEL`, `LOCAL_BASE_URL_ENV`, `AgentProviderRef`, `VERSION` (+ types
 `LocalAgentBootContext`, `LocalAgentConfig`, `StartSpan`).
+
+## Optional authentication from the CLI
+
+The manifest declares one optional secret name, `LOCAL_AI_API_KEY`.
+The CLI requests a handle only for an explicit `agent.secretRef` with that
+name and a loopback server pinned by `EVER_LOCAL_AI_BASE_URL`. If the
+project specifies a base URL it must match the pin. A keyless server
+needs neither the reference nor a secret. Never put a value in `ever.yml`.
 
 ## Develop
 

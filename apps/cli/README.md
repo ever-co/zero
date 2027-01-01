@@ -8,6 +8,24 @@
 > see `scripts/oclif-manifest.mjs`), so `0` starts without importing every command module: `0 --version`
 > took 1.7-2.8 s instead of 6-7 s. A development build has no manifest, so new commands appear at once.
 
+Run `0` from an empty folder in an interactive terminal to start guided setup.
+In PowerShell use `zero`. From a source checkout, run `node` with the absolute
+path to `scripts/zero.mjs` while in the empty folder. The prompts collect your
+choices and create a local Git commit in that folder. Ctrl-C during the prompts
+cancels setup before any files are written.
+
+With redirected input or output, or when `CI` is set, the empty-folder command
+prints JSON and leaves the folder unchanged. Run `0 init` for in-place setup
+without prompts. A content-only folder still gets a read-only hint.
+
+In an existing Next.js or Astro app, run `0` (`zero` in PowerShell) in a terminal.
+Choose **a** to add `.ever/` and `ever.yml` in one commit, creating a local Git
+repository if needed. **b** shows how to start a source migration with a separate
+destination. **c** points to `0 shadow --help` for traffic observation from an
+initialized repo. Neither choice starts a migration or contacts an origin.
+Press Enter or Ctrl-C to cancel. In CI or with redirected input or output, you
+get the three choices as JSON and the app stays untouched.
+
 The `0` binary: conventional verbs (oclif) + the teaching commands + the Ink agentic console. It
 carries **no model vendor** — every teaching/loop/why intent reaches the model through the resolved
 `AgentProvider` the kernel hands the runtime (Constitution Principle 8). Nothing here writes code to
@@ -22,6 +40,10 @@ type `ever zero …` or `ever 0 …`.
 
 In PowerShell a bare `0` is a number, so `0 build` is a syntax error there: type `zero build` or
 `ever 0 build`.
+
+With a tool-capable provider, try the [page tool](../../docs/specs/006-cli-console/quickstart.md#try-the-page-tool)
+in the interactive console. For a new home page, check that the proposed
+path is `content/index.md` before approving the write.
 
 ## Runs with no model key (offline provider) — IMPLEMENTED
 
@@ -43,6 +65,33 @@ it with `mode: "auto" | "online" | "offline"` or the `EVER_AGENT_OFFLINE` env (`
 **degrades gracefully** (a non-crashing `TurnResult` carrying the "no model resolved" notice,
 `degraded: true`) rather than crashing (Principle 8); a caller may opt back into the hard throw with
 `submit(..., { throwWhenNoAgent: true })`.
+
+### Select a local model for CLI commands
+
+Install the local provider in the project. Its selection survives a new CLI
+process, including when another model provider is installed. Use the model
+ID that the server lists at `GET /v1/models`.
+
+```yaml
+plugins: ["@ever-zero/provider-ai-local"]
+agent:
+  provider: provider-ai-local
+  model: { vendor: local, name: model.one }
+  local:
+    baseURL: http://127.0.0.1:8080/v1
+```
+
+With a local provider that supports exact IDs, put `modelIdFormat: name`
+under `agent.local` if the server advertises `model.one` instead of
+`local/model.one`. A profile can override these settings. Only loopback
+hosts allowed by the plugin are eligible. `EVER_AGENT_OFFLINE=1` keeps the
+CLI offline even when a server is configured.
+
+For a server requiring a key, set `agent.secretRef` to the **name**
+`LOCAL_AI_API_KEY` and provision it in the secrets backend. Set
+`EVER_LOCAL_AI_BASE_URL` in the launching environment to the same loopback
+URL. Without a matching URL the CLI stays offline. Omit `secretRef` for a
+server that accepts requests without credentials.
 
 ## Startup self-update offer — IMPLEMENTED
 
@@ -103,6 +152,27 @@ Every CI ops verb is **deterministic**: exit code, machine-readable output (one 
 `DeployTargetOps` **interface** only — the resolved provider holds the host-specific
 re-point/stream/domain calls (Principle 8).
 
+### Opening the preview
+
+Open the `previewUrl` from `0 dev` in your browser. If your first page is
+`content/hours.md`, the preview serves it at both `/` and `/hours`. An explicit
+`content/index.md` takes precedence at `/`. The preview uses the same home
+selection with `--no-instant-home`. Other unknown paths still return 404.
+
+`0 build` includes the text of plain Markdown files under `content/` and
+`pages/` in the generated HTML. For example, after teaching the site its
+opening hours with `0 fact`, run `0 build` and start the generated server
+with `node ever.output/server/index.mjs`. The first page in the route plan
+also serves as the home page if it is plain Markdown and there is no index.
+The extra copy at `/` does not count as another authored route.
+It inherits the original page’s JSON and Markdown mappings when available,
+so a server that supports content negotiation can serve both URLs alike.
+
+This works offline with the default build and `--local-bake`. The Markdown
+renderer escapes raw HTML and leaves out the preview reload script. Pages
+with front matter, MDX, collection records and other structured files keep
+their existing build behavior. `--no-bake` prints only the plan.
+
 ### Bi-modal by default — "one source, every audience" (P7)
 
 `0 dev` and `0 build` bundle the **first-party OSS agent surfaces** (`@ever-zero/proto-rest`,
@@ -118,8 +188,11 @@ projected from it through the EXISTING conflict gate (`resolveContributions`):
   the same grounded fact as REST JSON, `text/markdown` as the llms index. The default `Accept:
   text/html` (and a browser's `text/html,…`) returns the human HTML **byte-unchanged**.
 
-`0 build`'s local bake bakes these surface bodies + per-route audience routing into the deployable
-bundle, so the served bundle honors `Accept` too (the Nitro bake path stays preferred + untouched).
+`0 build` records these responses for the default Node server and for `--local-bake`.
+Both serve each recorded collection filter at its exact URL. An unknown filter returns
+404. The discovery files and the MCP discovery response can ignore a query such as
+`?source=guide`. Mapped pages send `Vary: Accept` so caches can distinguish formats.
+An explicit `q=0` removes that format from negotiation. HTML remains the default.
 `@ever-zero/proto-graphql` is **not** bundled by default — it stays opt-in (OSS-only-defaults). A
 content-free repo yields no surfaces, preserving the historical HTML-only behavior exactly.
 
@@ -135,6 +208,27 @@ The live half (mint a token, upload bytes, re-point an alias, start the dev serv
 provider's and is marked `TODO(infra)` where the credentialed backend is not yet wired — never silently
 faked. The plan is assembled by `buildOpPlan` (`src/ops/plan.ts`); `0 pull`'s analog is
 `DeployOps.pullPlan` (the binding + env refs in scope).
+
+### Serve a prebuilt preview locally
+
+Use the same environment for both commands. The build defaults to
+`development` and deployment defaults to `preview`.
+
+```sh
+0 build --target preview
+0 deploy --target-type node --prebuilt
+```
+
+A successful build in the default output folder records the environment
+and a digest of `server/` and `public/` in `ever.output/manifest.json`.
+This works with the default baker and `--local-bake`. The Node target starts
+a checked copy of those files on loopback. Editing content after the build
+leaves this preview unchanged. Rebuild to serve an edit.
+
+A new build replaces the working bundle, including when you change
+environments. A missing render or changed output fails before the local
+server starts. Use trusted build output only, as the server entry runs
+locally. Hosted Git deployments still build from the selected ref.
 
 ## `0 add <name>` — catalog-resolved install (IMPLEMENTED)
 

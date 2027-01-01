@@ -17,6 +17,14 @@ The prompts are implemented with [`@clack/prompts`](https://www.npmjs.com/packag
 exits `130`; any other failure exits non-zero with a one-line message (fail-fast on duplicate config
 names, etc.). On success the binary makes exactly **one reviewable commit** and exits `0`.
 
+Both the scaffolder and `0 init` check all planned paths before initializing Git or writing
+project files. If a file such as `about/index.md` already occupies a planned destination,
+the command reports that path and leaves the project unchanged. Pick another directory
+or a different seed and try again. Files created during setup are never overwritten.
+
+On Windows the CLI also recognizes a package manager's directory link when the path
+to the executable uses a shortened Windows folder name.
+
 ### CLI flags
 
 The argument parser is intentionally dependency-free (no oclif/yargs) for a fast cold start and a
@@ -63,6 +71,11 @@ writer backs `initInPlace()` (used by `0 init` and the detected-app "init in pla
 adds `.ever/` + `ever.yml` to the **current** repo without creating a new repository or touching your
 existing files (FR-013..FR-016).
 
+Run `git diff --cached` before setup in an existing checkout. If you have staged
+changes, commit or unstage them first. Setup stops before writing project files
+so those changes stay out of its commit. Unstaged edits and untracked files
+outside the planned paths can stay where they are.
+
 ## The shared on-ramp engine
 
 `src/onramp/` is the single source of truth for the three on-ramps — `classifyDirectory`,
@@ -78,8 +91,12 @@ overrides inference (FR-010/FR-022). Detection is evidence-based and reports its
 `next.config.*`/`astro.config.*` file or a recognized `package.json` dependency) plus informational
 notes (e.g. Contentful/Sanity/Prisma SDKs, env files).
 
-Recent hardening added **additive tuning seams** — all optional, all defaulting to the documented
-behavior, all additive (they widen recognition, never shrink it):
+Each classification lists the root once and each candidate folder once. A folder marker takes
+precedence over file inspection. Discovery checks the first Markdown file on its own. If needed,
+it then reads groups of up to four prefixes and stops after the first group with front matter.
+Each file contributes at most 64 bytes by default. A new classification sees subsequent edits.
+
+The following options extend the defaults:
 
 - `detectApp(cwd, { extraDepSignals, extraNoteHints })` — recognize extra `dependency → framework`
   / `dependency → note` signals beyond the Next/Astro built-ins.

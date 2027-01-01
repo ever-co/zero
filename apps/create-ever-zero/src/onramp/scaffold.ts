@@ -16,7 +16,7 @@
  *   share one source of truth for the contract + skeleton (D10) while the writer stays single-homed.
  */
 
-import { mkdir, writeFile, access } from "node:fs/promises";
+import { lstat, mkdir, writeFile } from "node:fs/promises";
 import { dirname, join, resolve, sep } from "node:path";
 import { ROOT_CONFIG_NAME } from "./config-names.js";
 import type { OnRampResult, ScaffoldOnboardingInputs } from "./contract.js";
@@ -39,13 +39,13 @@ export const DEFAULT_AUTHOR: Readonly<{ name: string; email: string }> = {
   email: "noreply@zero.ever.co",
 };
 
-/** True if `path` already exists. */
-async function exists(path: string): Promise<boolean> {
+/** Only a missing entry is free. Propagate permission and other filesystem errors. */
+async function entryAt(path: string) {
   try {
-    await access(path);
-    return true;
-  } catch {
-    return false;
+    return await lstat(path);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
   }
 }
 
@@ -63,7 +63,7 @@ function resolveInsideRoot(root: string, relPath: string): string {
   // path can never be smuggled in, so no caller-supplied input can make `abs` escape `root`.
   // `writeAndCommit`/`writeNew`/`resolveInsideRoot` are not exported, so there is no external path.
   /* v8 ignore next 4 -- defensive escape guard; see the comment above (no public input can trigger it). */
-  if (abs !== root && !abs.startsWith(rootWithSep)) {
+  if (abs === root || !abs.startsWith(rootWithSep)) {
     throw new Error(
       `Refusing to write outside the repo root: "${relPath}" escapes "${root}" (NFR-004).`,
     );
@@ -71,20 +71,32 @@ function resolveInsideRoot(root: string, relPath: string): string {
   return abs;
 }
 
-/**
- * Write a planned file create-only. Refuses to overwrite an existing path so the writer can never
- * clobber a pre-existing host-app file (NFR-004), and refuses any path that escapes the repo root.
- * Returns the absolute path written.
- */
+/** A late seed conflict must not leave a new ever.yml or an empty Git repo behind. */
+async function checkDestinations(root: string, files: PlannedFile[]): Promise<void> {
+  const checked = new Set([root]);
+  async function checkDirectory(path: string): Promise<void> {
+    if (checked.has(path)) return;
+    await checkDirectory(dirname(path));
+    const entry = await entryAt(path);
+    if (entry && !entry.isDirectory()) {
+      throw new Error(`Cannot create project files. Expected a directory at "${path}".`);
+    }
+    checked.add(path);
+  }
+  for (const file of files) {
+    const abs = resolveInsideRoot(root, file.path);
+    await checkDirectory(dirname(abs));
+    if (await entryAt(abs)) {
+      throw new Error(`Refusing to overwrite existing path "${file.path}".`);
+    }
+  }
+}
+
 async function writeNew(root: string, file: PlannedFile): Promise<string> {
   const abs = resolveInsideRoot(root, file.path);
-  if (await exists(abs)) {
-    throw new Error(
-      `Refusing to overwrite existing path "${file.path}" — on-ramps only create files (NFR-004, FR-014).`,
-    );
-  }
   await mkdir(dirname(abs), { recursive: true });
-  await writeFile(abs, file.contents, "utf8");
+  // Another process may have created this file after the initial check.
+  await writeFile(abs, file.contents, { encoding: "utf8", flag: "wx" });
   return abs;
 }
 
@@ -114,6 +126,7 @@ async function writeAndCommit(
     seen.add(file.path);
   }
 
+  await checkDestinations(root, files);
   await git.init(root); // idempotent; never creates a NEW repository if one exists (FR-015)
 
   const createdPaths: string[] = [];
@@ -142,9 +155,7 @@ async function writeAndCommit(
  *
  * The target directory is `<cwd>/<name>` unless `targetDir` is given (bare `0` scaffolds in place).
  *
- * TODO(CL-2): re-run over an existing initialized target — `writeNew` refuses to overwrite, so a
- *   re-run currently fails fast. The recommended default (refuse-with-message) is honored; the
- *   exact UX is unresolved (research.md CL-2).
+ * CL-2: a second scaffold refuses existing destinations before initializing Git.
  * TODO(CL-4): offline / no Git host — a purely-local commit is allowed (isomorphic-git needs no
  *   remote); remote creation defers to `0 link` (research.md CL-4).
  */
